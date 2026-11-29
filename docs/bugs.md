@@ -1,3 +1,9 @@
+## 2026-11-28 — M16: regresiones confirmadas en master tras integraciones sin CI (#58)
+
+Control [#69](https://github.com/Jonamarti/dynasty_game/pull/69), CI [46152157844](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157844), determinismo [46152157864](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157864). Master `4ee0b3e1` sin #65: fallan `m16-work-on-fetches-materials` (obra con cuatro palos, progreso cero), `start-place` (una muerte de sed), `switches-off` (3/3 fingerprints); matriz 1 aborta (`village_with_crafts`, 7 vivos frente a mínimo 12), matrices 2/3/4: 12/6/14 transiciones regresivas. Las cuatro E2E pasan. #65 reproduce exactamente estos fallos y suma siete pruebas que pasan.
+
+Hipótesis principal: cambios de comportamiento de #63, no atribuidos todavía de forma causal. Se prepara reversión temporal aislada preservando #42 y #51, incluidos sus tests y sin alterar ninguna referencia. Si el CI pasa, reintroducir cambios de sueño/refugio individualmente con las pruebas originales; no confundir recuperación con resolución de natalidad.
+
 ## 2026-11-27 — M16: techo nocturno y hogar en la simulación compacta (#58)
 
 Inspección estática, sin ejecución de cohortes. La PR #63 propone corregir el descanso privado sobre muebles y la validación del hogar en `CompactBody`. Quedan por medir o resolver por separado:

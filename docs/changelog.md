@@ -1,3 +1,9 @@
+## 2026-11-28 — M16 0.16.34-alpha — candidato de recuperación: revertir temporalmente #63
+
+- El CI de control #69 sobre master `4ee0b3e1` reproduce los mismos tres tests unitarios fallidos, tres fingerprints, fallo de fixture y regresiones de matriz que #65. Las correcciones #42 y #51 están integradas sin CI sobre esa combinación.
+- Este candidato revierte exactamente los 8 archivos de runtime y 5 archivos de pruebas introducidos/modificados por #63 a sus estados del último master verde `593c056f`. No se tocan las correcciones ni las pruebas de persistencia de #42/#51 ni las referencias fijadas. Las pruebas originales de #63 quedan disponibles en el commit `62d58e20`; se revierten junto con su comportamiento, no se rebajan las exigencias de los tests previos que fallan.
+- Diagnóstico/recuperación pendiente de CI completo: si resulta verde, aislar y volver a introducir por separado los cambios de #63 con sus pruebas y medir las cohortes de refugio, sueño y concepción. Si no, investigar los cambios de persistencia restantes. No fusionar hasta comprobarlo; #65 deberá reconciliar su dependencia de `isUsableRoof`.
+
 ## 2026-11-28 — M16 0.16.33-alpha — definiciones canónicas de árboles al cargar (#17)
 
 - PR #42: tras decodificar el grafo, se reestablece la referencia compartida a `TREES[species]` para las definiciones que coinciden con la definición actual. Una definición incompatible se rechaza; no se modifican tasas, semillas ni esquema de guardado.
