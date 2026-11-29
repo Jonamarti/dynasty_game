@@ -1,7 +1,18 @@
-## 2026-11-28 — M16 0.16.34-alpha — alojamiento nocturno en comarcas aparcadas (#58)
+## 2026-11-29 — M16 0.16.36-alpha — reconciliar alojamiento nocturno compacto (#65)
 
-- `ComarcaOffmapRuntime` entregaba siempre un mapa de techos vacío a la vida diaria compacta. Se concede una asignación nocturna aproximada y finita para hogares locales, con capacidad compartida en toda la comarca, usando el predicado `isUsableRoof` introducido por #63. Solo residentes vivos, no cautivos, con hogar recíproco y refugio de su banda; bebés en brazos comparten plaza con su portador admitido. Sin movimientos, propiedad, esquema de guardado ni tasas nuevos.
-- Reconciliada #65 sobre master `4ee0b3e1` (#51, #42, #63 y #62). Siete tests de regresión propuestos (incluido el caso de pareja separada por falta de capacidad y reanudación JSON). No ejecutados en el repositorio. La asignación por ID puede sesgar la natalidad; no equivale a sueño real y la comparación de cohortes queda pendiente. No re-pin ni cierre de #58/#13.
+- Recuperada la propuesta de #65 sobre master restaurado por #70 y la rama #71. Se conserva la admisión finita por hogar local, plazas físicas compartidas, orden estable, bebés con portador admitido y rechazo de viajeros sin hogar y cautivos. Se valida localmente la estructura del refugio sin depender de LifeSystem revertido por #70.
+- Se conservan las siete pruebas de #65, incluida continuidad de guardados y control sin techo. No se toca el sueño detallado, sus prioridades, las correcciones de persistencia ni las referencias. Aproximación de admisión, no de sueño físico. CI completo pendiente sobre la combinación; integrar #71 antes de #65.
+
+## 2026-11-29 — M16 0.16.35-alpha — recuperar validación de hogar compacto (#58)
+
+- Tras recuperar master con #70 (CI completo verde), se recupera exclusivamente la comprobación del hogar alternativo de CompactBody: edificio acabado, no derruido, plazas positivas y abrigo. Se conserva el comportamiento detallado y no se cambia la elección de sueño, capacidad global, RNG ni baseline.
+- Se restaura la prueba original de #63 para hogares inválidos. Validación CI pendiente; no equivale a resolver la admisión nocturna compartida (#65).
+
+## 2026-11-28 — M16 0.16.34-alpha — candidato de recuperación: revertir temporalmente #63
+
+- El CI de control #69 sobre master `4ee0b3e1` reproduce los mismos tres tests unitarios fallidos, tres fingerprints, fallo de fixture y regresiones de matriz que #65. Las correcciones #42 y #51 están integradas sin CI sobre esa combinación.
+- Este candidato revierte exactamente los 8 archivos de runtime y 5 archivos de pruebas introducidos/modificados por #63 a sus estados del último master verde `593c056f`. No se tocan las correcciones ni las pruebas de persistencia de #42/#51 ni las referencias fijadas. Las pruebas originales de #63 quedan disponibles en el commit `62d58e20`; se revierten junto con su comportamiento, no se rebajan las exigencias de los tests previos que fallan.
+- Diagnóstico/recuperación pendiente de CI completo: si resulta verde, aislar y volver a introducir por separado los cambios de #63 con sus pruebas y medir las cohortes de refugio, sueño y concepción. Si no, investigar los cambios de persistencia restantes. No fusionar hasta comprobarlo; #65 deberá reconciliar su dependencia de `isUsableRoof`.
 
 ## 2026-11-28 — M16 0.16.33-alpha — definiciones canónicas de árboles al cargar (#17)
 

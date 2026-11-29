@@ -3,7 +3,10 @@ import type { Building } from '../entities/Building.ts';
 import type { Household } from '../entities/Household.ts';
 import { canWalk } from '../entities/LifeStage.ts';
 import type { Person } from '../entities/Person.ts';
-import { isUsableRoof } from '../systems/LifeSystem.ts';
+// Same physical eligibility as CompactBody, without changing detailed sleep rules.
+function isUsableRoof(roof: Building): boolean {
+  return roof.complete && !roof.ruined && (roof.def.places ?? 0) > 0 && roof.def.shelter > 0;
+}
 
 /**
  * The off-map body does not walk and its detailed action stays frozen. The

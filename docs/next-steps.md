@@ -17,7 +17,11 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
-- **#65 (28-11-2026):** rama reconciliada con `4ee0b3e1`, reutiliza `isUsableRoof` de #63 y añade un test negativo de concepción cuando falta una plaza. Pendientes typecheck, pruebas focales, viajes/guardados y cohortes emparejadas de demografía detallada/compacta. No re-fijar baseline ni cerrar #58/#13. La asignación nocturna por hogar es una aproximación, no una prueba de sueño real.
+- **29-11-2026 (#65):** reconciliar admisión de hogares fuera del mapa sobre #70 y #71, sin restaurar los cambios detallados de #63. Validar CI y cohortes, mantener referencia y conservar la dependencia de #71 hasta su integración. #68 requerirá actualización posterior.
+
+- **29-11-2026:** #70 integrada tras CI verde (2517 pruebas, cero regresiones nuevas, tres fingerprints correctos). Recuperar por separado la validación del hogar compacto; después reconciliar #65 y medir demografía. No volver a introducir el lote #63 ni cambiar la baseline sin evidencia.
+
+- **Bloqueante CI (28-11-2026):** #69 reproduce en master las regresiones de #65. Evaluar primero una reversión temporal de #63 conservando #42/#51; no re-fijar baseline. Si recupera estabilidad, volver a aplicar de forma aislada y verificada los cambios de sueño/refugio. #65 depende de `isUsableRoof` de #63 y necesita reconciliación si se integra la reversión. No fusionar #64–#68 hasta recuperar master.
 
 - **#58 (27-11-2026):** correcciones propuestas por inspección estática de descanso: normalizar la presión de comodidad frente a fatiga, corregir el último tramo hacia la cama y compartir con la IA los límites de hambre y sed que interrumpen dormir/descansar y liberar de inmediato las plazas de construcción de obras abandonadas, y separar la capacidad real de refugio de la proyectada para elegir diseños y patrocinadores, reconocer la cubierta real al descansar sobre mobiliario y descartar hogares compactos inválidos; verificar primero el test focal y luego las mismas semillas de `herders` y `orchard`. No dar por resuelto el problema demográfico ni cambiar la baseline sin evidencia.
 
@@ -28,9 +32,8 @@ Prioridades actuales y dependencias:
   funcionales diferidas pese al inventario de #36.
 - **Persistencia actual:** [#17](https://github.com/Jonamarti/dynasty_game/issues/17)
   tiene evidencia de pérdida de alias entre crónicas de actor y víctima tras
-  guardar/cargar; #40 es diagnóstico integrado, #51 (crónicas) y #42
-  (definiciones de árboles) están integradas en `0.16.33-alpha`; validación
-  conjunta de la identidad a 20 días pendiente.
+  guardar/cargar; #40 es diagnóstico integrado, #51 es una corrección en
+  borrador. #42 (definiciones de árboles) también permanece en borrador.
 - **Conocimiento de la IA:** [#18](https://github.com/Jonamarti/dynasty_game/issues/18)
   detecta caza de presas invisibles de otra especie junto a manadas recordadas.
   #45 provoca regresiones; #52 ensaya rastrear el lugar conocido en vez de
