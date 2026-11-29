@@ -1,3 +1,8 @@
+## 2026-11-29 — M16 0.16.37-alpha — reconciliar presupuesto compartido de comida fuera del mapa (#68)
+
+- Se recupera el cambio de #68 sobre #65 reconciliada: separar reservas locales de cada banda del fondo común de pilas del suelo, asignar una sola cuota compartida por habitante vivo y debitar primero las reservas propias. Se preserva la admisión nocturna de #65 y la validez de hogares de #71, sin restaurar los cambios detallados de #63.
+- Se conservan las dos pruebas de reparto, agotamiento y conservación de comida; se mantiene el acceso compartido previo y no se cambia la baseline. CI completo pendiente tras integrar las dependencias.
+
 ## 2026-11-29 — M16 0.16.36-alpha — reconciliar alojamiento nocturno compacto (#65)
 
 - Recuperada la propuesta de #65 sobre master restaurado por #70 y la rama #71. Se conserva la admisión finita por hogar local, plazas físicas compartidas, orden estable, bebés con portador admitido y rechazo de viajeros sin hogar y cautivos. Se valida localmente la estructura del refugio sin depender de LifeSystem revertido por #70.

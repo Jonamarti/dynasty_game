@@ -17,6 +17,8 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **29-11-2026 (#68):** reconciliado presupuesto de comida compartida sobre #65 y #71; validar las cuotas, conservación y continuidad JSON en CI completo una vez integrada #65. No modificar la baseline.
+
 - **29-11-2026 (#65):** reconciliar admisión de hogares fuera del mapa sobre #70 y #71, sin restaurar los cambios detallados de #63. Validar CI y cohortes, mantener referencia y conservar la dependencia de #71 hasta su integración. #68 requerirá actualización posterior.
 
 - **29-11-2026:** #70 integrada tras CI verde (2517 pruebas, cero regresiones nuevas, tres fingerprints correctos). Recuperar por separado la validación del hogar compacto; después reconciliar #65 y medir demografía. No volver a introducir el lote #63 ni cambiar la baseline sin evidencia.
