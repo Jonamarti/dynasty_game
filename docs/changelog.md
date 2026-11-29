@@ -1,3 +1,8 @@
+## 2026-11-29 — M16 0.16.35-alpha — recuperar validación de hogar compacto (#58)
+
+- Tras recuperar master con #70 (CI completo verde), se recupera exclusivamente la comprobación del hogar alternativo de CompactBody: edificio acabado, no derruido, plazas positivas y abrigo. Se conserva el comportamiento detallado y no se cambia la elección de sueño, capacidad global, RNG ni baseline.
+- Se restaura la prueba original de #63 para hogares inválidos. Validación CI pendiente; no equivale a resolver la admisión nocturna compartida (#65).
+
 ## 2026-11-28 — M16 0.16.34-alpha — candidato de recuperación: revertir temporalmente #63
 
 - El CI de control #69 sobre master `4ee0b3e1` reproduce los mismos tres tests unitarios fallidos, tres fingerprints, fallo de fixture y regresiones de matriz que #65. Las correcciones #42 y #51 están integradas sin CI sobre esa combinación.
