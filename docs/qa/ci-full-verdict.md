@@ -44,3 +44,7 @@ check before merging. The global verdict must remain fail-closed even though
 the inherited baseline debt is permitted as explicitly documented at session
 close. Configuring repository branch protection to require
 `Full verification verdict` is a separate repository-settings prerequisite.
+
+## 2026-11-29 — reconciliation after master recovery
+
+Rebased the CI-only contract on verified `7161bc32` (0.16.37-alpha). The #34 prerequisite is already integrated; preserve current baseline and current save/import E2E navigation fix already present on master rather than replacing that test. Pages remains disabled until #38 is independently validated. Run full CI on this exact revision; after #37 integrates, #38 must use this contract. No simulation or version changes.
