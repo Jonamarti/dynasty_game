@@ -17,6 +17,16 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **29-11-2026 (#68):** reconciliado presupuesto de comida compartida sobre #65 y #71; validar las cuotas, conservación y continuidad JSON en CI completo una vez integrada #65. No modificar la baseline.
+
+- **29-11-2026 (#65):** reconciliar admisión de hogares fuera del mapa sobre #70 y #71, sin restaurar los cambios detallados de #63. Validar CI y cohortes, mantener referencia y conservar la dependencia de #71 hasta su integración. #68 requerirá actualización posterior.
+
+- **29-11-2026:** #70 integrada tras CI verde (2517 pruebas, cero regresiones nuevas, tres fingerprints correctos). Recuperar por separado la validación del hogar compacto; después reconciliar #65 y medir demografía. No volver a introducir el lote #63 ni cambiar la baseline sin evidencia.
+
+- **Bloqueante CI (28-11-2026):** #69 reproduce en master las regresiones de #65. Evaluar primero una reversión temporal de #63 conservando #42/#51; no re-fijar baseline. Si recupera estabilidad, volver a aplicar de forma aislada y verificada los cambios de sueño/refugio. #65 depende de `isUsableRoof` de #63 y necesita reconciliación si se integra la reversión. No fusionar #64–#68 hasta recuperar master.
+
+- **#58 (27-11-2026):** correcciones propuestas por inspección estática de descanso: normalizar la presión de comodidad frente a fatiga, corregir el último tramo hacia la cama y compartir con la IA los límites de hambre y sed que interrumpen dormir/descansar y liberar de inmediato las plazas de construcción de obras abandonadas, y separar la capacidad real de refugio de la proyectada para elegir diseños y patrocinadores, reconocer la cubierta real al descansar sobre mobiliario y descartar hogares compactos inválidos; verificar primero el test focal y luego las mismas semillas de `herders` y `orchard`. No dar por resuelto el problema demográfico ni cambiar la baseline sin evidencia.
+
 - **CI:** [#8](https://github.com/Jonamarti/dynasty_game/issues/8) mantiene
   regresiones heredadas en las matrices; la pila #34 → #37 → #38
   (inventario estricto, veredicto global y Pages seguro) sigue sin integrarse.

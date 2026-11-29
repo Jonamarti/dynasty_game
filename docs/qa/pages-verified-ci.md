@@ -21,3 +21,7 @@ A failing/cancelled/skipped E2E or scenario shard blocks the global verdict, the
 ## 2026-11-03 — synchronize the verified-deploy branch
 
 The stacked branch is updated to include #37's current full-verdict workflow, the latest master screenshot-history protections, and the shared exact Node pin from `.nvmrc`. Both setup-node steps in `deploy.yml` and the authorization-test workflow now use `.nvmrc`, while the deployment still checks the triggering successful CI run, its same-SHA global verdict, and the current `master` tip before publishing. This synchronization does not deploy Pages and does not alter game mechanics or the matrix baseline. Fresh CI and the negative authorization tests must pass before the PR leaves draft.
+
+## 2026-11-29 — reconciliation
+
+Reconciled on #37 head `7e2bfe5b`, derived from verified master `7161bc32`. Preserve exact-SHA same-attempt authorization and existing Pages safety contract. No gameplay changes. Validate #37 and #38, then integrate sequentially; only a subsequent successful master push CI may publish. Actual Pages environment availability and successful deployment remain unverified until the workflow runs on master.

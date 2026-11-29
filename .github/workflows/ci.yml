@@ -2,7 +2,7 @@ name: CI
 
 # Two levels, following the test pyramid:
 #   - every push to a work branch   -> fast gate (typecheck + check:fast + build), a few minutes
-#   - every pull request to master, and every push to master itself (agents
+#   - every pull request (including stacked branches), and every push to master itself (agents
 #     integrate there directly) -> everything `npm run check:full` runs locally
 #     (unit, scenario matrix with --slow, Playwright e2e), split into parallel jobs
 #     so it runs in GitHub's CPU, not ours, and finishes sooner than the serial run.
@@ -111,7 +111,9 @@ jobs:
       # The inherited matrix is red on purpose (M16 rule R21: "done" means no new
       # failure, not a green matrix). So a failing check is not the verdict; a
       # check that passed in fixtures/matrix-baseline.json and now fails (or goes
-      # n/a) is. Re-pin that file when a phase moves the baseline on purpose.
+      # n/a) is. Re-pin that file when a phase moves the baseline on purpose, only
+      # with `npm run baseline:matrix-pin` and the artifacts of one run, never by
+      # transcribing annotations: GitHub caps those per level and per step.
       - name: Scenarios (shard ${{ matrix.shard }}/4)
         run: |
           set +e
