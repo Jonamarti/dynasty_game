@@ -1,3 +1,8 @@
+## 2026-11-29 — M16 0.16.38-alpha — asignación estable de hogar (#66)
+
+- Reconciliada la propuesta de #66 sobre master tras #68. Se decide el domicilio una sola vez por hogar a partir de durmientes admitidos, manteniendo el hogar válido si algún miembro independiente lo ocupa. Una mudanza inferida requiere mayoría estricta de miembros locales elegibles; para primera asignación o sustitución de hogar inválido se exige mayoría de durmientes observados. No se mueven inventarios ni se altera el mapa de techos individuales.
+- Se preservan las seis pruebas originales y todos los registros del fast gate. CI completo pendiente; política experimental y conservadora, sin modificar baseline. Medir pertenencias, natalidad y supervivencia antes de integrar.
+
 ## 2026-11-29 — M16 0.16.37-alpha — reconciliar presupuesto compartido de comida fuera del mapa (#68)
 
 - Se recupera el cambio de #68 sobre #65 reconciliada: separar reservas locales de cada banda del fondo común de pilas del suelo, asignar una sola cuota compartida por habitante vivo y debitar primero las reservas propias. Se preserva la admisión nocturna de #65 y la validez de hogares de #71, sin restaurar los cambios detallados de #63.
