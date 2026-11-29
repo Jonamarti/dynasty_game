@@ -1,3 +1,13 @@
+## 2026-11-29 — M16 0.16.36-alpha — reconciliar alojamiento nocturno compacto (#65)
+
+- Recuperada la propuesta de #65 sobre master restaurado por #70 y la rama #71. Se conserva la admisión finita por hogar local, plazas físicas compartidas, orden estable, bebés con portador admitido y rechazo de viajeros sin hogar y cautivos. Se valida localmente la estructura del refugio sin depender de LifeSystem revertido por #70.
+- Se conservan las siete pruebas de #65, incluida continuidad de guardados y control sin techo. No se toca el sueño detallado, sus prioridades, las correcciones de persistencia ni las referencias. Aproximación de admisión, no de sueño físico. CI completo pendiente sobre la combinación; integrar #71 antes de #65.
+
+## 2026-11-29 — M16 0.16.35-alpha — recuperar validación de hogar compacto (#58)
+
+- Tras recuperar master con #70 (CI completo verde), se recupera exclusivamente la comprobación del hogar alternativo de CompactBody: edificio acabado, no derruido, plazas positivas y abrigo. Se conserva el comportamiento detallado y no se cambia la elección de sueño, capacidad global, RNG ni baseline.
+- Se restaura la prueba original de #63 para hogares inválidos. Validación CI pendiente; no equivale a resolver la admisión nocturna compartida (#65).
+
 ## 2026-11-28 — M16 0.16.34-alpha — candidato de recuperación: revertir temporalmente #63
 
 - El CI de control #69 sobre master `4ee0b3e1` reproduce los mismos tres tests unitarios fallidos, tres fingerprints, fallo de fixture y regresiones de matriz que #65. Las correcciones #42 y #51 están integradas sin CI sobre esa combinación.
