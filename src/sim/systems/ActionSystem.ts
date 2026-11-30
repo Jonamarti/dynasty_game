@@ -76,6 +76,7 @@ import { telemetry } from '../core/Telemetry.ts';
 import { recordBlowVictimState } from '../social/ViolenceDiagnostics.ts';
 import { bestFoodFor, consumeFood, consumeFoodAtSource, knowsPoisonous } from '../core/Macros.ts';
 import { expectedFood } from '../ai/Beliefs.ts';
+import { withdrawableLarderFood } from '../ai/LarderFood.ts';
 import {
   TECH, awlFactor, axeFactor, buildFactor, calendarFactor, forageYieldFactor,
   orchardFactor, prerequisitesMet, reapFactor, tallyFactor, techPower,
@@ -3218,8 +3219,8 @@ export class ActionSystem {
       return;
     }
 
-    // Explicit orders and autonomous ordinary food trips carry their requested
-    // item; only an unspecified withdrawal falls back to food first. Pens
+    // Explicit orders and named lamp errands keep their exact requested item.
+    // Ordinary autonomous food trips deliberately leave it unspecified; pens
     // keep their separate multi-product round when no item was requested.
     const requested = person.targetItemId;
 
@@ -3266,9 +3267,21 @@ export class ActionSystem {
       return;
     }
 
-    const itemId = requested ?? store.store.bestFood() ?? store.store.entries()[0]?.[0];
+    // Re-evaluate the actual shelf after walking. The old fallback could
+    // take sticks after the food vanished; fixing the target at departure
+    // instead made people ignore newly arrived, better food (M16 #58, band/2).
+    // Only autonomous food errands use this fresh viability check: explicit
+    // unspecified withdrawals retain the historical food/material fallback.
+    const autonomousFood = requested === null && person.order === null;
+    const itemId = requested ?? (autonomousFood
+      ? withdrawableLarderFood(person, store, ctx.carry, ctx.peopleById, ctx.buildingsById)
+      : store.store.bestFood() ?? store.store.entries()[0]?.[0]);
     if (!itemId || store.store.count(itemId) === 0) {
-      this.abandon(person, requested !== null ? 'take_item_gone' : 'store_empty', ctx);
+      const knownEdibleStock = autonomousFood && store.store.entries().some(([id, count]) =>
+        count > 0 && (ITEMS[id]?.nutrition ?? 0) > 0 && !knowsPoisonous(person, id));
+      this.abandon(person, requested !== null ? 'take_item_gone'
+        : store.store.total === 0 || !autonomousFood ? 'store_empty'
+        : knownEdibleStock ? 'hands_full' : 'no_food', ctx);
       return;
     }
     const amount = requested !== null && person.targetItemCount !== null

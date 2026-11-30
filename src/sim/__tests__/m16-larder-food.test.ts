@@ -91,14 +91,14 @@ describe('M16: withdrawable food, not merely a stocked larder', () => {
     expect(pen.store.count('meat')).toBe(3);
   });
 
-  function executeTake(f: ReturnType<typeof fixture>, itemId: string, explicit = false) {
+  function executeTake(f: ReturnType<typeof fixture>, itemId: string | null, explicit = false) {
     const p = f.person;
     p.x = f.store.centerX; p.y = f.store.centerY;
     p.action = 'take';
     p.order = explicit ? 'take' : null;
     p.targetBuildingId = f.store.id;
     p.targetItemId = itemId;
-    p.targetItemCount = 1;
+    p.targetItemCount = itemId === null ? null : 1;
     const stopped = vi.fn();
     const ctx = { carry: f.config.carry, buildingsById: f.buildings,
       peopleById: f.people, tick: 1, onStopped: stopped } as unknown as ActionContext;
@@ -107,20 +107,79 @@ describe('M16: withdrawable food, not merely a stocked larder', () => {
     return stopped;
   }
 
-  it('does not substitute materials when the selected food is gone on arrival', () => {
+  it('does not substitute materials when all food is gone on arrival', () => {
     const f = fixture();
+    f.store.store.add('berries', 3);
     f.store.store.add('sticks', 4);
-    const stopped = executeTake(f, 'berries');
-    expect(stopped).toHaveBeenCalledWith(f.person, 'take', 'take_item_gone');
+    expect(f.food()).toBe('berries');
+    f.store.store.remove('berries', 3);
+    const stopped = executeTake(f, null);
+    expect(stopped).toHaveBeenCalledWith(f.person, 'take', 'no_food');
     expect(f.store.store.count('sticks')).toBe(4);
     expect(f.person.inventory.count('sticks')).toBe(0);
+  });
+
+  it('refreshes the best viable food when a new stack arrives during the trip', () => {
+    const f = fixture();
+    f.store.store.add('berries', 3);
+    f.store.store.add('sticks', 4);
+    expect(f.food()).toBe('berries');
+    f.store.store.add('fish', 1);
+    expect(executeTake(f, null)).not.toHaveBeenCalled();
+    expect(f.person.inventory.count('fish')).toBe(1);
+    expect(f.person.inventory.count('berries')).toBe(0);
+    expect(f.store.store.count('berries')).toBe(3);
+    expect(f.store.store.count('fish')).toBe(0);
+    expect(f.store.store.count('sticks')).toBe(4);
+  });
+
+  it('rechecks capacity at arrival and selects the next viable food stack', () => {
+    const f = fixture(), p = f.person;
+    f.store.store.add('apple', 6);
+    f.store.store.add('berries', 1);
+    expect(f.food()).toBe('apple');
+    p.inventory.add('apple', itemCapacityFor(p, f.config.carry, 'apple'));
+    expect(canTake(p, f.config.carry, 'berries', 1)).toBe(true);
+    expect(executeTake(f, null)).not.toHaveBeenCalled();
+    expect(p.inventory.count('berries')).toBe(1);
+    expect(f.store.store.count('apple')).toBe(6);
+    expect(f.store.store.count('berries')).toBe(0);
+  });
+
+  it('rechecks full hands after the trip without removing any stock', () => {
+    const f = fixture();
+    f.store.store.add('berries', 3);
+    expect(f.food()).toBe('berries');
+    f.person.inventory.add('sticks', Math.max(f.person.carryCapacity, capacityFor(f.person, f.config.carry)));
+    expect(executeTake(f, null)).toHaveBeenCalledWith(f.person, 'take', 'hands_full');
+    expect(f.store.store.count('berries')).toBe(3);
+    expect(f.person.inventory.count('berries')).toBe(0);
+  });
+
+  it('keeps named lamp errands exact and never substitutes another item', () => {
+    const f = fixture();
+    f.store.store.add('fat', 1);
+    f.store.store.add('fish', 2);
+    expect(executeTake(f, 'fat')).not.toHaveBeenCalled();
+    expect(f.person.inventory.count('fat')).toBe(1);
+    expect(f.store.store.count('fish')).toBe(2);
+    expect(executeTake(f, 'fat')).toHaveBeenCalledWith(f.person, 'take', 'take_item_gone');
+    expect(f.store.store.count('fish')).toBe(2);
+  });
+
+  it('preserves the material fallback of an unspecified explicit withdrawal', () => {
+    const f = fixture();
+    f.store.store.add('sticks', 1);
+    expect(executeTake(f, null, true)).not.toHaveBeenCalled();
+    expect(f.person.inventory.count('sticks')).toBe(1);
+    expect(f.store.store.count('sticks')).toBe(0);
   });
 
   it('rechecks known poison on arrival while preserving explicit item orders', () => {
     const f = fixture();
     f.store.store.add('toxic_berries', 3);
     f.person.knownTech.add('plant_lore');
-    const stopped = executeTake(f, 'toxic_berries');
+    const stopped = executeTake(f, null);
     expect(stopped).toHaveBeenCalledWith(f.person, 'take', 'no_food');
     expect(f.store.store.count('toxic_berries')).toBe(3);
     expect(executeTake(f, 'toxic_berries', true)).not.toHaveBeenCalled();
@@ -132,7 +191,7 @@ describe('M16: withdrawable food, not merely a stocked larder', () => {
     const f = fixture();
     f.store.store.add('berries', 3);
     f.store.durability = 0;
-    const stopped = executeTake(f, 'berries');
+    const stopped = executeTake(f, null);
     expect(stopped).toHaveBeenCalledWith(f.person, 'take', 'store_empty');
     expect(f.store.store.count('berries')).toBe(3);
     expect(f.person.inventory.count('berries')).toBe(0);
@@ -168,12 +227,12 @@ describe('M16: withdrawable food, not merely a stocked larder', () => {
     const scored=brain.score(person,ctx);
     expect(scored.found.larderTarget).toBe(store);
     expect(scored.found.lampFatStore).toBeNull();
-    expect(scored.found.takeItemId).toBe('fat');
+    expect(scored.found.takeItemId).toBeNull(); // food errand, not a named lamp trip
     expect(scored.scores.some(r=>r.id==='take')).toBe(true);
     (brain as unknown as { setup(p:Person,a:string,c:BrainContext,f:typeof scored.found):void })
       .setup(person,'take',ctx,scored.found);
     expect(person.targetBuildingId).toBe(store.id);
-    expect(person.targetItemId).toBe('fat');
+    expect(person.targetItemId).toBeNull(); // re-evaluate the food at arrival
     store.store.remove('fat',6);
     person.forgetPlans(); person.action='idle';
     const unavailable=brain.score(person,ctx);

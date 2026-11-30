@@ -3515,9 +3515,10 @@ export class Brain {
         // Weighted well above foraging, and scaled by how well stocked it is. A
         // full pit is a certainty; a bush in February is a walk and a gamble.
         if (larder) {
+          // Aim at the larder, not a particular stack: the food on the shelf
+          // can change while we walk. The executor rechecks viable food on arrival.
           wantTake(larder,
-            hunger * TAKE_APPETITE * (0.4 + 0.6 * this.stocked(larder)) * nearness(larder),
-             isHerd(larder.def) ? null : foodAt(larder));
+            hunger * TAKE_APPETITE * (0.4 + 0.6 * this.stocked(larder)) * nearness(larder));
           if (elite) telemetry.count('elite_larder_preferred');
         }
       }
@@ -3550,8 +3551,7 @@ export class Brain {
             foodAt(b) !== null && this.stocked(b) >= TRAP_WORTH_A_ROUND),
           b => this.stocked(b) * nearness(b)
         );
-        if (round) wantTake(round, TRAP_ROUND * this.stocked(round) * nearness(round),
-          isHerd(round.def) ? null : foodAt(round));
+        if (round) wantTake(round, TRAP_ROUND * this.stocked(round) * nearness(round));
       }
 
       if (takeTarget) {
@@ -5166,7 +5166,7 @@ export class Brain {
             person.targetItemId = found.storeItemId;
             person.targetItemCount = found.storeItemCount;
           }
-          if (action === 'take') {
+          if (action === 'take' && found.lampFatStore === building) {
             person.targetItemId = found.takeItemId;
             person.targetItemCount = found.takeItemCount;
           }

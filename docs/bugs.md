@@ -1,3 +1,7 @@
+## 2026-11-30 — M16: divergencia reproducida de despensa fijada (#58 / #67)
+
+[Traza y ablaciones](https://github.com/Jonamarti/dynasty_game/actions/runs/46386494723/job/141738051808): band/2, mismos comienzos (3e4df33b), control 7aabc27f y candidato inicial f1395669. t2240 se fija bayas en FoundTargets aunque no se elige take; t2357 NPC 28 emprende retirada al edificio 7 con targetItemId bayas frente a null; t2381 control recibe 1 pescado, candidato inicial 3 bayas. Ablación noFixedTarget devuelve 7aabc27f; noHydration/noReserve/noPersonalPoison/noFilter devuelven f1395669. Se propone revalidar en llegada, no recuperar fallback a mercancía no alimentaria. Esta prueba causal explica la divergencia observada de esta semilla, no las demás regresiones de la matriz. Cohortes control/candidato inicial aún pendientes; comparar también la variante final antes de merge.
+
 ## 2026-11-30 — M16: economía de subsistencia, separación de causas (#58)
 
 - PR #67: propuesta reconciliada de acceso viable a despensa. Medir retiradas frustradas, hambre y mortalidad; no atribuir mejora demográfica sin evidencia.
