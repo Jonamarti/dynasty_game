@@ -1,3 +1,7 @@
+## 2026-11-30 — M16 #75/#76: conservación de unidades
+
+#75 separa `stow` y retirada de almacén de la selección de comida (#67). Corregir redondeo hacia arriba y repetición de canTake sin contabilizar lote; debitar cantidad realmente aceptada. #76 separa la energía e hidratación de porciones y pérdida de cantidad en consumeFoodAtSource/feed. No rediseñar probabilidades de enfermedad sin contrato. `Simulation.takeFromPile` todavía resta moved de carrying que ya se actualizó durante la ronda; investigar como bloque propio, no mezclar con #75. El arreglo de capacidad no prueba por sí solo mejora de supervivencia.
+
 ## 2026-11-28 — M16: regresiones confirmadas en master tras integraciones sin CI (#58)
 
 Control [#69](https://github.com/Jonamarti/dynasty_game/pull/69), CI [46152157844](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157844), determinismo [46152157864](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157864). Master `4ee0b3e1` sin #65: fallan `m16-work-on-fetches-materials` (obra con cuatro palos, progreso cero), `start-place` (una muerte de sed), `switches-off` (3/3 fingerprints); matriz 1 aborta (`village_with_crafts`, 7 vivos frente a mínimo 12), matrices 2/3/4: 12/6/14 transiciones regresivas. Las cuatro E2E pasan. #65 reproduce exactamente estos fallos y suma siete pruebas que pasan.

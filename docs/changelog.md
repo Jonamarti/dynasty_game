@@ -1,3 +1,9 @@
+## 2026-11-30 — M16 0.16.41-alpha — conservación de retiradas de almacén (#75)
+
+- Independiente de #67 y #74, sobre master 95f4c6e9. `Carry.stow` limitaba cada iteración a una unidad que no estaba aún contabilizada; ahora calcula la cantidad aceptada contra ambos límites, conserva fracciones y no equipa un contenedor rechazado. Prendas/contenedores requieren unidades enteras. Se preserva el límite legacyPack anterior.
+- `ActionSystem.doTake` (ronda de corral y retirada ordinaria) debita exclusivamente lo aceptado, mantiene resto, reservas de tiro, selección y cantidades máximas. Prendas se transfieren por identidad física; telemetría y handled solo en cantidades realmente movidas.
+- Pruebas focales de exceso total/por ítem, fracciones, contenedor, rechazos, retiradas y ronda multiproducto. Aún no cambia nutrición (#76), ni doble descuento en recogida de pilas ni rutas de transporte adicionales. No compensar con ajustes de balance. Candidata sin integrar, numeración única tras 0.16.40. Gates y comparaciones pendientes.
+
 ## 2026-11-29 — M16 0.16.37-alpha — reconciliar presupuesto compartido de comida fuera del mapa (#68)
 
 - Se recupera el cambio de #68 sobre #65 reconciliada: separar reservas locales de cada banda del fondo común de pilas del suelo, asignar una sola cuota compartida por habitante vivo y debitar primero las reservas propias. Se preserva la admisión nocturna de #65 y la validez de hogares de #71, sin restaurar los cambios detallados de #63.
