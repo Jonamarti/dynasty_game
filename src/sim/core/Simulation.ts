@@ -3084,6 +3084,33 @@ export class Simulation {
   // Goods on the ground
   // -------------------------------------------------------------------------
 
+  /** Preserve nearest-integer pile placement except where rounding a valid
+   * continuous position would leave the terrain (M16 #73). Do not silently
+   * move a genuinely invalid source into the map or weaken checkpoint checks.
+   */
+  private groundPilePosition(x: number, y: number): { x: number; y: number } {
+    if (!this.world.inBounds(x, y)) throw new RangeError('ground pile source outside terrain');
+    return { x: Math.min(this.world.width - 1, Math.round(x)),
+      y: Math.min(this.world.height - 1, Math.round(y)) };
+  }
+
+  private findOrCreateGroundPile(x: number, y: number, ownerId: number | null): ItemPile {
+    const point = this.groundPilePosition(x, y);
+    let pile = this.pileHash.findNearest(x, y, 1.2);
+    // In the outer corner the valid snapped point can be more than 1.2
+    // tiles from the source. Reuse an existing pile at that exact point
+    // rather than spawning a second pile each time the same yield is dropped.
+    if (!pile && (point.x !== Math.round(x) || point.y !== Math.round(y))) {
+      pile = this.pileHash.findNearest(point.x, point.y, 0.001);
+    }
+    if (pile) return pile;
+    pile = new ItemPile(point.x, point.y, ownerId, this.time.tick, this.ids);
+    this.piles.push(pile);
+    this.pilesById.set(pile.id, pile);
+    this.pileHash.rebuild(this.piles);
+    return pile;
+  }
+
   /**
    * Puts something down where a person is standing.
    *
@@ -3100,13 +3127,7 @@ export class Simulation {
     const requested = Math.min(count, available);
     if (requested === 0) return null;
 
-    let pile = this.pileHash.findNearest(person.x, person.y, 1.2);
-    if (!pile) {
-      pile = new ItemPile(Math.round(person.x), Math.round(person.y), person.id, this.time.tick, this.ids);
-      this.piles.push(pile);
-      this.pilesById.set(pile.id, pile);
-      this.pileHash.rebuild(this.piles);
-    }
+    const pile = this.findOrCreateGroundPile(person.x, person.y, person.id);
     const taken = person.inventory.transferTo(pile.contents, itemId, requested);
     if (taken === 0) {
       if (pile.empty) this.removePile(pile);
@@ -3131,13 +3152,7 @@ export class Simulation {
   dropAt(x: number, y: number, itemId: string, count: number, garmentUnits?: readonly GarmentUnit[]): void {
     this.assertExecutionAuthority();
     if (count <= 0) return;
-    let pile = this.pileHash.findNearest(x, y, 1.2);
-    if (!pile) {
-      pile = new ItemPile(Math.round(x), Math.round(y), null, this.time.tick, this.ids);
-      this.piles.push(pile);
-      this.pilesById.set(pile.id, pile);
-      this.pileHash.rebuild(this.piles);
-    }
+    const pile = this.findOrCreateGroundPile(x, y, null);
     if (garmentUnits) {
       if (garmentUnits.length !== count || garmentUnits.some(unit => unit.itemId !== itemId)) {
         throw new RangeError('dropped garment units do not match the requested count');
@@ -5935,11 +5950,12 @@ export class Simulation {
    */
   private removeBuilding(building: Building): void {
     for (const [itemId, count] of building.delivered.entries()) {
+      // Keep cancellation's distinct per-material piles; use the same
+      // coordinate rule, before removing delivered stock.
+      const point = this.groundPilePosition(building.centerX, building.centerY);
       const taken = building.delivered.remove(itemId, count);
       if (taken <= 0) continue;
-      const pile = new ItemPile(
-        Math.round(building.centerX), Math.round(building.centerY), null, this.time.tick, this.ids
-      );
+      const pile = new ItemPile(point.x, point.y, null, this.time.tick, this.ids);
       pile.contents.add(itemId, taken);
       this.piles.push(pile);
       this.pilesById.set(pile.id, pile);
