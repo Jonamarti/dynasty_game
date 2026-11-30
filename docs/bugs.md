@@ -1,3 +1,15 @@
+## 2026-11-30 — M16: divergencia reproducida de despensa fijada (#58 / #67)
+
+[Traza y ablaciones](https://github.com/Jonamarti/dynasty_game/actions/runs/46386494723/job/141738051808): band/2, mismos comienzos (3e4df33b), control 7aabc27f y candidato inicial f1395669. t2240 se fija bayas en FoundTargets aunque no se elige take; t2357 NPC 28 emprende retirada al edificio 7 con targetItemId bayas frente a null; t2381 control recibe 1 pescado, candidato inicial 3 bayas. Ablación noFixedTarget devuelve 7aabc27f; noHydration/noReserve/noPersonalPoison/noFilter devuelven f1395669. Se propone revalidar en llegada, no recuperar fallback a mercancía no alimentaria. Esta prueba causal explica la divergencia observada de esta semilla, no las demás regresiones de la matriz. Cohortes control/candidato inicial aún pendientes; comparar también la variante final antes de merge.
+
+## 2026-11-30 — M16: economía de subsistencia, separación de causas (#58)
+
+- PR #67: propuesta reconciliada de acceso viable a despensa. Medir retiradas frustradas, hambre y mortalidad; no atribuir mejora demográfica sin evidencia.
+- **Conservación de fracciones:** `Carry.stow` incrementa accepted consultando canTake(...,1) sin actualizar inventario hasta el final. Puede superar la capacidad de un lote y redondear una fracción hacia arriba. `Macros.eatFoodUnit` puede nutrir/hidratar como unidad completa al retirar una fracción. Auditar débitos, sobrantes, consumo, dosis y telemetría por separado.
+- **Reservas fuera de pantalla:** #68 ya integró el reparto de pilas compartidas; conservarlo. Queda por investigar si la nutrición compacta de corrales respeta la reserva de tiro. No recuperar el defecto corregido.
+- **Manos llenas y despensa:** la descarga material autónoma existente depende de una fuente natural seleccionada. Con solo despensa y manos llenas queda por decidir descarga o consumo directo respetando capacidad y propiedad; no se introduce aquí.
+- No incrementar pesos o reducir necesidades globales como sustituto de corregir las precondiciones.
+
 ## 2026-11-28 — M16: regresiones confirmadas en master tras integraciones sin CI (#58)
 
 Control [#69](https://github.com/Jonamarti/dynasty_game/pull/69), CI [46152157844](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157844), determinismo [46152157864](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157864). Master `4ee0b3e1` sin #65: fallan `m16-work-on-fetches-materials` (obra con cuatro palos, progreso cero), `start-place` (una muerte de sed), `switches-off` (3/3 fingerprints); matriz 1 aborta (`village_with_crafts`, 7 vivos frente a mínimo 12), matrices 2/3/4: 12/6/14 transiciones regresivas. Las cuatro E2E pasan. #65 reproduce exactamente estos fallos y suma siete pruebas que pasan.

@@ -1,3 +1,16 @@
+## 2026-11-30 — M16 0.16.39-alpha — reevaluar despensa al llegar (#58 / #67)
+
+- **Causa medida:** [traza emparejada band/2](https://github.com/Jonamarti/dynasty_game/actions/runs/46386494723/job/141738051808), control 95f4c6e9 vs d412d59b, Node 22.23.3. Primer objetivo distinto t2240 (solo metadato), acción elegida distinta en targetItemId t2357, primera diferencia física observada t2381: NPC 28 retira 1 pescado en control frente a 3 bayas fijadas al salir. Solo la ablación de target fijo recupera 7aabc27f; las de hidratación, reserva y filtro conservan f1395669. No se atribuyen las otras regresiones a este mecanismo sin medición.
+- **Corrección candidata:** conservar el filtro al elegir despensa, pero fijar solo el almacén; al llegar, elegir el alimento viable actual mediante el mismo predicado. No tomar materiales en una búsqueda alimentaria. Órdenes explícitas, recarga de lámparas y ronda multiproducto del corral conservan su contrato. Diferenciar manos llenas, ausencia de comida y almacén vacío.
+- Cinco tests nuevos (14 en total), adaptando las aserciones de destino a la decisión dinámica; sin cambio de pesos, RNG, formato, fixtures ni CI. Validar esta variante con el gate completo y cohortes propias; no extrapolar los resultados de la ablación a la variante con revalidación real.
+
+## 2026-11-30 — M16 0.16.38-alpha — despensas con comida realmente retirable (#58)
+
+- Reconciliada la PR #67 sobre master validado 95f4c6e9: selección de comida que cabe, no es veneno conocido y no corresponde a cabezas reservadas de tiro; se conserva ranking de nutrición, proximidad, pesos, permisos y ronda de corrales.
+- Fijar objetivo de retirada de comida en despensas/trampas, diferenciar grasa de alimento y combustible, revalidar veneno y almacén operativo al llegar en acciones autónomas; preservar órdenes explícitas. Se conservan las cinco pruebas originales y se añaden controles de reserva activa (incluido scorer), desaparición del alimento, veneno aprendido/orden explícita y ruina sobrevenida. Registro fast acumulativo.
+- No se cambia RNG, cuotas compactas, persistencia, baseline, flujo de CI ni política de producción. No se corrigen aún las fracciones, la descarga cuando solo hay despensa ni la reserva de tiro en el modelo compacto.
+- Validación pendiente: gate rápido, unit/build, determinismo, cuatro matrices y cuatro E2E; comparar semillas emparejadas de herders/orchard/lean/farmers/salters. No fusionar por inspección estática.
+
 ## 2026-11-29 — M16 0.16.37-alpha — reconciliar presupuesto compartido de comida fuera del mapa (#68)
 
 - Se recupera el cambio de #68 sobre #65 reconciliada: separar reservas locales de cada banda del fondo común de pilas del suelo, asignar una sola cuota compartida por habitante vivo y debitar primero las reservas propias. Se preserva la admisión nocturna de #65 y la validez de hogares de #71, sin restaurar los cambios detallados de #63.
