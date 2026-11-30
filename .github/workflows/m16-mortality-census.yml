@@ -1,0 +1,65 @@
+name: M16 mortality census (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-mortality-census-2026-11-30'
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: |
+          test "$(git rev-parse HEAD^)" = "3a078ff616db005a1353aebe5de203de8aa3527c"
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+          npm run typecheck
+      - name: Verify that observation does not alter a seeded world
+        run: |
+          MORTALITY_MODE=guard-plain MORTALITY_OUTPUT=plain.json ./node_modules/.bin/vite-node tools/m16-mortality-census.ts
+          MORTALITY_MODE=guard-observed MORTALITY_OUTPUT=observed.json ./node_modules/.bin/vite-node tools/m16-mortality-census.ts
+          node -e "const a=require('./plain.json'),b=require('./observed.json'); if(!a.fingerprint || a.fingerprint!==b.fingerprint) throw Error('Observer changed the world'); console.log('Identical checkpoint',a.fingerprint);"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: observer-guard
+          path: |
+            plain.json
+            observed.json
+  pilot:
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        scenario: [band, lean, herders, farmers, orchard, harsh-winter, century, generations]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: |
+          test "$(git rev-parse HEAD^)" = "3a078ff616db005a1353aebe5de203de8aa3527c"
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+      - name: Census and bounded pre-death histories
+        env:
+          MORTALITY_SCENARIO: ${{ matrix.scenario }}
+        run: ./node_modules/.bin/vite-node tools/m16-mortality-census.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mortality-${{ matrix.scenario }}
+          path: mortality.json
+          if-no-files-found: warn
