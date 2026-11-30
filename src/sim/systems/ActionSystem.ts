@@ -2009,11 +2009,13 @@ export class ActionSystem {
     let eatenAtSource = 0;
     if (feeds && person.needs.hunger >= ctx.carry.eatAtSourceAt) {
       while (eatenAtSource < pullUnits && person.needs.hunger >= ctx.carry.eatAtSourceAt &&
-        node.amount > 0 && node.take(1) > 0) {
+        node.amount > 0) {
+        const portion = node.take(Math.min(1, pullUnits - eatenAtSource));
+        if (portion <= 0) break;
         consumeFoodAtSource(person, node.itemId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined);
+          ctx.world.waterKind !== undefined, portion);
         person.handled.set(node.itemId, ctx.tick);
-        eatenAtSource++;
+        eatenAtSource += portion;
         telemetry.count('ate_at_source');
       }
     }
@@ -2695,11 +2697,13 @@ export class ActionSystem {
     if (fruitId && (ITEMS[fruitId]?.nutrition ?? 0) > 0 &&
       person.needs.hunger >= ctx.carry.eatAtSourceAt) {
       while (eatenAtSource < yieldUnits && person.needs.hunger >= ctx.carry.eatAtSourceAt &&
-        tree.fruit > 0 && tree.pick(1) > 0) {
+        tree.fruit > 0) {
+        const portion = tree.pick(Math.min(1, yieldUnits - eatenAtSource));
+        if (portion <= 0) break;
         consumeFoodAtSource(person, fruitId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined);
+          ctx.world.waterKind !== undefined, portion);
         person.handled.set(fruitId, ctx.tick);
-        eatenAtSource++;
+        eatenAtSource += portion;
         telemetry.count('ate_at_source');
       }
     }
@@ -3806,12 +3810,14 @@ export class ActionSystem {
           this.endFeast(person, household, ctx);
           return;
         }
-        if (fromStore !== null) store.store.remove(dish, 1);
-        else person.inventory.remove(dish, 1);
-        // `consumeFoodAtSource` eats one unit that never entered the pack —
-        // the plate is set down and eaten, not carried off.
-        consumeFoodAtSource(guest, dish, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined);
+        const portion = (fromStore !== null ? store.store : person.inventory).remove(dish, 1);
+        // The plate is set down and eaten, not carried off. A small remainder
+        // is not a full meal, but the social event is still a shared meal.
+        if (!consumeFoodAtSource(guest, dish, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
+          ctx.world.waterKind !== undefined, portion)) {
+          this.endFeast(person, household, ctx);
+          return;
+        }
         guest.needs.company = Math.max(0, guest.needs.company - FEAST_COMPANY -
           (dish === 'beer' ? FEAST_CUP_RELIEF * techPower(person, 'brewing') : 0));
         served.push(guest.id);
@@ -6222,7 +6228,7 @@ export class ActionSystem {
       // out of a full child's inventory and dropped at their feet.
       for (let i = 0; i < given; i++) {
         consumeFoodAtSource(other, foodId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined);
+          ctx.world.waterKind !== undefined, Math.min(1, given - i));
       }
     } else {
       other.inventory.add(foodId, given);

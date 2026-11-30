@@ -1,3 +1,9 @@
+## 2026-11-30 — M16 0.16.42-alpha — porciones de alimento reales (#76)
+
+- Sobre master 3a078ff6 (contiene #74). Independiente de #67 y #77. Nutrición, hidratación, macros y unidades de eatenToday corresponden al débito real, no a una unidad entera si solo se retiró una fracción. Consumo en origen recibe una porción explícita ≤1; cero/inválida no consume ni registra.
+- Recolección/picking respetan cantidad de cada extracción y límite restante; no cambia el contrato de ResourceNode.take/Tree.pick ni se permite cosechar un recurso con stock inferior a una unidad. Alimentación a dependientes y banquete pasan la porción realmente retirada. Comida completa conserva aritmética, elección, efecto social, riesgo por evento, RNG y contadores históricos de eventos. Creencias mantienen valor nutricional por unidad.
+- No se cambia curva de dosis de veneno, duración, gravedad, cuotas compactas, tablas medidas, balance, codec ni baseline. Pruebas focales y roundtrip; validar red/green, CI completo y escenarios antes de integrar. La versión 0.16.41-alpha queda reservada a #77.
+
 ## 2026-11-30 — M16 0.16.40-alpha — pilas dentro del terreno (#73)
 
 - Reparación independiente sobre master validado 95f4c6e9. [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46389215264/job/141747159097): fixture band_with_shelter, candidato #67 82274a9, t11190, caza en (127.57148823472305, 64.39308578685905) de mapa 128×128; dropAt redondeaba a (128,64), pila 14 con 1 hide y 2 fat, y toCheckpointRecord rechazaba correctamente el mundo. Master control: 19 vivos, 0 objetos inválidos; #67: 21 vivos, pila inválida durante 4811 ticks.
