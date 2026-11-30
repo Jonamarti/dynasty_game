@@ -3186,7 +3186,9 @@ export class Simulation {
       }
     } else {
       for (const [id, stackCount] of pile.contents.entries()) {
-        const room = Math.min(person.carryCapacity - person.carrying - moved,
+        // transferTo already credits inventory.total (person.carrying).
+        // moved is the return/telemetry total, not a second capacity debit.
+        const room = Math.min(person.carryCapacity - person.carrying,
           itemCapacityFor(person, this.config.carry, id) - person.inventory.count(id));
         if (room <= 0) continue;
         const taken = pile.contents.transferTo(person.inventory, id, Math.min(stackCount, room));

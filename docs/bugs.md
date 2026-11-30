@@ -1,3 +1,7 @@
+## 2026-11-30 — M16 #80: doble descuento al recoger pilas mixtas
+
+`Person.carrying` lee `inventory.total`; `Inventory.transferTo` añade las unidades al destino antes de retornar. La rama de recogida completa restaba además `moved`, dejando capacidad real sin utilizar. Ejemplo: adulto con diez plazas, seis palos y seis bayas; antes recoge seis palos y ninguna baya, candidata recoge seis y cuatro. La corrección no cambia el modelo de capacidad legacy/gestación ni la política de objetos físicos fraccionarios. Candidata y pruebas pendientes de CI; no afirmar resolución hasta validación.
+
 ## 2026-11-30 — #73: pila de caza fuera del mapa
 
 Confirmado mediante [experimento](https://github.com/Jonamarti/dynasty_game/actions/runs/46389215264/job/141747159097), no hipótesis: en 82274a9 el punto de caza válido (127.57148823472305,64.39308578685905) cae en el borde de un mapa 128×128; dropAt crea pila 14 en (128,64) al redondear. Contiene 1 piel y 2 grasa; t11190 hasta t16000. Control 95f4c6e9 no recorre esta rama de comportamiento, por lo que su fixture sigue válido; el código defectuoso de colocación ya está en master. Corregir en el origen, mantener validación estricta, no retirar recursos. La reparación es independiente de las restantes regresiones de #67.

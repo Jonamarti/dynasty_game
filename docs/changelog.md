@@ -1,3 +1,8 @@
+## 2026-11-30 — M16 0.16.44-alpha — capacidad de recogida de pilas mixtas (#80)
+
+- `Simulation.takeFromPile`: la transferencia actualiza inmediatamente `person.carrying`; descontar también `moved` reducía dos veces el espacio libre. Se elimina solo ese segundo descuento en la recogida de varias clases de objetos. Conserva orden, límites por ítem, propiedad, transferencia de inventario, telemetría y recogida dirigida. No modifica la política de prendas/contenedores ni el cálculo de capacidad.
+- Cinco casos focales nuevos, integrados en fast gate: ambos órdenes de pila, carga previa, cantidades fraccionarias y agotamiento, límite por ítem/recogida dirigida. Candidata independiente sobre master 3a078ff6; pendientes red/green, CI completo y determinismo. Sin cambios de baseline, RNG ni workflows.
+
 ## 2026-11-30 — M16 0.16.40-alpha — pilas dentro del terreno (#73)
 
 - Reparación independiente sobre master validado 95f4c6e9. [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46389215264/job/141747159097): fixture band_with_shelter, candidato #67 82274a9, t11190, caza en (127.57148823472305, 64.39308578685905) de mapa 128×128; dropAt redondeaba a (128,64), pila 14 con 1 hide y 2 fat, y toCheckpointRecord rechazaba correctamente el mundo. Master control: 19 vivos, 0 objetos inválidos; #67: 21 vivos, pila inválida durante 4811 ticks.
