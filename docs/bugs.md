@@ -1,3 +1,7 @@
+## 2026-11-30 — M16 #75/#76: experimento combinado, no integrado
+
+Candidata de diagnóstico sobre #78 3fb27fa6 (base master 3a078ff6 con #74), incorpora únicamente cambios runtime de #77 c6f3f2c8 y sus 11 pruebas. Conserva las 10 pruebas #78. Comparar shard 1 (century: veneno/visión; millers: pertenencia/conversación) con control y #77 aislada. No atribuir causalidad sin trazas; no cambiar baseline, RNG, CI ni Pages. No fusionar este experimento: usar resultados para aislar una corrección en las PR originales. Doble descuento en takeFromPile sigue fuera de alcance.
+
 ## 2026-11-30 — M16 #76: nutrición por débito real
 
 Separado de #75/#77. `eatFoodUnit` ahora usa la cantidad retirada, con origen explícito de hasta una unidad; no inventar comida en el cuerpo. `doHarvest`, `doPickFruit`, `doGive` y `doFeast` propagan sus cantidades. Las cuotas compactas ya son alivio continuo y no se vuelven a escalar. Telemetría de eventos y riesgo por evento conservados; `eatenToday` representa unidades. La dosis-riesgo queda fuera y exige decisión separada; no compensar mediante ajustes globales de necesidades. Pruebas y matrices pendientes.
