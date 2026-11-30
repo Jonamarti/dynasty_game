@@ -1,11 +1,15 @@
 ## Estado vigente — 2026-11-30 (M16, todavía alfa)
 
-**M16 continúa activo.** Corte comprobado: `master`
-[`95f4c6e985ffad85c0376ed48be6d479f7ceff0b`](https://github.com/Jonamarti/dynasty_game/commit/95f4c6e985ffad85c0376ed48be6d479f7ceff0b),
-`0.16.37-alpha`. [CI completo 46315423249](https://github.com/Jonamarti/dynasty_game/actions/runs/46315423249),
-[determinismo 46315423217](https://github.com/Jonamarti/dynasty_game/actions/runs/46315423217) y
-[Pages 46316927578](https://github.com/Jonamarti/dynasty_game/actions/runs/46316927578):
-success para el mismo SHA. Son resultados históricos de ese commit, no de esta PR documental.
+**M16 continúa activo.** Master tras la integración de #74:
+[`3a078ff616db005a1353aebe5de203de8aa3527c`](https://github.com/Jonamarti/dynasty_game/commit/3a078ff616db005a1353aebe5de203de8aa3527c),
+`0.16.40-alpha`. Su árbol coincide con la candidata #74 validada:
+[CI completo 46389829683](https://github.com/Jonamarti/dynasty_game/actions/runs/46389829683),
+[CI exacto de master 46394223401](https://github.com/Jonamarti/dynasty_game/actions/runs/46394223401)
+(en curso al redactar) y [runtime 46394223464](https://github.com/Jonamarti/dynasty_game/actions/runs/46394223464)
+verde. Último despliegue confirmado en este corte: `95f4c6e9` (0.16.37-alpha),
+[CI 46315423249](https://github.com/Jonamarti/dynasty_game/actions/runs/46315423249),
+[Pages 46316927578](https://github.com/Jonamarti/dynasty_game/actions/runs/46316927578).
+No dar por publicado el nuevo SHA hasta comprobar su veredicto y despliegue.
 El [plan M16](m16/README.md) conserva las decisiones y fases; [#31](https://github.com/Jonamarti/dynasty_game/issues/31) es el índice de auditoría.
 
 ### Integrado frente a pendiente
@@ -28,23 +32,40 @@ El [plan M16](m16/README.md) conserva las decisiones y fases; [#31](https://gith
   (#26), después de #7. #27 requiere contrato de desgaste/usuarios y autoridad.
 - #9: 98/117 E2E registrados, 15 funcionales diferidos y 4 manuales visuales;
   #59 incorpora dos más como candidato, no está fusionada.
+- #73/#74: defecto reproducido de redondeo de pilas fuera del mapa, corregido
+  en origen sin relajar guardados. Red/green 6 fallos antes, 8/8 después;
+  #74 integrada. La reproducción combinada con #67 completa 16000 pasos,
+  sin objetos inválidos, pero no resuelve las regresiones de alimentación.
+- #67: candidata 82274a9 (0.16.39-alpha) conserva fingerprints 1/2/3 y supera
+  2541 unit/4 E2E; matrices rojas. [Cohortes 46388601557](https://github.com/Jonamarti/dynasty_game/actions/runs/46388601557):
+  en farmers 88→63 vivos, 63→82 muertes por hambre; lean 2→4 extinciones de 8.
+  No fusionar por reducir stops; reevaluar tras corregir débitos y consumo.
+- #75/#77: candidata c6f3f2c8 (0.16.41-alpha) corrige lotes y conservación;
+  red/green 10 fallos antes, 26/26 pruebas focales relacionadas después;
+  runtime 3/3. [CI 46393325505](https://github.com/Jonamarti/dynasty_game/actions/runs/46393325505)
+  tiene 3 transiciones regresivas en shard 1; sigue en borrador, base anterior.
+- #76/#78: candidata 3fb27fa6 (0.16.42-alpha), sobre 3a078ff6, corrige el
+  alivio de porciones según débito real; fast 94/94 (10/10 nuevos).
+  CI completo y red/green pendientes; no cambia el riesgo de enfermedad por evento.
 
 ### Orden aprobado para retomar el desarrollo
 
 1. Reconciliar esta portada, las filas de M16 y el backlog #25/#31, conservando
    las fases y sus criterios de salida. No cerrar issues por una mera fusión.
-2. **#58 / PR #67: acceso viable a despensas.** Recuperar la propuesta aislada
-   desde master actual; comprobar capacidad por ítem y total, veneno conocido,
-   reserva de tiro, ruinas y objetivo alimentario concreto, incluyendo prueba
-   negativa y controles para grasa de lámpara y órdenes manuales. Validar
-   `check:fast`, pruebas focales, matriz y E2E. Comparar las mismas semillas de
-   herders/orchard/lean/farmers/salters, con hambre, supervivencia, retiradas,
-   stock accesible, viajes frustrados y producción. No afirmar mejora sin datos.
-3. Separar defectos de transporte/consumo fraccionario, sueño y llegada física
-   a camas/refugios (#49), cubierta real y cola de construcción. Reutilizar
-   correcciones de #63 de una en una, con sus pruebas. #66 continúa experimental:
-   su política de hogar produjo 25 transiciones regresivas y requiere decisión
-   antes de un cambio de diseño. Mantener el arreglo de #68.
+2. **#75/#77, después #76/#78:** conservación de transporte y consumo real.
+   Diagnosticar las tres transiciones de #77 (century: veneno y visión desde
+   colinas; millers: relación entre pertenencia y conversación); no re-pin.
+   Reconciliar cada candidata sobre master integrado y validar la combinación
+   sin reintroducir el defecto de #73. La recogida de pilas múltiples tiene
+   doble descuento de capacidad pendiente de aislamiento.
+3. **#58/#67:** reevaluar acceso a despensas tras estabilizar débitos.
+   Aislar filtro de planificación y llegada, veneno, reserva de tiro,
+   casos de manos llenas con solo despensa; preservar la llegada dinámica.
+   Comparar cohortes herders/orchard/lean/farmers/salters con mismos escenarios,
+   semillas y runtime. Después, sueño y llegada física a camas/refugios (#49),
+   cubierta real y cola de construcción. Reutilizar correcciones de #63 de
+   una en una. #66 continúa experimental: 25 transiciones regresivas y
+   requiere decisión antes de un cambio de diseño. Mantener #68.
 4. Completar #7 y la escalera de refugios; #64 es candidato preferente de #18
    para investigar recuerdos de caza sin presa invisible, no aprobado para merge.
    #45/#52/#60 quedan como alternativas/evidencia. #56 (#55) solo tras demostrar

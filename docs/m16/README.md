@@ -7,12 +7,14 @@ removed from `docs/` and are kept in git history at commit `99a2ec5`
 phase; their decisions are in section 2 and their phases in the cards.
 
 **Current integration checkpoint (2026-11-30).** `master` at
-`95f4c6e985ffad85c0376ed48be6d479f7ceff0b` (`0.16.37-alpha`):
-[full CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46315423249),
-[determinism](https://github.com/Jonamarti/dynasty_game/actions/runs/46315423217)
-and [Pages](https://github.com/Jonamarti/dynasty_game/actions/runs/46316927578)
-succeeded for that SHA. See [current roadmap](../next-steps.md) for the approved
-next blocks, #25/#31 for coordination and #58 for simulation defects.
+`3a078ff616db005a1353aebe5de203de8aa3527c` (`0.16.40-alpha`), after #74.
+Its tree matches the independently validated bounds fix. [Exact master CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46394223401)
+was running at this checkpoint; [determinism](https://github.com/Jonamarti/dynasty_game/actions/runs/46394223464)
+passed. Last verified published commit at this cut: 95f4c6e9 (0.16.37-alpha).
+#77 (quantity conservation) and #78 (fractional meals) are distinct draft
+candidates; #67 remains blocked by scenario and survival regressions.
+See [current roadmap](../next-steps.md) for the approved next blocks, #25/#31
+for coordination and #58/#73/#75/#76 for correctness evidence.
 The sequence below remains the gate/dependency order for new features;
 isolated correctness fixes may precede it. Work via one focused branch/PR
 per block from verified master, not via a single long-lived shared lane;
