@@ -1,3 +1,9 @@
+## 2026-11-30 — M16 0.16.40-alpha — pilas dentro del terreno (#73)
+
+- Reparación independiente sobre master validado 95f4c6e9. [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46389215264/job/141747159097): fixture band_with_shelter, candidato #67 82274a9, t11190, caza en (127.57148823472305, 64.39308578685905) de mapa 128×128; dropAt redondeaba a (128,64), pila 14 con 1 hide y 2 fat, y toCheckpointRecord rechazaba correctamente el mundo. Master control: 19 vivos, 0 objetos inválidos; #67: 21 vivos, pila inválida durante 4811 ticks.
+- Preservar el redondeo y la búsqueda de pilas normal. Para una fuente válida, acotar solo el punto redondeado al último índice del terreno; esquina extrema reutiliza la pila exacta si el radio habitual no alcanza. Aplicado a drop, dropAt y materiales de obras retiradas (estas conservan sus pilas por material). Una fuente realmente inválida se rechaza; no se normaliza al serializar.
+- Pruebas focales de depósito, transferencia de inventario, esquinas y repetición, redondeo interior, roundtrip e integridad de identidad/cantidades; gate rápido registrado. Sin RNG, baseline, balance ni codec modificados. Numeración 0.16.40 reservada para distinguir de 0.16.38/39 experimentales no publicadas. Validar también la combinación con #67 antes de resolver #73.
+
 ## 2026-11-29 — M16 0.16.37-alpha — reconciliar presupuesto compartido de comida fuera del mapa (#68)
 
 - Se recupera el cambio de #68 sobre #65 reconciliada: separar reservas locales de cada banda del fondo común de pilas del suelo, asignar una sola cuota compartida por habitante vivo y debitar primero las reservas propias. Se preserva la admisión nocturna de #65 y la validez de hogares de #71, sin restaurar los cambios detallados de #63.
