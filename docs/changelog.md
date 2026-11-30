@@ -1,3 +1,7 @@
+## 2026-11-30 — M16 QA — estabilizar la prueba del lecho
+
+- Candidata solo de pruebas sobre 472991f3. El click de la prueba de lecho usa coordenadas locales de canvas convertidas al viewport, cámara acotada explícitamente y zoom fijo; verifica que el punto pertenece al lecho y llega al canvas, exige el selector real y su título. Conserva las comprobaciones de dormir, recoger e inventario. No cambia la UI ni la simulación; causa del fallo intermitente aún por confirmar en CI.
+
 ## 2026-11-30 — M16 0.16.42-alpha — porciones de alimento reales (#76)
 
 - Sobre master 3a078ff6 (contiene #74). Independiente de #67 y #77. Nutrición, hidratación, macros y unidades de eatenToday corresponden al débito real, no a una unidad entera si solo se retiró una fracción. Consumo en origen recibe una porción explícita ≤1; cero/inválida no consume ni registra.
