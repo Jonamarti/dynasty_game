@@ -1,0 +1,55 @@
+name: M16 stow conservation proof (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-stow-red-green-2026-11-30'
+permissions:
+  contents: read
+jobs:
+  focused-red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 95f4c6e985ffad85c0376ed48be6d479f7ceff0b
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c6f3f2c8b56932943d08fb4786fc8e84888b65e0
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify source revisions and install
+        shell: bash
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "95f4c6e985ffad85c0376ed48be6d479f7ceff0b"
+          test "$(git -C candidate rev-parse HEAD)" = "c6f3f2c8b56932943d08fb4786fc8e84888b65e0"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Same tests on control and candidate
+        shell: bash
+        run: |
+          cp candidate/src/sim/__tests__/m16-stow-conservation.test.ts control/src/sim/__tests__/
+          set +e
+          (cd control && ./node_modules/.bin/vitest run src/sim/__tests__/m16-stow-conservation.test.ts --maxWorkers=1) > before.log 2>&1
+          rc=$?
+          set -e
+          cat before.log
+          test "$rc" = 1
+          grep -q 'does not round a fractional stack up to an entire unit' before.log
+          grep -q 'limits the whole batch by the item-specific capacity' before.log
+          grep -q 'AssertionError' before.log
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/m16-stow-conservation.test.ts src/sim/__tests__/carry.test.ts src/sim/__tests__/ploughshare.test.ts --maxWorkers=1) | tee after.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stow-red-green
+          path: |
+            before.log
+            after.log
+          if-no-files-found: warn
