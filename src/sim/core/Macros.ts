@@ -138,11 +138,14 @@ export function consumeFood(
   return eatFoodUnit(person, itemId, tick, cravingsEnabled, true, sickRng, continentalWater);
 }
 
-/** A freshly picked unit never entered the pack. It still nourishes exactly as a carried meal does. */
+/** An already debited portion never enters the pack. One call is one meal
+ * event of at most one unit; callers pass the exact amount removed.
+ */
 export function consumeFoodAtSource(
   person: Person, itemId: string, tick = 0, cravingsEnabled = true, sickRng?: RNG, continentalWater = false,
+  portion = 1,
 ): boolean {
-  return eatFoodUnit(person, itemId, tick, cravingsEnabled, false, sickRng, continentalWater);
+  return eatFoodUnit(person, itemId, tick, cravingsEnabled, false, sickRng, continentalWater, portion);
 }
 
 /**
@@ -189,14 +192,18 @@ function fallIll(person: Person, itemId: string, eaten: number, tick: number, si
 
 function eatFoodUnit(
   person: Person, itemId: string, tick: number, cravingsEnabled: boolean, fromPack: boolean,
-  sickRng?: RNG, continentalWater = false,
+  sickRng?: RNG, continentalWater = false, portion = 1,
 ): boolean {
   const def = ITEMS[itemId];
   if (!def || def.nutrition <= 0) return false;
   // M15 11c: forage already removed this unit from the bush/tree. Requiring
   // another unit in inventory destroyed the harvest without relieving hunger.
   // Check before telemetry too, or a failed meal masquerades as a real one.
-  if (fromPack && person.inventory.remove(itemId, 1) === 0) return false;
+  if (!Number.isFinite(portion) || portion <= 0 || portion > 1) return false;
+  const amount = fromPack ? person.inventory.remove(itemId, portion) : portion;
+  if (amount <= 0) return false;
+  // These historic counters count events, not item units. The diet ledger
+  // and all physiological relief below account for the actual portion.
   telemetry.count('ate_' + itemId);
   if (person.knownTech.has('cooking') && (itemId === 'meat' || itemId === 'fish' ||
       itemId === 'roast_meat' || itemId === 'roast_fish')) {
@@ -220,13 +227,13 @@ function eatFoodUnit(
   // knowing something, and it compounds: a band that cooks needs a third less
   // forage than one that does not, and can therefore support more people on
   // the same ground.
-  const eaten = def.nutrition * nutritionFactor(person, itemId);
+  const eaten = def.nutrition * nutritionFactor(person, itemId) * amount;
   // M13 phase 0 cohort observer: pooled nutrition from genuinely protein-rich
   // food, recorded at the same point as consumed nutrition without touching the sim.
   telemetry.count('diet_nutrition_total', eaten);
   if ((def.macros?.protein ?? 0) >= 0.3) telemetry.count('diet_nutrition_protein', eaten);
   person.needs.hunger = Math.max(0, person.needs.hunger - eaten);
-  const hydration = hydrationOf(itemId, continentalWater);
+  const hydration = hydrationOf(itemId, continentalWater) * amount;
   if (hydration > 0) {
     const relieved = Math.min(person.needs.thirst, hydration);
     person.needs.thirst -= relieved;
@@ -240,7 +247,7 @@ function eatFoodUnit(
     person.macroIntakeToday.protein += eaten * def.macros.protein;
     person.macroIntakeToday.carb += eaten * def.macros.carb;
   }
-  person.eatenToday.set(itemId, (person.eatenToday.get(itemId) ?? 0) + 1);
+  person.eatenToday.set(itemId, (person.eatenToday.get(itemId) ?? 0) + amount);
   telemetry.count('eat');
   // Per-item, on the same `completed_<id>`/`crafted_<id>` idiom the rest of
   // the health report uses — added for `milk`, which has no other way to
@@ -252,6 +259,8 @@ function eatFoodUnit(
     // here, so this is the counter that would catch the gate being removed.
     telemetry.count(person.knownTech.has('plant_lore') ? 'ate_toxic_wise' : 'ate_toxic_unwise');
   }
+  // Keep the existing risk per eating event and RNG contract. A fractional
+  // dose-response model would be a separate design change (M16 #76).
   fallIll(person, itemId, eaten, tick, sickRng);
   return true;
 }
