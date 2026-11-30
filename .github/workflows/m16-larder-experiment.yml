@@ -1,0 +1,105 @@
+name: M16 larder arrival paired diagnostic (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-larder-arrival-paired-2026-11-30'
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 95f4c6e985ffad85c0376ed48be6d479f7ceff0b
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82274a909e36735349b1a3e2d7aeb38eed4d39ad
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify exact commits and runtime; independent installs
+        shell: bash
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "95f4c6e985ffad85c0376ed48be6d479f7ceff0b"
+          test "$(git -C candidate rev-parse HEAD)" = "82274a909e36735349b1a3e2d7aeb38eed4d39ad"
+          for arm in control candidate; do
+            cp tools/m16-larder-diagnostic.ts "$arm/tools/"
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Read-only paired seed 2 trace
+        shell: bash
+        run: |
+          for arm in control candidate; do
+            (cd "$arm" && DIAG_MODE=trace DIAG_OUTPUT=trace.json ./node_modules/.bin/vite-node tools/m16-larder-diagnostic.ts)
+          done
+          node tools/m16-larder-compare.mjs trace control/trace.json candidate/trace.json trace-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seed2-arrival-trace
+          path: |
+            trace-report.json
+            control/trace.json
+            candidate/trace.json
+          if-no-files-found: warn
+  cohorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        scenario: [herders, orchard, lean, farmers, salters]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 95f4c6e985ffad85c0376ed48be6d479f7ceff0b
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82274a909e36735349b1a3e2d7aeb38eed4d39ad
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify exact commits and runtime; independent installs
+        shell: bash
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "95f4c6e985ffad85c0376ed48be6d479f7ceff0b"
+          test "$(git -C candidate rev-parse HEAD)" = "82274a909e36735349b1a3e2d7aeb38eed4d39ad"
+          for arm in control candidate; do
+            cp tools/m16-larder-diagnostic.ts "$arm/tools/"
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Run matched cohorts sequentially per runner
+        env:
+          DIAG_SCENARIO: ${{ matrix.scenario }}
+        shell: bash
+        run: |
+          for arm in control candidate; do
+            (cd "$arm" && DIAG_MODE=cohort DIAG_OUTPUT=cohort.json ./node_modules/.bin/vite-node tools/m16-larder-diagnostic.ts)
+          done
+          node tools/m16-larder-compare.mjs cohort control/cohort.json candidate/cohort.json cohort-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-${{ matrix.scenario }}
+          path: |
+            cohort-report.json
+            control/cohort.json
+            candidate/cohort.json
+          if-no-files-found: warn
