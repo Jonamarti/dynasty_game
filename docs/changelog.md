@@ -1,3 +1,8 @@
+## 2026-11-30 — M16 0.16.43-alpha — diagnóstico combinado #77 + #78 (no integrar)
+
+- Combina la conservación de lotes y retiradas de #77 con el consumo proporcional de #78, sobre la base exacta 3a078ff6 que contiene #74. Preserva las 21 pruebas focales de ambas candidatas y su registro rápido; no cambia ninguna aserción. No modifica persistencia, baseline, RNG ni workflows.
+- Objetivo: medir si corregir la nutrición por débito real interactúa con las tres regresiones de #77. Verificar CI completo, determinismo y comparaciones de escenarios. Candidata experimental, no publicación ni merge; resultados pendientes.
+
 ## 2026-11-30 — M16 0.16.42-alpha — porciones de alimento reales (#76)
 
 - Sobre master 3a078ff6 (contiene #74). Independiente de #67 y #77. Nutrición, hidratación, macros y unidades de eatenToday corresponden al débito real, no a una unidad entera si solo se retiró una fracción. Consumo en origen recibe una porción explícita ≤1; cero/inválida no consume ni registra.
