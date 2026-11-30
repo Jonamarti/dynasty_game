@@ -1,7 +1,13 @@
 ## 2026-11-30 — M16 0.16.44-alpha — capacidad de recogida de pilas mixtas (#80)
 
 - `Simulation.takeFromPile`: la transferencia actualiza inmediatamente `person.carrying`; descontar también `moved` reducía dos veces el espacio libre. Se elimina solo ese segundo descuento en la recogida de varias clases de objetos. Conserva orden, límites por ítem, propiedad, transferencia de inventario, telemetría y recogida dirigida. No modifica la política de prendas/contenedores ni el cálculo de capacidad.
-- Cinco casos focales nuevos, integrados en fast gate: ambos órdenes de pila, carga previa, cantidades fraccionarias y agotamiento, límite por ítem/recogida dirigida. Candidata independiente sobre master 3a078ff6; pendientes red/green, CI completo y determinismo. Sin cambios de baseline, RNG ni workflows.
+- Cinco casos focales nuevos, ambos órdenes de pila, carga previa, cantidades fraccionarias y agotamiento, límite por ítem/recogida dirigida. SHA original 92c5cb61: [CI completo verde](https://github.com/Jonamarti/dynasty_game/actions/runs/46527009937), fast 89/89, determinismo verde. Reconciliación sobre master 472991f3 conserva íntegramente #78 y su suite fast; validar nuevo SHA y red/green antes de integrar. Sin cambios de baseline, RNG ni workflows.
+
+## 2026-11-30 — M16 0.16.42-alpha — porciones de alimento reales (#76)
+
+- Sobre master 3a078ff6 (contiene #74). Independiente de #67 y #77. Nutrición, hidratación, macros y unidades de eatenToday corresponden al débito real, no a una unidad entera si solo se retiró una fracción. Consumo en origen recibe una porción explícita ≤1; cero/inválida no consume ni registra.
+- Recolección/picking respetan cantidad de cada extracción y límite restante; no cambia el contrato de ResourceNode.take/Tree.pick ni se permite cosechar un recurso con stock inferior a una unidad. Alimentación a dependientes y banquete pasan la porción realmente retirada. Comida completa conserva aritmética, elección, efecto social, riesgo por evento, RNG y contadores históricos de eventos. Creencias mantienen valor nutricional por unidad.
+- No se cambia curva de dosis de veneno, duración, gravedad, cuotas compactas, tablas medidas, balance, codec ni baseline. Pruebas focales y roundtrip; validar red/green, CI completo y escenarios antes de integrar. La versión 0.16.41-alpha queda reservada a #77.
 
 ## 2026-11-30 — M16 0.16.40-alpha — pilas dentro del terreno (#73)
 
