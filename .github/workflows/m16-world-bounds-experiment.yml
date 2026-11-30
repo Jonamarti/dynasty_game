@@ -1,0 +1,38 @@
+name: M16 world object bounds diagnostic (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-world-object-bounds-2026-11-30'
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 95f4c6e985ffad85c0376ed48be6d479f7ceff0b
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82274a909e36735349b1a3e2d7aeb38eed4d39ad
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Reproduce band_with_shelter independently
+        shell: bash
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "95f4c6e985ffad85c0376ed48be6d479f7ceff0b"
+          test "$(git -C candidate rev-parse HEAD)" = "82274a909e36735349b1a3e2d7aeb38eed4d39ad"
+          for arm in control candidate; do
+            echo "ARM $arm"
+            cp tools/m16-world-bounds-diagnostic.ts "$arm/tools/"
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps && ./node_modules/.bin/vite-node tools/m16-world-bounds-diagnostic.ts)
+          done
