@@ -184,7 +184,7 @@ describe('M16: withdrawable food, not merely a stocked larder', () => {
     const field = new Building(BUILDINGS.field!, person.x + 4, person.y, person.bandId, sim.ids);
     for (const b of [pen, field]) { b.complete = true; b.durability = b.def.workTicks; }
     const farmer = new Person('draft-worker', field.centerX, field.centerY, person.bandId,
-      new RNG('draft-score'), sim.config.time.daysPerYear, sim.ids);
+      new RNG('draft-score'), sim.time.daysPerYear, sim.ids);
     farmer.action = 'sow'; farmer.targetItemId = 'iron_plough'; farmer.targetBuildingId = field.id;
     pen.store.add('meat', 2);
     const penContext: BrainContext = { ...ctx, buildings: [pen, field],
