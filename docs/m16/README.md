@@ -6,6 +6,24 @@ removed from `docs/` and are kept in git history at commit `99a2ec5`
 (`git show 99a2ec5:docs/m16_plan.md`). You never need them to execute a
 phase; their decisions are in section 2 and their phases in the cards.
 
+**Current integration checkpoint (2026-11-30).** `master` at
+`3a078ff616db005a1353aebe5de203de8aa3527c` (`0.16.40-alpha`), after #74.
+Its tree matches the independently validated bounds fix. [Exact master CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46394223401)
+was running at this checkpoint; [determinism](https://github.com/Jonamarti/dynasty_game/actions/runs/46394223464)
+passed. Last verified published commit at this cut: 95f4c6e9 (0.16.37-alpha).
+#77 (quantity conservation) and #78 (fractional meals) are distinct draft
+candidates; #67 remains blocked by scenario and survival regressions.
+See [current roadmap](../next-steps.md) for the approved next blocks, #25/#31
+for coordination and #58/#73/#75/#76 for correctness evidence.
+The sequence below remains the gate/dependency order for new features;
+isolated correctness fixes may precede it. Work via one focused branch/PR
+per block from verified master, not via a single long-lived shared lane;
+independent blocks may be prepared separately but revalidate the exact
+integration SHA. Existing draft PRs are not completed phases. Keep R0 for
+design ambiguities, the full CI verdict and Pages authorization intact, and
+never change baselines solely to make checks pass. The current AGENTS.md
+alpha save policy overrides historical cards suggesting old-alpha migration.
+
 **How to use this folder.** You are one agent doing one phase. Read, in this
 order and nothing else unless your card tells you to:
 
@@ -359,7 +377,7 @@ A stage ends with the full level (§5) and a screenshot tour.
 | 35 | [2.18](phases/2.18-mud-markers.md) | You can see which shore tiles give mud (N32) | done `e9bb7f36` |
 | 36 | [2.20](phases/2.20-bedding-player.md) | The player can use and remove bedding (N38) | done `76ce70d6` |
 | 37 | [2.21](phases/2.21-sudden-flood.md) | No sudden floods; night does not recolour the ground (N39) | done: tinte `ab6a9308`, nieve d6 `98be0fa3`, inundación `c1dc4453`; N39 reproducido y verificado en comarca 470,125, mapa 160×160, semilla numérica 728083595; fuentes locales `8151d46b` |
-| 38 | [2.24](phases/2.24-load-keeps-sharing.md) | Loading keeps shared objects shared (E5) | skipped: R0, identity mismatch not localized; see doubts.md |
+| 38 | [2.24](phases/2.24-load-keeps-sharing.md) | Loading keeps shared objects shared (E5) | fixes integrated #42 (4ee0b3e1), #51 (5344622a); current full CI green; #17 closure evidence to reconcile |
 | 39 | [2.25](phases/2.25-compact-ration.md) | Parked comarcas: ration `RangeError` and block advance (E6, E7) — **E7 done in M15, verify** | verified already fixed `269222fe`; see diary |
 | 40 | [2.26](phases/2.26-torch-transfer.md) | Handing over a lit torch keeps its fuel (E8) | done `90cebb50` (`0.16.19-alpha`); see diary and phase verification |
 | 41 | [2.G](phases/2.G-gate.md) | Block 2 gate: new baseline | done 2026-10-24: full four-layer gate red inherited (R21), e2e premise fix `7f45fb44`, matrix diff against 0.1 recorded with cause lines for all 74 worsening transitions in `baseline-2.md`; cohorts `band` 98.2% (0/20) and `century` 48.7% (4/20, firemaking 9/20) recorded under R20; two flagged signals in `bugs.md` (ore-becomes-metal, hills-see-farther) |
@@ -368,13 +386,13 @@ A stage ends with the full level (§5) and a screenshot tour.
 
 | Step | Phase | Title | Status |
 |---|---|---|---|
-| 42 | [14.3](phases/14.3-occupancy.md) | Buildings have a capacity, and it is respected | todo |
-| 43 | [14.4](phases/14.4-no-wood-before-hafting.md) | No wood before hafting | implementation in draft PR; CI, scenarios and re-pin pending |
-| 44 | [14.5](phases/14.5-lean-to.md) | The stick-and-leaf lean-to | draft PR — generated art, tests, scenarios and baseline pending |
-| 45 | [14.6](phases/14.6-mud-hut-rebalance.md) | A cheaper, smaller, less warm mud hut | todo |
-| 46 | [14.7](phases/14.7-caves.md) | Caves | todo |
-| 47 | [14.8](phases/14.8-upkeep.md) | Daily wear and repair: upkeep as the natural limit | todo |
-| 48 | [14.G](phases/14.G-gate.md) | Shelter ladder gate | todo |
+| 42 | [14.3](phases/14.3-occupancy.md) | Buildings have a capacity, and it is respected | implementation merged #3 (11347fca); compact validity/admission #71/#65 merged; #13 and 14.G validation remain open |
+| 43 | [14.4](phases/14.4-no-wood-before-hafting.md) | No wood before hafting | implementation merged #5 (50b5c90e); #14 closure and 14.G evidence pending |
+| 44 | [14.5](phases/14.5-lean-to.md) | The stick-and-leaf lean-to | implementation merged #6 (1fa2e00e); #15 closure and 14.G evidence pending |
+| 45 | [14.6](phases/14.6-mud-hut-rebalance.md) | A cheaper, smaller, less warm mud hut | draft PR #7; reconcile with current master and verify #16 before merge |
+| 46 | [14.7](phases/14.7-caves.md) | Caves | contract proposal merged #33; no implementation; #26 owner decisions and #7 required |
+| 47 | [14.8](phases/14.8-upkeep.md) | Daily wear and repair: upkeep as the natural limit | todo; #27 user/authority/material contract pending, depends on #26 |
+| 48 | [14.G](phases/14.G-gate.md) | Shelter ladder gate | todo; #28 full gate and matched cohorts pending after 14.3–14.8 |
 
 ### Stage 4 — Player control
 
