@@ -1,5 +1,7 @@
 /** #58 read-only mortality pilot. Do not merge this experimental branch. */
 import { writeFileSync } from 'node:fs';
+import { ActionSystem } from '../src/sim/systems/ActionSystem.ts';
+import { DecisionCycleWatch } from './m16-decision-cycles.ts';
 import { Brain, type BrainContext } from '../src/sim/ai/Brain.ts';
 import { Simulation } from '../src/sim/core/Simulation.ts';
 import { telemetry } from '../src/sim/core/Telemetry.ts';
@@ -63,11 +65,12 @@ function run(seed: string, steps: number, observe: boolean, guard: boolean) {
   const historyLimit = Math.ceil(3*ticksPerDay/stride) + 1;
   let peak=initial, minimum=initial, actorTicks=0;
   let adultsSleepingAtMidnight=0, adultsUnderRoofSleepingAtMidnight=0, adultMidnightSamples=0;
+  const cycles = new DecisionCycleWatch(ticksPerDay);
   const decisions = new Map<number, Decision>();
   const stopSinceSample = new Map<number, Counts>();
   const stopTotal: Counts = {};
   const history = new Map<number, ReturnType<typeof sample>[]>();
-  const deaths: { id:number; cause:string; tick:number; age:number; ageGroup:string; history:ReturnType<typeof sample>[]; terminal:ReturnType<typeof sample> }[] = [];
+  const deaths: { id:number; cause:string; tick:number; age:number; ageGroup:string; history:ReturnType<typeof sample>[]; terminal:ReturnType<typeof sample>; decisionWindows:ReturnType<DecisionCycleWatch['recentFor']> }[] = [];
   const daily: {tick:number; day:number; season:string; living:number; births:number; deaths:number; roofPlaces:number; completeRoofs:number; unfinishedSites:number; worldFood:number; storedFood:number}[] = [];
   function stocks(): Map<number, number> {
     const byBand = new Map<number, number>();
@@ -92,6 +95,8 @@ function run(seed: string, steps: number, observe: boolean, guard: boolean) {
   }
   const score = Brain.prototype.score;
   const die = Person.prototype.die;
+  const think = Brain.prototype.think;
+  const execute = ActionSystem.prototype.execute;
   const observed = sim as unknown as { noteStop(p:Person,action:string,reason:string):void };
   const noteStop = observed.noteStop;
   if (observe) {
@@ -100,7 +105,20 @@ function run(seed: string, steps: number, observe: boolean, guard: boolean) {
       decisions.set(p.id,scoreEvidence(p,ctx,result));
       return result;
     };
+    Brain.prototype.think = function(p,ctx,allowed) {
+      const autonomous=!p.isPlayer && p.order===null && !allowed;
+      const chosen=think.call(this,p,ctx,allowed);
+      if(autonomous && chosen!==null) cycles.choice(p,ctx.time.tick,chosen);
+      return chosen;
+    };
+    ActionSystem.prototype.execute = function(p,ctx) {
+      if(!p.alive || p.isPlayer || p.order!==null) return execute.call(this,p,ctx);
+      const before=cycles.beforeExecute(p,ctx.tick);
+      execute.call(this,p,ctx);
+      cycles.afterExecute(p,before);
+    };
     observed.noteStop = function(p,action,reason) {
+      if(!p.isPlayer&&p.order===null) cycles.stop(p,sim.time.tick,action,reason);
       const key=action+':'+reason;
       const c=stopSinceSample.get(p.id)??{};
       increment(c,key); stopSinceSample.set(p.id,c); increment(stopTotal,key);
@@ -109,7 +127,7 @@ function run(seed: string, steps: number, observe: boolean, guard: boolean) {
     Person.prototype.die = function(cause) {
       if (this.alive) {
         deaths.push({id:this.id,cause,tick:sim.time.tick,age:this.years,ageGroup:ageGroup(this),
-          history:[...(history.get(this.id)??[])],terminal:sample(this,stocks())});
+          history:[...(history.get(this.id)??[])],terminal:sample(this,stocks()),decisionWindows:cycles.recentFor(this.id,sim.time.tick)});
       }
       die.call(this,cause);
       if (!this.alive) {
@@ -153,7 +171,7 @@ function run(seed: string, steps: number, observe: boolean, guard: boolean) {
       }
       if(living.length===0) break;
     }
-  } finally { Brain.prototype.score=score; Person.prototype.die=die; observed.noteStop=noteStop; }
+  } finally { Brain.prototype.score=score; Brain.prototype.think=think; ActionSystem.prototype.execute=execute; Person.prototype.die=die; observed.noteStop=noteStop; }
   const all=[...sim.peopleById.values()], final=sim.livingPeople().length;
   const byCause:Counts={}, byCauseAge:Counts={}, aliveAge:Counts={};
   for(const p of all) {
@@ -162,17 +180,19 @@ function run(seed: string, steps: number, observe: boolean, guard: boolean) {
   }
   const recordedIds=new Set(deaths.map(d=>d.id));
   const untraced=all.filter(p=>!p.alive&&!recordedIds.has(p.id)).map(p=>p.id);
+  const decisionCycles=cycles.finishAll();
   const totals=telemetry.snapshot();
   const summary={scenario:scenarioName,seed,stepsRequested:steps,stepsActual:sim.time.tick,ticksPerDay,
     initial,peak,minimum,final,births:all.filter(p=>!initialIds.has(p.id)).length,
     totalDeaths:all.filter(p=>!p.alive).length,byCause,byCauseAge,aliveAge,extinct:final===0,
     actorDays:actorTicks/ticksPerDay,
     adultMidnightSamples,adultsSleepingAtMidnight,adultsUnderRoofSleepingAtMidnight,
-    deathTraces:deaths.length,untraced,stopTotal,
+    deathTraces:deaths.length,untraced,stopTotal,decisionCycles:decisionCycles.totals,
+    alternatingPairs:decisionCycles.pairCounts,repeatedStopCounts:decisionCycles.repeatedStopCounts,
     mechanisms:Object.fromEntries(Object.entries(totals).filter(([k])=>/conception|death_|woke_|shelter|sleep|^ate_|^drink_|^withdrawn|food_exploration|remembered_empty|water_exploration|^interrupted_/.test(k)))};
   const fingerprint=guard?checkpointFingerprint(toCheckpointRecord(sim)):null;
   telemetry.disable();
-  return {summary,daily,deaths,fingerprint};
+  return {summary,daily,deaths,fingerprint,decisionCycles};
 }
 if(mode.startsWith('guard-')) {
   const r=run('2',3000,mode==='guard-observed',true);

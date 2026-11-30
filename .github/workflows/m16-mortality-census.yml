@@ -13,14 +13,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - run: |
-          test "$(git rev-parse HEAD^)" = "3a078ff616db005a1353aebe5de203de8aa3527c"
+          git merge-base --is-ancestor 3a078ff616db005a1353aebe5de203de8aa3527c HEAD
+          git diff --exit-code 3a078ff616db005a1353aebe5de203de8aa3527c HEAD -- src package.json package-lock.json .nvmrc fixtures .github/workflows/ci.yml .github/workflows/deploy.yml
+          test "$(git diff --name-only 3a078ff616db005a1353aebe5de203de8aa3527c HEAD | wc -l)" -eq 5
           node tools/runtime-contract.mjs assert
           npm ci --legacy-peer-deps
           npm run typecheck
+          npx vitest run tools/m16-decision-cycles.test.ts
       - name: Verify that observation does not alter a seeded world
         run: |
           MORTALITY_MODE=guard-plain MORTALITY_OUTPUT=plain.json ./node_modules/.bin/vite-node tools/m16-mortality-census.ts
@@ -46,11 +50,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - run: |
-          test "$(git rev-parse HEAD^)" = "3a078ff616db005a1353aebe5de203de8aa3527c"
+          git merge-base --is-ancestor 3a078ff616db005a1353aebe5de203de8aa3527c HEAD
+          git diff --exit-code 3a078ff616db005a1353aebe5de203de8aa3527c HEAD -- src package.json package-lock.json .nvmrc fixtures .github/workflows/ci.yml .github/workflows/deploy.yml
+          test "$(git diff --name-only 3a078ff616db005a1353aebe5de203de8aa3527c HEAD | wc -l)" -eq 5
           node tools/runtime-contract.mjs assert
           npm ci --legacy-peer-deps
       - name: Census and bounded pre-death histories
