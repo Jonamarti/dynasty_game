@@ -7,6 +7,8 @@ import { Person } from '../entities/Person.ts';
 import { RNG } from '../core/RNG.ts';
 import { makeConfig } from '../core/Config.ts';
 import { canTake, capacityFor, itemCapacityFor } from '../core/Carry.ts';
+import { ActionSystem, type ActionContext } from '../systems/ActionSystem.ts';
+import { availableDraftHeads, claimDraftTeam } from '../systems/Draft.ts';
 
 function fixture() {
   const person = new Person('food', 10, 10, 1, new RNG('larder'));
@@ -63,6 +65,79 @@ describe('M16: withdrawable food, not merely a stocked larder', () => {
     expect(f.food()).toBeNull();
   });
 
+
+  it('does not count the two heads leased for a real draft team as edible stock', () => {
+    const f = fixture();
+    const farmer = new Person('farmer', 12, 10, f.person.bandId, new RNG('draft-larder'));
+    const pen = new Building(BUILDINGS.pen!, 10, 10, f.person.bandId);
+    const field = new Building(BUILDINGS.field!, 14, 10, f.person.bandId);
+    for (const b of [pen, field]) {
+      b.complete = true;
+      b.durability = b.def.workTicks;
+      f.buildings.set(b.id, b);
+    }
+    f.people.set(farmer.id, farmer);
+    pen.store.add('meat', 2);
+    farmer.action = 'sow';
+    farmer.targetItemId = 'iron_plough';
+    farmer.targetBuildingId = field.id;
+    expect(claimDraftTeam(farmer, pen, f.people, f.buildings)).toBe(true);
+    expect(availableDraftHeads(pen, f.people, f.buildings)).toBe(0);
+    expect(f.food(pen)).toBeNull();
+    pen.store.add('milk', 1);
+    expect(f.food(pen)).toBe('milk');
+    pen.store.add('meat', 1);
+    expect(f.food(pen)).toBe('meat');
+    expect(pen.store.count('meat')).toBe(3);
+  });
+
+  function executeTake(f: ReturnType<typeof fixture>, itemId: string, explicit = false) {
+    const p = f.person;
+    p.x = f.store.centerX; p.y = f.store.centerY;
+    p.action = 'take';
+    p.order = explicit ? 'take' : null;
+    p.targetBuildingId = f.store.id;
+    p.targetItemId = itemId;
+    p.targetItemCount = 1;
+    const stopped = vi.fn();
+    const ctx = { carry: f.config.carry, buildingsById: f.buildings,
+      peopleById: f.people, tick: 1, onStopped: stopped } as unknown as ActionContext;
+    (new ActionSystem() as unknown as { doTake(person: Person, ctx: ActionContext): void })
+      .doTake(p, ctx);
+    return stopped;
+  }
+
+  it('does not substitute materials when the selected food is gone on arrival', () => {
+    const f = fixture();
+    f.store.store.add('sticks', 4);
+    const stopped = executeTake(f, 'berries');
+    expect(stopped).toHaveBeenCalledWith(f.person, 'take', 'take_item_gone');
+    expect(f.store.store.count('sticks')).toBe(4);
+    expect(f.person.inventory.count('sticks')).toBe(0);
+  });
+
+  it('rechecks known poison on arrival while preserving explicit item orders', () => {
+    const f = fixture();
+    f.store.store.add('toxic_berries', 3);
+    f.person.knownTech.add('plant_lore');
+    const stopped = executeTake(f, 'toxic_berries');
+    expect(stopped).toHaveBeenCalledWith(f.person, 'take', 'no_food');
+    expect(f.store.store.count('toxic_berries')).toBe(3);
+    expect(executeTake(f, 'toxic_berries', true)).not.toHaveBeenCalled();
+    expect(f.person.inventory.count('toxic_berries')).toBe(1);
+    expect(f.store.store.count('toxic_berries')).toBe(2);
+  });
+
+  it('abandons an autonomous withdrawal when the store is ruined on the way', () => {
+    const f = fixture();
+    f.store.store.add('berries', 3);
+    f.store.durability = 0;
+    const stopped = executeTake(f, 'berries');
+    expect(stopped).toHaveBeenCalledWith(f.person, 'take', 'store_empty');
+    expect(f.store.store.count('berries')).toBe(3);
+    expect(f.person.inventory.count('berries')).toBe(0);
+  });
+
   it('does not confuse edible fat with lamp fuel when scoring a real larder trip', () => {
     const sim = new Simulation({ seed: 'larder-food-contract',
       world: { width:48, height:48, predators:0, gameHerds:0 },
@@ -104,5 +179,24 @@ describe('M16: withdrawable food, not merely a stocked larder', () => {
     const unavailable=brain.score(person,ctx);
     expect(unavailable.found.larderTarget).toBeNull();
     expect(unavailable.scores.some(r=>r.id==='take')).toBe(false);
+
+    const pen = new Building(BUILDINGS.pen!, person.x, person.y, person.bandId, sim.ids);
+    const field = new Building(BUILDINGS.field!, person.x + 4, person.y, person.bandId, sim.ids);
+    for (const b of [pen, field]) { b.complete = true; b.durability = b.def.workTicks; }
+    const farmer = new Person('draft-worker', field.centerX, field.centerY, person.bandId,
+      new RNG('draft-score'), sim.config.time.daysPerYear, sim.ids);
+    farmer.action = 'sow'; farmer.targetItemId = 'iron_plough'; farmer.targetBuildingId = field.id;
+    pen.store.add('meat', 2);
+    const penContext: BrainContext = { ...ctx, buildings: [pen, field],
+      buildingsById: new Map([...ctx.buildingsById, [pen.id, pen], [field.id, field]]),
+      peopleById: new Map([...ctx.peopleById, [farmer.id, farmer]]) };
+    expect(claimDraftTeam(farmer, pen, penContext.peopleById, penContext.buildingsById)).toBe(true);
+    const reserved = brain.score(person, penContext);
+    expect(reserved.found.larderTarget).toBeNull();
+    expect(reserved.scores.some(r=>r.id==='take')).toBe(false);
+    pen.store.add('milk', 3);
+    const alternative = brain.score(person, penContext);
+    expect(alternative.found.larderTarget).toBe(pen);
+    expect(alternative.found.takeItemId).toBeNull(); // multi-product pen round
   });
 });

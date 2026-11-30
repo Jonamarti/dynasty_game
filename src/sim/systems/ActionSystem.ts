@@ -3205,7 +3205,9 @@ export class ActionSystem {
   }
 
   private doTake(person: Person, ctx: ActionContext): void {
-    const store = this.reachBuilding(person, ctx, undefined, 'theft');
+    const store = this.reachBuilding(person, ctx, person.order === null
+      ? { ok: b => b.complete && !b.ruined && b.def.storage > 0, reason: 'store_empty' }
+      : undefined, 'theft');
     if (!store) return;
 
     // A chosen food can become known as poisonous while walking. Explicit
@@ -3216,9 +3218,9 @@ export class ActionSystem {
       return;
     }
 
-    // A player order that named a specific item takes precedence — M9 phase 2.
-    // Everyone else, including every AI-planned trip to the larder, still falls
-    // back to food first: taking from the store is nearly always about eating.
+    // Explicit orders and autonomous ordinary food trips carry their requested
+    // item; only an unspecified withdrawal falls back to food first. Pens
+    // keep their separate multi-product round when no item was requested.
     const requested = person.targetItemId;
 
     // A pen holds more than one kind of thing at once — meat that breeds,
@@ -3237,6 +3239,7 @@ export class ActionSystem {
     if (isHerd(store.def) && requested === null) {
       let shared = 0;
       for (const [itemId, count] of store.store.entries()) {
+        if (person.order === null && knowsPoisonous(person, itemId)) continue;
         const room = Math.max(0, Math.min(
           person.carryCapacity - person.carrying,
           itemCapacityFor(person, ctx.carry, itemId) - person.inventory.count(itemId),

@@ -174,7 +174,7 @@ export class CompactBody {
           if (!roof && sleeper.householdId !== null) {
             const homeId = life.householdsById.get(sleeper.householdId)?.homeBuildingId;
             const home = homeId === null || homeId === undefined ? undefined : buildingsById.get(homeId);
-            if (home && home.complete && home.def.shelter > 0) roof = home;
+            if (home && home.complete && !home.ruined && (home.def.places ?? 0) > 0 && home.def.shelter > 0) roof = home;
           }
           if (roof) roofTonight.set(sleeper.id, roof.id);
         }

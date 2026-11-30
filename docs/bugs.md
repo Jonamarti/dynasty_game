@@ -1,10 +1,25 @@
-## 2026-11-28 — M16: economía de subsistencia, hallazgos estáticos pendientes (#58)
+## 2026-11-30 — M16: economía de subsistencia, separación de causas (#58)
 
-- `Brain` podía ofrecer retirar comida aunque no cupiera en manos, fuera veneno conocido o el ganado estuviera reservado para tiro. Propuesta focal en rama `fix/m16-withdrawable-larder-food`. No se ha medido su contribución a mortalidad.
-- **Conservación de fracciones:** `Carry.stow` incrementa `accepted` consultando `canTake(...,1)` sin actualizar inventario hasta el final. Puede superar la capacidad al recibir un lote y redondear una fracción hacia arriba. `Macros.eatFoodUnit` elimina hasta una unidad pero da nutrición e hidratación de una unidad completa aun cuando solo retiró una fracción. El runtime aparcado sí consume cantidades fraccionarias. Auditar transferencias, devolución de sobrantes, consumo, dosis y telemetría antes de cambiar el contrato global.
-- **Reservas fuera de pantalla:** `ComarcaOffmapRuntime.inventories` agrega todas las pilas de la comarca al inventario de cada banda, con independencia del dueño. Los presupuestos de varias bandas pueden contabilizar la misma pila antes de que se debite (el débito físico impide duplicar alimento, pero el presupuesto y acceso son incorrectos). También usa stocks de corrales como nutrición sin aplicar las reservas de tiro. Resolver con política explícita y tests de dos bandas.
-- **Manos llenas y despensa:** la descarga material autónoma existente solo se activa por un recurso natural seleccionado a hambre baja. Con solo despensa y manos llenas hace falta definir la descarga o comida directa respetando propiedad, capacidad y riesgo; no se introduce esa mecánica en esta PR.
-- Se conserva el historial medido de exploración y supervivencia: no incrementar pesos ni reducir necesidades globales sin evidencia.
+- PR #67: propuesta reconciliada de acceso viable a despensa. Medir retiradas frustradas, hambre y mortalidad; no atribuir mejora demográfica sin evidencia.
+- **Conservación de fracciones:** `Carry.stow` incrementa accepted consultando canTake(...,1) sin actualizar inventario hasta el final. Puede superar la capacidad de un lote y redondear una fracción hacia arriba. `Macros.eatFoodUnit` puede nutrir/hidratar como unidad completa al retirar una fracción. Auditar débitos, sobrantes, consumo, dosis y telemetría por separado.
+- **Reservas fuera de pantalla:** #68 ya integró el reparto de pilas compartidas; conservarlo. Queda por investigar si la nutrición compacta de corrales respeta la reserva de tiro. No recuperar el defecto corregido.
+- **Manos llenas y despensa:** la descarga material autónoma existente depende de una fuente natural seleccionada. Con solo despensa y manos llenas queda por decidir descarga o consumo directo respetando capacidad y propiedad; no se introduce aquí.
+- No incrementar pesos o reducir necesidades globales como sustituto de corregir las precondiciones.
+
+## 2026-11-28 — M16: regresiones confirmadas en master tras integraciones sin CI (#58)
+
+Control [#69](https://github.com/Jonamarti/dynasty_game/pull/69), CI [46152157844](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157844), determinismo [46152157864](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157864). Master `4ee0b3e1` sin #65: fallan `m16-work-on-fetches-materials` (obra con cuatro palos, progreso cero), `start-place` (una muerte de sed), `switches-off` (3/3 fingerprints); matriz 1 aborta (`village_with_crafts`, 7 vivos frente a mínimo 12), matrices 2/3/4: 12/6/14 transiciones regresivas. Las cuatro E2E pasan. #65 reproduce exactamente estos fallos y suma siete pruebas que pasan.
+
+Hipótesis principal: cambios de comportamiento de #63, no atribuidos todavía de forma causal. Se prepara reversión temporal aislada preservando #42 y #51, incluidos sus tests y sin alterar ninguna referencia. Si el CI pasa, reintroducir cambios de sueño/refugio individualmente con las pruebas originales; no confundir recuperación con resolución de natalidad.
+
+## 2026-11-27 — M16: techo nocturno y hogar en la simulación compacta (#58)
+
+Inspección estática, sin ejecución de cohortes. La PR #63 propone corregir el descanso privado sobre muebles y la validación del hogar en `CompactBody`. Quedan por medir o resolver por separado:
+
+- `world/ComarcaOffmapRuntime.ts` pasa `roofTonight: new Map()` a `advanceCompactBandLife` en cada medianoche. En ese camino ninguna concepción puede superar la puerta de techo aunque existan viviendas. Hace falta definir/medir una asignación compacta de plazas reales por familia, sin conceder más plazas de las disponibles ni confundir viajeros sin refugio con residentes.
+- El fallback por hogar de `CompactAdvance` valida la estructura pero no coordina plazas entre hogares distintos; no equivale a admisión detallada (relacionado con #13).
+- `Simulation.shareTheHearth` cambia `household.homeBuildingId` por cada miembro dormido; si una familia se reparte, el último en el recorrido decide el hogar, incluidas sus pertenencias. La política histórica está documentada en `Household`; no se cambia a mayoría u otro criterio sin definir el contrato de propiedad y medir sus consecuencias.
+- El muestreo sigue siendo a medianoche. No se altera la regla de compartir refugio ni se atribuye todavía la caída histórica de natalidad a un solo defecto.
 
 ## 2026-11-04 — M16: casi nadie concibe porque casi nadie duerme bajo techo
 
