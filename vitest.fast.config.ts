@@ -8,6 +8,7 @@ export default defineConfig({
       'src/sim/__tests__/spatial.test.ts',
       'src/sim/__tests__/determinism.test.ts',
       'src/sim/__tests__/carry.test.ts',
+      'src/sim/__tests__/m16-stow-conservation.test.ts',
       'src/sim/ai/__tests__/FoodChoice.test.ts',
       'src/sim/__tests__/m16-known-well.test.ts',
       'src/sim/__tests__/profile-stats.test.ts',

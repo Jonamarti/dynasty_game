@@ -98,16 +98,34 @@ export function equipContainer(person: Person, itemId: string, count = 1): boole
 
 /** Add only what fits and return the amount accepted. */
 export function stow(person: Person, config: CarryConfig, itemId: string, n: number): number {
-  if (n <= 0) return 0;
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const def = ITEMS[itemId];
+  const whole = Boolean(def?.garment || def?.container);
+  const offered = whole ? Math.floor(n) : n;
+  if (offered <= 0) return 0;
   if (config.legacyPack) {
-    const accepted = Math.min(n, Math.max(0, person.carryCapacity - person.carrying));
-    if (accepted) person.inventory.add(itemId, accepted);
+    // Preserve the established legacy withdrawal limit; don't turn this
+    // conservation fix into a capacity redesign of historical scenarios.
+    const room = Math.max(0, person.carryCapacity - person.carrying);
+    const accepted = Math.min(offered, whole ? Math.floor(room) : room);
+    if (accepted > 0) person.inventory.add(itemId, accepted);
     return accepted;
   }
-  equipContainer(person, itemId);
-  let accepted = 0;
-  while (accepted < n && canTake(person, config, itemId, 1)) accepted++;
-  if (accepted) person.inventory.add(itemId, accepted);
+
+  // A real container can be fitted as it enters the pack, as before. If no
+  // whole unit fits, undo the speculative fit so a rejected offer cannot
+  // grant an unowned container's capacity.
+  const fitted = equipContainer(person, itemId);
+  const room = Math.max(0, Math.min(
+    capacityFor(person, config) - person.carrying,
+    itemCapacityFor(person, config, itemId) - person.inventory.count(itemId),
+  ));
+  const accepted = Math.min(offered, whole ? Math.floor(room) : room);
+  if (accepted > 0) person.inventory.add(itemId, accepted);
+  else if (fitted && def?.container) {
+    delete person.equipment[def.container.slot];
+    person.carryContainerCapacity -= def.container.capacity;
+  }
   return accepted;
 }
 
