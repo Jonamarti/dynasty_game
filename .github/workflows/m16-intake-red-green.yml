@@ -1,0 +1,55 @@
+name: M16 fractional intake proof (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-intake-red-green-2026-11-30'
+permissions:
+  contents: read
+jobs:
+  focused-red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3a078ff616db005a1353aebe5de203de8aa3527c
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3fb27fa641113bdfc4184ab697be099a73413b1b
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify source revisions and install
+        shell: bash
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "3a078ff616db005a1353aebe5de203de8aa3527c"
+          test "$(git -C candidate rev-parse HEAD)" = "3fb27fa641113bdfc4184ab697be099a73413b1b"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Same tests on control and candidate
+        shell: bash
+        run: |
+          cp candidate/src/sim/__tests__/m16-fractional-intake.test.ts control/src/sim/__tests__/
+          set +e
+          (cd control && ./node_modules/.bin/vitest run src/sim/__tests__/m16-fractional-intake.test.ts --maxWorkers=1) > before.log 2>&1
+          rc=$?
+          set -e
+          cat before.log
+          test "$rc" = 1
+          grep -q 'a quarter apple gives a quarter' before.log
+          grep -q 'does not eat beyond a fractional harvest request' before.log
+          grep -q 'AssertionError' before.log
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/m16-fractional-intake.test.ts src/sim/__tests__/macros.test.ts src/sim/__tests__/poisoning.test.ts src/sim/__tests__/feeding.test.ts src/sim/__tests__/feast.test.ts src/sim/__tests__/compact-band-intake.test.ts src/sim/__tests__/compact-band-food.test.ts --maxWorkers=1 --testTimeout=15000) | tee after.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intake-red-green
+          path: |
+            before.log
+            after.log
+          if-no-files-found: warn

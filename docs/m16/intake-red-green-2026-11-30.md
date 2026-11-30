@@ -1,0 +1,3 @@
+# #76 — same-test red/green proof (never merge)
+
+Exact master 3a078ff616db005a1353aebe5de203de8aa3527c (includes #74) and candidate 3fb27fa641113bdfc4184ab697be099a73413b1b. Separate installs, Node fixed by runtime contract. Copy only new focused test file to control (Vitest transpiles, so the extra portion argument is ignored by old code). Require original failures on fractional nutrition and harvest-budget assertions; run candidate with existing macro, poisoning, feeding, feast and compact food/intake tests. No production changes, no baseline writes. The ordinary full PR CI is still required. Do not equate correctness of a debit with better survival.
