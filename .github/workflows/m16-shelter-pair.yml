@@ -66,7 +66,7 @@ jobs:
           for(const k of ['tick','id','checkpoint'])assert.equal(a.first[k],b.first[k],'first opportunity '+k);
           assert.equal(a.first.rows.some(r=>r.id==='shelter'),true);
           assert.equal(b.first.rows.some(r=>r.id==='shelter'),false);
-          const status=r=>r.na?'na':r.ok?'passed':'failed';
+          const status=r=>r.skipped?'na':r.ok?'passed':'failed';
           const prior=new Map(a.checks.map(r=>[r.id,r]));
           const transitions=b.checks.filter(r=>prior.has(r.id)&&status(prior.get(r.id))!==status(r)).map(r=>({id:r.id,before:prior.get(r.id),after:r}));
           const summarize=r=>({counts:r.counts,final:r.samples.at(-1),first:r.first,telemetry:Object.fromEntries(Object.entries(r.telemetry).filter(([k])=>/^(death_|eaten_|diet_nutrition_total|birth$|conception|marriage|sheltering$|abandoned_hands_full|futile_local_shelter_filtered)/.test(k)))});
