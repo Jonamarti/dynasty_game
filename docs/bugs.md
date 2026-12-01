@@ -1,3 +1,7 @@
+## 2026-11-30 — M16 0.16.45-alpha — diagnostic #75 A
+
+- Isolate the bounded divisible-stack quantity rule of #77 in Carry.stow; discrete items and ActionSystem remain at master behavior. This is diagnostic only; not a complete conservation fix. Four original focused tests registered. Compare century and millers plus all matrix transitions against exact master 472991f3, same runtime and seeds. No changes to baseline, RNG, persistence or workflows. No local execution; do not merge.
+
 ## 2026-11-30 — M16 #76: nutrición por débito real
 
 Separado de #75/#77. `eatFoodUnit` ahora usa la cantidad retirada, con origen explícito de hasta una unidad; no inventar comida en el cuerpo. `doHarvest`, `doPickFruit`, `doGive` y `doFeast` propagan sus cantidades. Las cuotas compactas ya son alivio continuo y no se vuelven a escalar. Telemetría de eventos y riesgo por evento conservados; `eatenToday` representa unidades. La dosis-riesgo queda fuera y exige decisión separada; no compensar mediante ajustes globales de necesidades. Pruebas y matrices pendientes.

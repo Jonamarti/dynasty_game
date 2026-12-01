@@ -99,6 +99,19 @@ export function equipContainer(person: Person, itemId: string, count = 1): boole
 /** Add only what fits and return the amount accepted. */
 export function stow(person: Person, config: CarryConfig, itemId: string, n: number): number {
   if (n <= 0) return 0;
+  // Diagnostic A: correct only divisible stacks. Discrete items retain the
+  // original path so their contribution can be measured independently.
+  const def = ITEMS[itemId];
+  if (!def?.garment && !def?.container) {
+    if (!Number.isFinite(n)) return 0;
+    const room = config.legacyPack
+      ? person.carryCapacity - person.carrying
+      : Math.min(capacityFor(person, config) - person.carrying,
+        itemCapacityFor(person, config, itemId) - person.inventory.count(itemId));
+    const accepted = Math.min(n, Math.max(0, room));
+    if (accepted > 0) person.inventory.add(itemId, accepted);
+    return accepted;
+  }
   if (config.legacyPack) {
     const accepted = Math.min(n, Math.max(0, person.carryCapacity - person.carrying));
     if (accepted) person.inventory.add(itemId, accepted);
