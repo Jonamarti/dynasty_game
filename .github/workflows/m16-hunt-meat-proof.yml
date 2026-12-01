@@ -1,0 +1,59 @@
+name: M16 exact hunt meat conservation proof
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-meat-proof-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: bdae502e5a484b0847341ca67706238ba76ef418
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify and install exact arms
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "7589aa9f1b14303fb690bbbae79d5fb5126e9ada"
+          test "$(git -C candidate rev-parse HEAD)" = "bdae502e5a484b0847341ca67706238ba76ef418"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Run identical actual-hunt fixtures on both revisions
+        run: |
+          cp "candidate/src/sim/__tests__/m16-hunt-meat-conservation.test.ts" "control/src/sim/__tests__/m16-hunt-meat-conservation.test.ts"
+          for arm in control candidate; do
+            set +e
+            (cd "$arm" && ./node_modules/.bin/vitest run src/sim/__tests__/m16-hunt-meat-conservation.test.ts --maxWorkers=1 --reporter=json --outputFile=../"$arm".json) > "$arm.log" 2>&1
+            rc=$?
+            set -e
+            cat "$arm.log"
+            echo "$rc" > "$arm.exit"
+          done
+          node tools/m16-hunt-meat-compare.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunt-meat-exact-red-green
+          path: |
+            control.json
+            candidate.json
+            control.log
+            candidate.log
+            control.exit
+            candidate.exit
+          if-no-files-found: warn
