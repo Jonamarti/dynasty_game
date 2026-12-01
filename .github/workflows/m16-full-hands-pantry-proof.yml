@@ -1,4 +1,4 @@
-name: M16 full hands pantry capability reproduction (experiment only)
+name: M16 full hands pantry red green (experiment only)
 on:
   push:
     branches:
@@ -6,53 +6,62 @@ on:
 permissions:
   contents: read
 jobs:
-  reproduce:
+  red-green:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
+          path: control
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
-          path: control
+          ref: f02609fd47c14c7fbde1b508f68012669ee03ef0
+          path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: control/.nvmrc
-      - name: Run exact control with the new capability test
+      - name: Verify exact revisions
         run: |
           test "$(git -C control rev-parse HEAD)" = "7589aa9f1b14303fb690bbbae79d5fb5126e9ada"
-          cp src/sim/__tests__/m16-full-hands-pantry.test.ts control/src/sim/__tests__/m16-full-hands-pantry.test.ts
-          cd control
-          node tools/runtime-contract.mjs assert
-          npm ci --legacy-peer-deps
-          npm run typecheck
-          set +e
-          ./node_modules/.bin/vitest run src/sim/__tests__/m16-full-hands-pantry.test.ts --maxWorkers=1 --reporter=json --outputFile=../control.json > ../control.log 2>&1
-          rc=$?
-          set -e
-          cd ..
-          cat control.log
-          test "$rc" = 1
+          test "$(git -C candidate rev-parse HEAD)" = "f02609fd47c14c7fbde1b508f68012669ee03ef0"
+          cp candidate/src/sim/__tests__/m16-full-hands-pantry.test.ts control/src/sim/__tests__/m16-full-hands-pantry.test.ts
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps && npm run typecheck)
+            set +e
+            (cd "$arm" && ./node_modules/.bin/vitest run src/sim/__tests__/m16-full-hands-pantry.test.ts --maxWorkers=1 --reporter=json --outputFile=../"$arm".json) > "$arm.log" 2>&1
+            rc=$?
+            set -e
+            cat "$arm.log"
+            echo "$rc" > "$arm.exit"
+          done
           node --input-type=module -e '
             import {readFileSync} from "node:fs";
             import assert from "node:assert/strict";
-            const r=JSON.parse(readFileSync("control.json","utf8"));
-            assert.equal(r.numTotalTests,4);
-            assert.equal(r.numFailedTests,1);
-            assert.equal(r.numPassedTests,3);
-            const test=r.testResults.flatMap(s=>s.assertionResults).find(t=>t.status==="failed");
-            assert.ok(test.fullName.endsWith("autonomously makes room for food and then withdraws it"));
-            assert.ok(test.failureMessages.some(m=>m.includes("AssertionError")&&m.includes("hands_full")&&m.includes("take")));
-            console.log("PANTRY RED VERIFIED "+JSON.stringify(test));
+            const a=JSON.parse(readFileSync("control.json","utf8")), b=JSON.parse(readFileSync("candidate.json","utf8"));
+            assert.equal(Number(readFileSync("control.exit","utf8")),1);
+            assert.equal(Number(readFileSync("candidate.exit","utf8")),0);
+            for(const r of [a,b]) { assert.equal(r.numTotalTests,4); assert.equal(r.numPendingTests,0); assert.equal(r.testResults.length,1); }
+            const c=a.testResults[0].assertionResults, d=b.testResults[0].assertionResults;
+            assert.deepEqual(c.map(t=>t.fullName),d.map(t=>t.fullName));
+            assert.equal(a.numFailedTests,1); assert.equal(a.numPassedTests,3);
+            const red=c.find(t=>t.status==="failed");
+            assert.ok(red.fullName.endsWith("autonomously makes room for food and then withdraws it"));
+            assert.ok(red.failureMessages.some(m=>m.includes("AssertionError")&&m.includes("hands_full")&&m.includes("take")));
+            assert.equal(b.numPassedTests,4); assert.ok(d.every(t=>t.status==="passed"));
+            console.log("PANTRY RED GREEN: 1 failed, 3 passed -> 4/4 passed; real hunger commitment, deposit and withdrawal");
           '
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pantry-capability-control
+          name: pantry-capability-red-green
           path: |
             control.json
+            candidate.json
             control.log
+            candidate.log
+            control.exit
+            candidate.exit
           if-no-files-found: warn
