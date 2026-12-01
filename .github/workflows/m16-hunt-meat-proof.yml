@@ -57,3 +57,41 @@ jobs:
             control.exit
             candidate.exit
           if-no-files-found: warn
+
+  paired-pinned-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: bdae502e5a484b0847341ca67706238ba76ef418
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Trace first hunt overflow in exact pinned band seeds
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "7589aa9f1b14303fb690bbbae79d5fb5126e9ada"
+          test "$(git -C candidate rev-parse HEAD)" = "bdae502e5a484b0847341ca67706238ba76ef418"
+          for arm in control candidate; do
+            cp tools/m16-hunt-pinned-trace.ts "$arm/tools/"
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps && ./node_modules/.bin/vite-node tools/m16-hunt-pinned-trace.ts)
+          done
+          node tools/m16-hunt-pinned-compare.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunt-pinned-divergence
+          path: |
+            control/hunt-trace.json
+            candidate/hunt-trace.json
+          if-no-files-found: warn
