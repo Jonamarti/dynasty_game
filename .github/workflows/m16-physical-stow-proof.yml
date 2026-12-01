@@ -1,0 +1,59 @@
+name: M16 physical stow proof (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-physical-stow-proof-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  physical-stow-red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b035465d8a5d165a39bd5967f4c62ce6ad04742c
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c99086d1d67dd5c0b1697d6e043fd2969c29465d
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify revisions and install
+        shell: bash
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "b035465d8a5d165a39bd5967f4c62ce6ad04742c"
+          test "$(git -C candidate rev-parse HEAD)" = "c99086d1d67dd5c0b1697d6e043fd2969c29465d"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Same focused tests on both revisions
+        shell: bash
+        run: |
+          cp candidate/src/sim/__tests__/m16-75-physical-stow.test.ts control/src/sim/__tests__/
+          set +e
+          (cd control && ./node_modules/.bin/vitest run src/sim/__tests__/m16-75-physical-stow.test.ts --maxWorkers=1) > before.log 2>&1
+          rc=$?
+          set -e
+          cat before.log
+          test "$rc" = 1
+          grep -q 'AssertionError' before.log
+          grep -Eq '5 failed.*1 passed' before.log
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/m16-75-physical-stow.test.ts --maxWorkers=1) | tee after.log
+      - name: Preserve previous carry and pickup capabilities
+        shell: bash
+        run: |
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/carry.test.ts src/sim/__tests__/m16-pickup-mixed-capacity.test.ts src/sim/__tests__/m16-pickup-conserves-items.test.ts src/sim/__tests__/m16-pickup-menu-matches-action.test.ts src/sim/__tests__/m16-pickup-reach.test.ts src/sim/__tests__/m16-pickup-rest-of-pile.test.ts src/sim/__tests__/m16-pickup-second-bundle.test.ts src/sim/__tests__/npc-pickup.test.ts src/sim/__tests__/m16-ground-pile-bounds.test.ts src/sim/__tests__/ploughshare.test.ts --maxWorkers=1) | tee previous.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: physical-stow-red-green
+          path: |
+            before.log
+            after.log
+            previous.log
+          if-no-files-found: warn
