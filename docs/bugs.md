@@ -6,6 +6,12 @@ Isolation C (#85) passed full CI 46607382589 on 472991f3. Reapply only this runt
 
 `Person.carrying` lee `inventory.total`; `Inventory.transferTo` añade las unidades al destino antes de retornar. La rama de recogida completa restaba además `moved`, dejando capacidad real sin utilizar. Ejemplo: adulto con diez plazas, seis palos y seis bayas; antes recoge seis palos y ninguna baya, candidata recoge seis y cuatro. La corrección no cambia el modelo de capacidad legacy/gestación ni la política de objetos físicos fraccionarios. El SHA original 92c5cb61 tiene CI completo y determinismo verdes; reconciliación sobre 472991f3 pendiente de validación exacta.
 
+## 2026-11-30 — M16 QA: menú del lecho en CI
+
+Master 472991f3: [E2E shard 2](https://github.com/Jonamarti/dynasty_game/actions/runs/46527544551/job/142232492491) falla en la ausencia de «Dormir aquí»; mismo síntoma histórico en #59. El catálogo sí ofrece la opción al seleccionar el mueble; la prueba no acotaba la cámara antes de calcular el punto y omitía silenciosamente el selector si no aparecía. Hipótesis de coordenadas/fixture, no causa demostrada. Candidata QA fija configuración, cámara y verifica el hit real antes del clic; conserva todas las exigencias de gameplay. No bajar assertions, no introducir retries ni modificar baseline. Pendiente reproducción y CI de nuevo SHA.
+
+2026-12-01: isolated control and candidate both 5/5, without retries ([control](https://github.com/Jonamarti/dynasty_game/actions/runs/46608215405/job/142506351929), [candidate](https://github.com/Jonamarti/dynasty_game/actions/runs/46608215405/job/142506351270)); historical failure not reproduced. Reconciled on `81b3dbb6`. Repeat complete shard 2 on both exact SHAs; robustness improvement is not demonstrated causal repair. No production change, version bump or baseline change.
+
 ## 2026-11-30 — M16 #76: nutrición por débito real
 
 Separado de #75/#77. `eatFoodUnit` ahora usa la cantidad retirada, con origen explícito de hasta una unidad; no inventar comida en el cuerpo. `doHarvest`, `doPickFruit`, `doGive` y `doFeast` propagan sus cantidades. Las cuotas compactas ya son alivio continuo y no se vuelven a escalar. Telemetría de eventos y riesgo por evento conservados; `eatenToday` representa unidades. La dosis-riesgo queda fuera y exige decisión separada; no compensar mediante ajustes globales de necesidades. Pruebas y matrices pendientes.
