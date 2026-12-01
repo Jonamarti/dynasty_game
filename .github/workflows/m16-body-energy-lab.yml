@@ -1,0 +1,34 @@
+name: M16 body energy reserve laboratory (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-body-energy-reserve-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify unchanged production source and fixed runtime
+        run: |
+          git merge-base --is-ancestor "7589aa9f1b14303fb690bbbae79d5fb5126e9ada" HEAD
+          test -z "$(git diff --name-only 7589aa9f1b14303fb690bbbae79d5fb5126e9ada HEAD -- src fixtures package.json)"
+          node tools/runtime-contract.mjs assert
+      - name: Verify reserve accounting and fasting contracts
+        run: node --test tools/m16-body-energy.test.mjs
+      - name: Record controlled two-year and fasting trajectories
+        run: node tools/m16-body-energy-report.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-energy-lab
+          path: body-energy-lab.json
+          if-no-files-found: warn
