@@ -99,6 +99,32 @@ export function equipContainer(person: Person, itemId: string, count = 1): boole
 /** Add only what fits and return the amount accepted. */
 export function stow(person: Person, config: CarryConfig, itemId: string, n: number): number {
   if (n <= 0) return 0;
+  // Diagnostic C: correct only indivisible garments and containers.
+  // Leave the divisible-stack path unchanged for the paired comparison.
+  const def = ITEMS[itemId];
+  if (def?.garment || def?.container) {
+    if (!Number.isFinite(n)) return 0;
+    const offered = Math.floor(n);
+    if (offered <= 0) return 0;
+    if (config.legacyPack) {
+      const room = Math.max(0, person.carryCapacity - person.carrying);
+      const accepted = Math.min(offered, Math.floor(room));
+      if (accepted > 0) person.inventory.add(itemId, accepted);
+      return accepted;
+    }
+    const fitted = equipContainer(person, itemId);
+    const room = Math.max(0, Math.min(
+      capacityFor(person, config) - person.carrying,
+      itemCapacityFor(person, config, itemId) - person.inventory.count(itemId),
+    ));
+    const accepted = Math.min(offered, Math.floor(room));
+    if (accepted > 0) person.inventory.add(itemId, accepted);
+    else if (fitted && def?.container) {
+      delete person.equipment[def.container.slot];
+      person.carryContainerCapacity -= def.container.capacity;
+    }
+    return accepted;
+  }
   if (config.legacyPack) {
     const accepted = Math.min(n, Math.max(0, person.carryCapacity - person.carrying));
     if (accepted) person.inventory.add(itemId, accepted);

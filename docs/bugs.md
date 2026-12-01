@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 0.16.47-alpha — diagnostic #75 C
+
+- Isolate integral garment/container acceptance and rollback of unsuccessful fitting from #77. Divisible stacks and ActionSystem remain at master behavior. Three original focused tests registered. Compare paired century/millers and all matrix transitions against exact master 472991f3. Diagnostic only; no merge. No baseline, RNG, persistence or workflow changes; no local execution.
+
 ## 2026-11-30 — M16 #76: nutrición por débito real
 
 Separado de #75/#77. `eatFoodUnit` ahora usa la cantidad retirada, con origen explícito de hasta una unidad; no inventar comida en el cuerpo. `doHarvest`, `doPickFruit`, `doGive` y `doFeast` propagan sus cantidades. Las cuotas compactas ya son alivio continuo y no se vuelven a escalar. Telemetría de eventos y riesgo por evento conservados; `eatenToday` representa unidades. La dosis-riesgo queda fuera y exige decisión separada; no compensar mediante ajustes globales de necesidades. Pruebas y matrices pendientes.
