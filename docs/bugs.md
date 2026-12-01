@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 0.16.46-alpha — diagnostic #75 B
+
+- Exact local shelf transfers in doTake, preserving garment identity, existing reservation and request limits. Fit only transferred whole containers. Global Carry.stow unchanged. Independent conservation alternative, not a verbatim ablation of #77: its original withdrawal helper relies on the corrected stow. Four original withdrawal tests registered. Compare paired century/millers and all matrix transitions against exact master 472991f3, including legacy, gestation, pen reservation and container differences. Diagnostic only; no merge. No baseline, RNG, persistence or workflow changes; no local execution.
+
 ## 2026-11-30 — M16 #76: nutrición por débito real
 
 Separado de #75/#77. `eatFoodUnit` ahora usa la cantidad retirada, con origen explícito de hasta una unidad; no inventar comida en el cuerpo. `doHarvest`, `doPickFruit`, `doGive` y `doFeast` propagan sus cantidades. Las cuotas compactas ya son alivio continuo y no se vuelven a escalar. Telemetría de eventos y riesgo por evento conservados; `eatenToday` representa unidades. La dosis-riesgo queda fuera y exige decisión separada; no compensar mediante ajustes globales de necesidades. Pruebas y matrices pendientes.
