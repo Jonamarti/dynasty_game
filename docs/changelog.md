@@ -1,8 +1,16 @@
-## 2026-12-01 — M16 0.16.49-alpha — plant knowledge when choosing hydrating food (#58)
+## 2026-12-01 — M16 0.16.52-alpha — plant knowledge when choosing hydrating food (#58)
 
 - Isolate one known-poison filter in Brain's carried-hydration choice, independent of #67 and #75. No change to ordinary food ranking, explicit consumption, illness probabilities, RNG streams, baseline or switches. Three regression cases: knowledgeable actor with only toxic berries, tie against safe berries and unlearned actor. Pending verification against master b035465d; not a claim that all century regressions are solved.
 
 - Evidence on original candidate `822155bb` versus `b035465d`: [red/green](https://github.com/Jonamarti/dynasty_game/actions/runs/46612985369) 2 failed/1 passed -> 3/3, previous tests 26/26, determinism green. [Full CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46612949871) blocked by farmers: generations-turn-over and population-persists PASS -> FAIL; bodies-are-found, the-hurt-are-tended and the-pregnant-are-spared PASS -> N/A. No causal claim; paired traces needed. Reconciled with master `81b3dbb6` (#86); new exact SHA requires full validation. Do not merge while regression remains.
+
+- Reconciliation 2026-12-01: preserve the now-integrated #89 pantry access repair (master `d2425799`). In the prior farmers paired trace, the first actor divergence at t11658 was eat versus take with hands 10/10; the interaction with #89 is a testable hypothesis, not a proven resolution. Retain the same poison capability test, verify all matrices and pinned deterministic replay on this exact new candidate, and repeat the farmers trace if it still regresses. No baseline, RNG, fertility or score adjustments. Keep draft until evidence.
+
+## 2026-12-01 — M16 0.16.51-alpha — preparar acceso a la despensa con manos llenas (#67)
+
+- [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865) sobre master 7589aa9f: NPC autónomo con hambre 80, inventario 10/10 y única despensa accesible con 12 bayas elige take, se detiene por hands_full. Tres controles pasan.
+- Candidata independiente de #75/#88 y #87: si el viaje de hambre seleccionado es imposible por carga y existe una descarga viable en esa misma despensa propia con comida no conocida como venenosa, sustituir únicamente la fila take por el depósito dirigido, conservando su puntuación. El filtro de compromiso reconoce store como hambre solo con el marcador explícito de preparación. Sin nuevos pesos ni RNG.
+- Se limita a adultos NPC con el límite de capacidad vigente coherente, material descargable no equipado, espacio para al menos una unidad y sin otra respuesta alimentaria. No altera elección de larders, permisos, veneno, capacidad mismatched de gestación ni llegada de #67; esos defectos siguen separados. Cuatro pruebas end-to-end del scorer/acciones, incluida comprobación de compromiso; validación exacta y CI completo pendientes.
 
 ## 2026-12-01 — M16 0.16.48-alpha — whole physical items (#75)
 
@@ -12,6 +20,12 @@
 
 - `Simulation.takeFromPile`: la transferencia actualiza inmediatamente `person.carrying`; descontar también `moved` reducía dos veces el espacio libre. Se elimina solo ese segundo descuento en la recogida de varias clases de objetos. Conserva orden, límites por ítem, propiedad, transferencia de inventario, telemetría y recogida dirigida. No modifica la política de prendas/contenedores ni el cálculo de capacidad.
 - Cinco casos focales nuevos, ambos órdenes de pila, carga previa, cantidades fraccionarias y agotamiento, límite por ítem/recogida dirigida. SHA original 92c5cb61: [CI completo verde](https://github.com/Jonamarti/dynasty_game/actions/runs/46527009937), fast 89/89, determinismo verde. Reconciliación sobre master 472991f3 conserva íntegramente #78 y su suite fast; validar nuevo SHA y red/green antes de integrar. Sin cambios de baseline, RNG ni workflows.
+
+## 2026-11-30 — M16 QA — estabilizar la prueba del lecho
+
+- Candidata solo de pruebas sobre 472991f3. El click de la prueba de lecho usa coordenadas locales de canvas convertidas al viewport, cámara acotada explícitamente y zoom fijo; verifica que el punto pertenece al lecho y llega al canvas, exige el selector real y su título. Conserva las comprobaciones de dormir, recoger e inventario. No cambia la UI ni la simulación; causa del fallo intermitente aún por confirmar en CI.
+
+- 2026-12-01: isolated control and candidate both 5/5, without retries ([control](https://github.com/Jonamarti/dynasty_game/actions/runs/46608215405/job/142506351929), [candidate](https://github.com/Jonamarti/dynasty_game/actions/runs/46608215405/job/142506351270)); historical failure not reproduced. Reconciled on `81b3dbb6`. Repeat complete shard 2 on both exact SHAs; robustness improvement is not demonstrated causal repair. No production change, version bump or baseline change.
 
 ## 2026-11-30 — M16 0.16.42-alpha — porciones de alimento reales (#76)
 

@@ -4,6 +4,12 @@
 
 Evidence on original candidate `822155bb` versus `b035465d`: [red/green](https://github.com/Jonamarti/dynasty_game/actions/runs/46612985369) 2 failed/1 passed -> 3/3, previous tests 26/26, determinism green. [Full CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46612949871) blocked by farmers: generations-turn-over and population-persists PASS -> FAIL; bodies-are-found, the-hurt-are-tended and the-pregnant-are-spared PASS -> N/A. No causal claim; paired traces needed. Reconciled with master `81b3dbb6` (#86); new exact SHA requires full validation. Do not merge while regression remains.
 
+Reconciliation 2026-12-01: preserve the now-integrated #89 pantry access repair (master `d2425799`). In the prior farmers paired trace, the first actor divergence at t11658 was eat versus take with hands 10/10; the interaction with #89 is a testable hypothesis, not a proven resolution. Retain the same poison capability test, verify all matrices and pinned deterministic replay on this exact new candidate, and repeat the farmers trace if it still regresses. No baseline, RNG, fertility or score adjustments. Keep draft until evidence.
+
+## 2026-12-01 — M16 #67: NPC con manos llenas ante su única despensa
+
+Confirmado en master 7589aa9f: [prueba de capacidad](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865), take al almacén #4, carrying=10, rechazo hands_full. El filtro de hambre no admite el depósito preparatorio. Candidata 0.16.51-alpha aislada, conserva la puntuación del viaje y limita el depósito dirigido a una despensa propia viable; sin ajustes de balance ni mezcla con #88/#87. Quedan la selección/reevaluación de alimentos y otros casos de capacidad/depósito sin solucionar. No cerrar #67/#58 hasta la validación correspondiente.
+
 ## 2026-12-01 — M16 #75: indivisible physical items in stow
 
 Isolation C (#85) passed full CI 46607382589 on 472991f3. Reapply only this runtime change on validated master b035465d; reject fractional garments/containers, cap whole units and undo speculative fitting if none accepted. Keep divisible stacks and shelf withdrawals untouched: A/B still regress. Six focused tests (three original, three expanded), red/green and exact full CI required; no baseline or RNG changes. Do not close #75 with this partial fix.
@@ -11,6 +17,12 @@ Isolation C (#85) passed full CI 46607382589 on 472991f3. Reapply only this runt
 ## 2026-11-30 — M16 #80: doble descuento al recoger pilas mixtas
 
 `Person.carrying` lee `inventory.total`; `Inventory.transferTo` añade las unidades al destino antes de retornar. La rama de recogida completa restaba además `moved`, dejando capacidad real sin utilizar. Ejemplo: adulto con diez plazas, seis palos y seis bayas; antes recoge seis palos y ninguna baya, candidata recoge seis y cuatro. La corrección no cambia el modelo de capacidad legacy/gestación ni la política de objetos físicos fraccionarios. El SHA original 92c5cb61 tiene CI completo y determinismo verdes; reconciliación sobre 472991f3 pendiente de validación exacta.
+
+## 2026-11-30 — M16 QA: menú del lecho en CI
+
+Master 472991f3: [E2E shard 2](https://github.com/Jonamarti/dynasty_game/actions/runs/46527544551/job/142232492491) falla en la ausencia de «Dormir aquí»; mismo síntoma histórico en #59. El catálogo sí ofrece la opción al seleccionar el mueble; la prueba no acotaba la cámara antes de calcular el punto y omitía silenciosamente el selector si no aparecía. Hipótesis de coordenadas/fixture, no causa demostrada. Candidata QA fija configuración, cámara y verifica el hit real antes del clic; conserva todas las exigencias de gameplay. No bajar assertions, no introducir retries ni modificar baseline. Pendiente reproducción y CI de nuevo SHA.
+
+2026-12-01: isolated control and candidate both 5/5, without retries ([control](https://github.com/Jonamarti/dynasty_game/actions/runs/46608215405/job/142506351929), [candidate](https://github.com/Jonamarti/dynasty_game/actions/runs/46608215405/job/142506351270)); historical failure not reproduced. Reconciled on `81b3dbb6`. Repeat complete shard 2 on both exact SHAs; robustness improvement is not demonstrated causal repair. No production change, version bump or baseline change.
 
 ## 2026-11-30 — M16 #76: nutrición por débito real
 
