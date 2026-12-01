@@ -1,3 +1,7 @@
+## 2026-11-30 — M16 #80: doble descuento al recoger pilas mixtas
+
+`Person.carrying` lee `inventory.total`; `Inventory.transferTo` añade las unidades al destino antes de retornar. La rama de recogida completa restaba además `moved`, dejando capacidad real sin utilizar. Ejemplo: adulto con diez plazas, seis palos y seis bayas; antes recoge seis palos y ninguna baya, candidata recoge seis y cuatro. La corrección no cambia el modelo de capacidad legacy/gestación ni la política de objetos físicos fraccionarios. El SHA original 92c5cb61 tiene CI completo y determinismo verdes; reconciliación sobre 472991f3 pendiente de validación exacta.
+
 ## 2026-11-30 — M16 #76: nutrición por débito real
 
 Separado de #75/#77. `eatFoodUnit` ahora usa la cantidad retirada, con origen explícito de hasta una unidad; no inventar comida en el cuerpo. `doHarvest`, `doPickFruit`, `doGive` y `doFeast` propagan sus cantidades. Las cuotas compactas ya son alivio continuo y no se vuelven a escalar. Telemetría de eventos y riesgo por evento conservados; `eatenToday` representa unidades. La dosis-riesgo queda fuera y exige decisión separada; no compensar mediante ajustes globales de necesidades. Pruebas y matrices pendientes.
