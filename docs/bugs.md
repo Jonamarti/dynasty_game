@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 #75: capacidad divisible y débito de almacén dependientes
+
+La traza emparejada de century t4666 demuestra que corregir solo stow puede destruir 2 de 4 unidades retiradas. La alternativa B conserva unidades, pero cambia el lugar físico del excedente y provoca nuevas decisiones (century y millers); no inferir aceptación de la mejora demográfica. Candidata conjunta 0.16.50-alpha sobre master 7589aa9f: limitar antes de transferir, conservar el sobrante en origen, preservar #86 y los límites preexistentes. Requiere red/green y matrices completas, no ajustar baselines ni pesos. [Trazas](https://github.com/Jonamarti/dynasty_game/actions/runs/46618456814). #75, #67 y #87 no se cierran.
+
 ## 2026-12-01 — M16 #75: indivisible physical items in stow
 
 Isolation C (#85) passed full CI 46607382589 on 472991f3. Reapply only this runtime change on validated master b035465d; reject fractional garments/containers, cap whole units and undo speculative fitting if none accepted. Keep divisible stacks and shelf withdrawals untouched: A/B still regress. Six focused tests (three original, three expanded), red/green and exact full CI required; no baseline or RNG changes. Do not close #75 with this partial fix.

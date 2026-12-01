@@ -1,3 +1,9 @@
+## 2026-12-01 — M16 0.16.50-alpha — capacidad y retirada exacta (#75)
+
+- Candidata conjunta sobre master `7589aa9f`, sin fusionar #83/#84. Problema medido: century t4666, control debita 4 bayas y deposita 2 en suelo; A debita 4, acredita 2 y pierde 2; B debita/acredita 2 y conserva las restantes en el almacén. En millers t7648 B conserva la baya sobrante. [Trazas A/B](https://github.com/Jonamarti/dynasty_game/actions/runs/46618456814).
+- Capacidad de lotes divisibles calculada antes de mutar. Los dos caminos de doTake usan transferencia exacta y contabilizan lo realmente transferido; se preservan el límite original de retirada, reserva de tiro, selección, propiedad, orden de productos, legacyPack y la política física de #86. Los contenedores se ajustan tras recibir la unidad y las prendas mantienen identidad/desgaste. No hay compensaciones de IA ni cambios de RNG, baseline, codec o workflows de producción.
+- Recuperadas las ocho pruebas focales A/B, más siete controles de gestación, legacy, reserva de tiro, telemetría y prendas/contenedores. Red/green y CI completo pendientes sobre SHA exacto. No considerar #75 resuelta ni integrar mientras haya nuevas regresiones.
+
 ## 2026-12-01 — M16 0.16.48-alpha — whole physical items (#75)
 
 - Recover the green C isolation from #85 on validated master b035465d. Stow accepts only whole garments/containers within capacity, does not leave a fitted container when no unit is accepted, and keeps legacy pack policy. Divisible bulk and shelf withdrawal algorithms unchanged. Preserve #81/#78 fast tests and add six focused cases. Pending red/green, deterministic runtime and complete CI; no new baseline or save/RNG changes.
