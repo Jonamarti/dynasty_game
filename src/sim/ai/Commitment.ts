@@ -39,7 +39,7 @@ export interface CommitmentTarget {
 }
 
 const HUNGER_COMMIT_ACTIONS: readonly string[] = [
-  ...DRIVES.hunger.readers, 'pickup', 'feed', 'give', 'bring_food',
+  ...DRIVES.hunger.readers, 'pickup', 'feed', 'give', 'bring_food', 'store',
 ];
 
 export const COMMITMENT_DRIVES: readonly CommitmentDrive[] = [

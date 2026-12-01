@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 #67: NPC con manos llenas ante su única despensa
+
+Confirmado en master 7589aa9f: [prueba de capacidad](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865), take al almacén #4, carrying=10, rechazo hands_full. El filtro de hambre no admite el depósito preparatorio. Candidata 0.16.51-alpha aislada, conserva la puntuación del viaje y limita el depósito dirigido a una despensa propia viable; sin ajustes de balance ni mezcla con #88/#87. Quedan la selección/reevaluación de alimentos y otros casos de capacidad/depósito sin solucionar. No cerrar #67/#58 hasta la validación correspondiente.
+
 ## 2026-12-01 — M16 #75: indivisible physical items in stow
 
 Isolation C (#85) passed full CI 46607382589 on 472991f3. Reapply only this runtime change on validated master b035465d; reject fractional garments/containers, cap whole units and undo speculative fitting if none accepted. Keep divisible stacks and shelf withdrawals untouched: A/B still regress. Six focused tests (three original, three expanded), red/green and exact full CI required; no baseline or RNG changes. Do not close #75 with this partial fix.

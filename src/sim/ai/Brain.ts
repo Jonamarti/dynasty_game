@@ -79,6 +79,7 @@ import type { Corpse } from '../entities/Corpse.ts';
 import type { ItemPile } from '../entities/ItemPile.ts';
 import type { CarryConfig } from '../core/Config.ts';
 import { canTake } from '../core/Carry.ts';
+import { planPantryUnload } from './PantryAccess.ts';
 import {
   isCaptive, isEscapee, captorWatching, ESCAPE, ESCAPE_HOME, HOME_REACHED, CAPTURE_OVER_PREDATION,
   RAID_CAPTURE,
@@ -288,6 +289,7 @@ interface FoundTargets {
   storeTarget: Building | null;
   storeItemId: string | null;
   storeItemCount: number | null;
+  pantryUnload: boolean;
   larderTarget: Building | null;
   /** A household fat store selected specifically to keep its lamp lit. */
   lampFatStore: Building | null;
@@ -425,6 +427,7 @@ function actionAnswersDrive(drive: CommitmentDrive, action: string, found: Found
       if (action === 'hunt') return found.quarry !== null;
       if (action === 'reap') return found.fieldTarget !== null;
       if (action === 'take') return found.larderTarget !== null;
+      if (action === 'store') return found.pantryUnload && found.storeTarget !== null && found.storeItemId !== null;
       if (action === 'pickup') return found.pickupPile !== null && found.pickupItem !== null &&
         (ITEMS[found.pickupItem]?.nutrition ?? 0) > 0;
       if (action === 'bring_food') return found.bringFoodPoint !== null && carriesEdibleFood(person);
@@ -1629,6 +1632,7 @@ export class Brain {
     let storeTarget: Building | null = null;
     let storeItemId: string | null = null;
     let storeItemCount: number | null = null;
+    let pantryUnload = false;
     let larderTarget: Building | null = null;
     let lampFatStore: Building | null = null;
     let takeItemId: string | null = null;
@@ -4314,6 +4318,27 @@ export class Brain {
     // same futile counterattack that ActionSystem must then abandon.
     const setUpon = detectedAssailant && detectedAssailant.knockedOutUntil < ctx.time.tick
       ? detectedAssailant : null;
+    // The existing hunger withdrawal is impossible at full capacity. If this
+    // actor has no other food answer and can prepare the very same pantry,
+    // keep the already calibrated take score but first deposit material there.
+    // Do not reinterpret ordinary storing, other work, or an attack response.
+    if (!setUpon && ctx.carry && larderTarget && !lampFatStore && takeItemId === null &&
+        person.needs.hunger > 25 && foodToEat === null && foodNode === null && fruitTree === null &&
+        !scores.some(row => row.id === 'store' || row.id === 'eat' || row.id === 'forage' ||
+          row.id === 'pick' || row.id === 'hunt' || row.id === 'reap' ||
+          (row.id === 'pickup' && pickupItem !== null && (ITEMS[pickupItem]?.nutrition ?? 0) > 0))) {
+      const take = scores.find(row => row.id === 'take');
+      const plan = take ? planPantryUnload(person, ctx.carry, larderTarget) : null;
+      if (take && plan) {
+        take.id = 'store';
+        storeTarget = larderTarget;
+        storeItemId = plan.itemId;
+        storeItemCount = plan.count;
+        pantryUnload = true;
+        larderTarget = null;
+        telemetry.count('pantry_unload_candidate');
+      }
+    }
     if (person.isChild && neighbours.some(other =>
       person.distanceTo(other) <= 6 &&
       assailantOf(other, id => neighbours.find(candidate => candidate.id === id), ctx.time.tick) !== null
@@ -4412,7 +4437,7 @@ export class Brain {
         water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
-        site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, larderTarget,
+        site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
         lampFatStore, takeItemId, takeItemCount, lampToRefuel, fireplaceGatherHome,
         fireplaceGatherItem, fireplaceGatherCount, furnitureRecipe, sabotageTarget, fruitTree, fellTree,
         recipe: craftRecipe, craftStation, fieldTarget, record, unfinished,
