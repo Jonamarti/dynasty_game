@@ -1,0 +1,130 @@
+name: M16 75 combined exact withdrawals proof (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-75-exact-bulk-proof-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c247c77ea2a953d6c5f9e1d1462042aa98b26ae2
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify exact revisions
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "7589aa9f1b14303fb690bbbae79d5fb5126e9ada"
+          test "$(git -C candidate rev-parse HEAD)" = "c247c77ea2a953d6c5f9e1d1462042aa98b26ae2"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Run identical fifteen tests on both revisions
+        run: |
+          for f in m16-75-bulk-stow.test.ts m16-75-shelf-transfer.test.ts; do
+            cp "candidate/src/sim/__tests__/$f" "control/src/sim/__tests__/$f"
+          done
+          for arm in control candidate; do
+            set +e
+            (cd "$arm" && ./node_modules/.bin/vitest run src/sim/__tests__/m16-75-bulk-stow.test.ts src/sim/__tests__/m16-75-shelf-transfer.test.ts --maxWorkers=1 --reporter=json --outputFile=../"$arm".json) > "$arm.log" 2>&1
+            rc=$?
+            set -e
+            cat "$arm.log"
+            echo "$rc" > "$arm.exit"
+          done
+          node tools/m16-75-compare-tests.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: red-green-exact-75
+          path: |
+            control.json
+            candidate.json
+            control.log
+            candidate.log
+            control.exit
+            candidate.exit
+          if-no-files-found: warn
+  traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - id: combined-century
+            scenario: century
+            control: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
+            candidate: c247c77ea2a953d6c5f9e1d1462042aa98b26ae2
+          - id: combined-millers
+            scenario: millers
+            control: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
+            candidate: c247c77ea2a953d6c5f9e1d1462042aa98b26ae2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.control }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify exact revisions and install
+        env:
+          CONTROL_SHA: ${{ matrix.control }}
+          CANDIDATE_SHA: ${{ matrix.candidate }}
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "$CONTROL_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          for arm in control candidate; do
+            cp tools/m16-paired-divergence.ts "$arm/tools/"
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Find first observed divergence and replay exact windows
+        env:
+          DIAG_SCENARIO: ${{ matrix.scenario }}
+        run: |
+          for arm in control candidate; do
+            (cd "$arm" && DIAG_MODE=digest DIAG_OUTPUT=digest.json ./node_modules/.bin/vite-node tools/m16-paired-divergence.ts)
+          done
+          node tools/m16-paired-divergence.mjs plan control/digest.json candidate/digest.json trace-plan.json
+          export DIAG_WINDOWS="$(node -p 'JSON.stringify(require("./trace-plan.json").windows)')"
+          for arm in control candidate; do
+            (cd "$arm" && DIAG_MODE=window DIAG_OUTPUT=window.json ./node_modules/.bin/vite-node tools/m16-paired-divergence.ts)
+          done
+          node tools/m16-paired-divergence.mjs report control/window.json candidate/window.json trace-report.json trace-plan.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-${{ matrix.id }}
+          path: |
+            trace-plan.json
+            trace-report.json
+            control/digest.json
+            candidate/digest.json
+            control/window.json
+            candidate/window.json
+          if-no-files-found: warn
