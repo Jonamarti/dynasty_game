@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 #58: thirst can bypass plant knowledge
+
+`Brain.score` ranks carried food for hydration without consulting `knowsPoisonous`, unlike `bestFoodFor`/`appealOf`. Known baneberries hydrate 4, so thirst may choose them and set `targetItemId` despite knowledge. Isolate that filter from #67; preserve ignorant actors, safe fruit, ordering, weights and explicit commands. Three focused scorer cases; exact red/green, full CI and deterministic runtime required. Hypothesis for century regressions, not measured causality; other routes and A/B remain open.
+
 ## 2026-11-30 — M16 #80: doble descuento al recoger pilas mixtas
 
 `Person.carrying` lee `inventory.total`; `Inventory.transferTo` añade las unidades al destino antes de retornar. La rama de recogida completa restaba además `moved`, dejando capacidad real sin utilizar. Ejemplo: adulto con diez plazas, seis palos y seis bayas; antes recoge seis palos y ninguna baya, candidata recoge seis y cuatro. La corrección no cambia el modelo de capacidad legacy/gestación ni la política de objetos físicos fraccionarios. El SHA original 92c5cb61 tiene CI completo y determinismo verdes; reconciliación sobre 472991f3 pendiente de validación exacta.

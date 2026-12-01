@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 0.16.49-alpha — plant knowledge when choosing hydrating food (#58)
+
+- Isolate one known-poison filter in Brain's carried-hydration choice, independent of #67 and #75. No change to ordinary food ranking, explicit consumption, illness probabilities, RNG streams, baseline or switches. Three regression cases: knowledgeable actor with only toxic berries, tie against safe berries and unlearned actor. Pending verification against master b035465d; not a claim that all century regressions are solved.
+
 ## 2026-11-30 — M16 0.16.44-alpha — capacidad de recogida de pilas mixtas (#80)
 
 - `Simulation.takeFromPile`: la transferencia actualiza inmediatamente `person.carrying`; descontar también `moved` reducía dos veces el espacio libre. Se elimina solo ese segundo descuento en la recogida de varias clases de objetos. Conserva orden, límites por ítem, propiedad, transferencia de inventario, telemetría y recogida dirigida. No modifica la política de prendas/contenedores ni el cálculo de capacidad.
