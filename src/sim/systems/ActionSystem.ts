@@ -3570,7 +3570,15 @@ export class ActionSystem {
     const room = person.carryCapacity - person.carrying;
     const meatTaken = Math.max(0, Math.min(yielded, room,
       itemCapacityFor(person, ctx.carry, 'meat') - person.inventory.count('meat')));
-    if (meatTaken < yielded) telemetry.count('hand_capacity_blocked');
+    if (meatTaken < yielded) {
+      telemetry.count('hand_capacity_blocked');
+      // A killed animal's yield is finite, not a series of fresh kills.
+      // Like its hide and fat, leave what cannot be carried at the kill site.
+      // Reuse ordinary ground goods, admission/ownership and spoilage rules.
+      const remainder = yielded - meatTaken;
+      ctx.dropAt(animal.x, animal.y, 'meat', remainder);
+      telemetry.count('hunt_meat_left_at_kill', remainder);
+    }
     person.inventory.add('meat', meatTaken);
     person.yieldNutrition += ITEMS.meat.nutrition * meatTaken;
     telemetry.count('compact_food_nutrition_game', ITEMS.meat.nutrition * meatTaken);
