@@ -1,3 +1,9 @@
+## 2026-12-01 — M16 0.16.51-alpha — preparar acceso a la despensa con manos llenas (#67)
+
+- [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865) sobre master 7589aa9f: NPC autónomo con hambre 80, inventario 10/10 y única despensa accesible con 12 bayas elige take, se detiene por hands_full. Tres controles pasan.
+- Candidata independiente de #75/#88 y #87: si el viaje de hambre seleccionado es imposible por carga y existe una descarga viable en esa misma despensa propia con comida no conocida como venenosa, sustituir únicamente la fila take por el depósito dirigido, conservando su puntuación. El filtro de compromiso reconoce store como hambre solo con el marcador explícito de preparación. Sin nuevos pesos ni RNG.
+- Se limita a adultos NPC con el límite de capacidad vigente coherente, material descargable no equipado, espacio para al menos una unidad y sin otra respuesta alimentaria. No altera elección de larders, permisos, veneno, capacidad mismatched de gestación ni llegada de #67; esos defectos siguen separados. Cuatro pruebas end-to-end del scorer/acciones, incluida comprobación de compromiso; validación exacta y CI completo pendientes.
+
 ## 2026-12-01 — M16 0.16.48-alpha — whole physical items (#75)
 
 - Recover the green C isolation from #85 on validated master b035465d. Stow accepts only whole garments/containers within capacity, does not leave a fitted container when no unit is accepted, and keeps legacy pack policy. Divisible bulk and shelf withdrawal algorithms unchanged. Preserve #81/#78 fast tests and add six focused cases. Pending red/green, deterministic runtime and complete CI; no new baseline or save/RNG changes.
