@@ -1,0 +1,124 @@
+name: M16 pickup and bedding proof (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-pickup-bedding-proof-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  pickup-red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 472991f3f77dec970cad1bd9a3126830ba8f4936
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b7bb4d9c0d091aae5bb28f599d8c4ef7ff9b28fa
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify source revisions and install
+        shell: bash
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "472991f3f77dec970cad1bd9a3126830ba8f4936"
+          test "$(git -C candidate rev-parse HEAD)" = "b7bb4d9c0d091aae5bb28f599d8c4ef7ff9b28fa"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Same five tests on control and candidate
+        shell: bash
+        run: |
+          cp candidate/src/sim/__tests__/m16-pickup-mixed-capacity.test.ts control/src/sim/__tests__/
+          set +e
+          (cd control && ./node_modules/.bin/vitest run src/sim/__tests__/m16-pickup-mixed-capacity.test.ts --maxWorkers=1) > before.log 2>&1
+          rc=$?
+          set -e
+          cat before.log
+          test "$rc" = 1
+          grep -q 'AssertionError' before.log
+          grep -Eq '4 failed.*1 passed' before.log
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/m16-pickup-mixed-capacity.test.ts --maxWorkers=1) | tee after.log
+      - name: Prior pickup and carry regressions on candidate
+        shell: bash
+        run: |
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/m16-pickup-conserves-items.test.ts src/sim/__tests__/m16-pickup-menu-matches-action.test.ts src/sim/__tests__/m16-pickup-reach.test.ts src/sim/__tests__/m16-pickup-rest-of-pile.test.ts src/sim/__tests__/m16-pickup-second-bundle.test.ts src/sim/__tests__/npc-pickup.test.ts src/sim/__tests__/m16-ground-pile-bounds.test.ts src/sim/__tests__/carry.test.ts src/sim/__tests__/ploughshare.test.ts --maxWorkers=1) | tee previous.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pickup-red-green
+          path: |
+            before.log
+            after.log
+            previous.log
+          if-no-files-found: warn
+  bedding-repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: control
+            sha: 472991f3f77dec970cad1bd9a3126830ba8f4936
+          - arm: candidate
+            sha: 3020e16739d07a230a1b1856906c696668ea625b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify revision and install
+        env:
+          EXPECTED_SHA: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+          node tools/check-e2e-captures.mjs
+          npx playwright install --with-deps chromium
+      - name: Repeat focused browser case five times without retries
+        shell: bash
+        env:
+          ARM: ${{ matrix.arm }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: bedding-results.json
+        run: |
+          set +e
+          npx playwright test e2e/m16-bedding-player-use.spec.ts --repeat-each=5 --retries=0 --workers=1 --reporter=list,json > bedding.log 2>&1
+          rc=$?
+          set -e
+          cat bedding.log
+          node -e 'const r = require("./bedding-results.json"); const s = r.stats; console.log(JSON.stringify(s)); if (r.errors.length || s.expected + s.unexpected !== 5 || s.flaky || s.skipped) process.exit(1); if (process.env.ARM === "candidate" && (s.expected !== 5 || s.unexpected !== 0)) process.exit(1);'
+          if [ "$ARM" = candidate ]; then
+            test "$rc" = 0
+          else
+            # A fully passing control is possible for an intermittent failure.
+            # Preserve the report and exit code; do not claim a reproduction.
+            echo "Control Playwright exit code: $rc"
+            if [ "$rc" != 0 ]; then
+              echo "::notice::Inspect control failure messages and traces before attributing a cause"
+            else
+              echo "::notice::Control passed all repetitions; historical failure not reproduced in this sample"
+            fi
+          fi
+      - name: Protect historical screenshots
+        if: always()
+        run: node tools/check-e2e-history.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bedding-${{ matrix.arm }}
+          path: |
+            bedding.log
+            bedding-results.json
+            artifacts/playwright
+          if-no-files-found: warn
+          retention-days: 7
