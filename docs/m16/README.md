@@ -31,6 +31,12 @@ Then follow the **phase protocol** (section 4) to the letter.
 
 ## 1. What M16 is
 
+Owner clarification (2026-12-01): prioritize correct basic mechanics and preserve
+seeded deterministic replay; defer added decision randomness and demographic
+balancing. See [mechanism-first verification](../qa/m16-mechanism-first-verification.md)
+for the shadow classification of matrix evidence and proposed acceptance policy.
+This tooling does not supersede R13, R21, R22 or existing CI gates.
+
 All features working, with algorithms still to be tuned. **Still alpha**
 (`0.16.x-alpha`). Never write "beta" anywhere; if you think the game is ready
 to leave alpha, say so in `docs/next-steps.md` and touch nothing else.

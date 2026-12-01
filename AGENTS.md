@@ -256,6 +256,14 @@ string to express that opinion yourself.
 
 ## Verifying your work
 
+**Mechanics first (owner direction, 2026-12-01).** Preserve reproducible seeded
+simulation; do not add decision randomness during the basic-mechanics repair.
+See [M16 mechanism-first verification](docs/qa/m16-mechanism-first-verification.md)
+for the complete matrix classification and shadow diagnostics. A changed history
+is not by itself a functional bug, nor is N/A a pass. Existing strict CI,
+reference policy and integration requirements remain active until a separately
+reviewed policy change; never use the classification to waive a failed gate.
+
 **Commit every functional change separately.** Use an `m16:` prefix for M16 work,
 and keep each commit focused on one feature, instrument or measured fix. After
 each meaningful milestone, save a screenshot set under `artifacts/screenshots/`

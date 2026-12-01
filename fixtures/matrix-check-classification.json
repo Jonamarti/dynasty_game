@@ -1,0 +1,1034 @@
+{
+  "schema": 1,
+  "mode": "classification-only",
+  "reference": "d2425799484ccd7fd79c5ff9317bdd89ad569736",
+  "checks": [
+    {
+      "id": "a-hunted-out-land-stays-empty",
+      "layer": "interaction",
+      "domain": "Animals and ecology mechanisms",
+      "rationale": "Behavioural samples depend on encounter rate, animals alive, food and season. Verify the underlying action and stocks/flows under controlled conditions."
+    },
+    {
+      "id": "ai-uses-many-actions",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "animals-are-tamed",
+      "layer": "interaction",
+      "domain": "Animals and ecology mechanisms",
+      "rationale": "Behavioural samples depend on encounter rate, animals alive, food and season. Verify the underlying action and stocks/flows under controlled conditions."
+    },
+    {
+      "id": "animals-flee",
+      "layer": "interaction",
+      "domain": "Animals and ecology mechanisms",
+      "rationale": "Behavioural samples depend on encounter rate, animals alive, food and season. Verify the underlying action and stocks/flows under controlled conditions."
+    },
+    {
+      "id": "animals-move",
+      "layer": "interaction",
+      "domain": "Animals and ecology mechanisms",
+      "rationale": "Behavioural samples depend on encounter rate, animals alive, food and season. Verify the underlying action and stocks/flows under controlled conditions."
+    },
+    {
+      "id": "bands-decide-to-build",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "bands-dont-overbuild",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone.",
+      "note": "Comment says peak; code uses current living band count with a floor. A bereaved band can be flagged even without new construction."
+    },
+    {
+      "id": "bands-have-chiefs",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "bands-set-traps",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "bands-take-sides",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "beds-are-slept-in",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "beer-answers-loneliness",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "bodies-are-found",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "building-starts-small",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status."
+    },
+    {
+      "id": "builds-take-trips",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "camps-move-when-the-land-fails",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "captives-are-taken",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "children-are-not-struck",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "children-are-taught",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "children-keep-close",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "civilisation-is-derived",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status."
+    },
+    {
+      "id": "clothes-are-worn",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "compost-answers-exhaustion",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "conception-needs-a-roof",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status.",
+      "note": "Zero roofless conceptions, but fewer than five conceptions makes it N/A. A separate controlled positive and negative eligibility test is required."
+    },
+    {
+      "id": "containers-carry-more",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "continental-fords-are-used",
+      "layer": "interaction",
+      "domain": "Travel, knowledge and route choice",
+      "rationale": "Observed travel, visibility or use of knowledge depends on available destinations and encounters. Use matched opportunities, not a demanded count of trips."
+    },
+    {
+      "id": "continental-sea-is-avoided",
+      "layer": "conditional-capability",
+      "domain": "Salt water refusal",
+      "rationale": "No autonomous sea drinking is the capability contract; current dedicated checks additionally require coastal opportunity, sometimes a successful fresh drink."
+    },
+    {
+      "id": "continental-water-is-used",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "cooking-spreads",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "crafting-is-interruptible",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "crafts-happen-at-stations",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "cravings-steer-the-diet",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "darkness-hides",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "deaths-explained",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness.",
+      "note": "Misnamed: deaths.length===0 || last.population>0. Does not reconcile individual deaths or cause totals. Add a separate mortality ledger invariant."
+    },
+    {
+      "id": "discovery-is-situated",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status."
+    },
+    {
+      "id": "drinking-is-paced",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "earthworks-are-dug",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "events-witnessed",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "families-exist",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "feasts-gather-the-band",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "fields-are-sown-and-reaped",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "fire-keeps-wolves-off",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "fish-are-caught",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief.",
+      "note": "Current predicate uses generic tel.eat > 0 after fish harvest, not fish-specific consumption. Separate capture, receipt and consumption."
+    },
+    {
+      "id": "fish-caught-in-water",
+      "layer": "controlled-capability",
+      "domain": "Staged physical setting",
+      "rationale": "Dedicated scenario deliberately supplies terrain, indoor construction, or the relevant task. Some predicates also require positive opportunity; distinguish lost fixture coverage from the physical violation."
+    },
+    {
+      "id": "food-spoils",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "food-work-continues",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "foraging-bites",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "forest-is-used",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "forest-persists",
+      "layer": "emergence",
+      "domain": "Environment and resource stocks",
+      "rationale": "World-level stock may move because of demand, climate or legal depletion; separate growth, harvest and conservation from the final stock."
+    },
+    {
+      "id": "fruit-comes-and-goes-with-the-season",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status."
+    },
+    {
+      "id": "furniture-is-placed",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "garments-wear-and-mend",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "generations-turn-over",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "gossip-is-aimed",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "governments-declare-war-and-peace",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "hands-limit-loads",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status.",
+      "note": "General predicate is no post-transfer overpack; porters also fails if it never hits a hand limit. Split invariant and required fixture opportunity."
+    },
+    {
+      "id": "heads-direct-work",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "health-holds-up",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "herds-breed-and-are-culled",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "herds-follow-the-grass",
+      "layer": "interaction",
+      "domain": "Animals and ecology mechanisms",
+      "rationale": "Behavioural samples depend on encounter rate, animals alive, food and season. Verify the underlying action and stocks/flows under controlled conditions."
+    },
+    {
+      "id": "hills-see-farther",
+      "layer": "interaction",
+      "domain": "Travel, knowledge and route choice",
+      "rationale": "Observed travel, visibility or use of knowledge depends on available destinations and encounters. Use matched opportunities, not a demanded count of trips."
+    },
+    {
+      "id": "hunts-succeed-and-fail",
+      "layer": "interaction",
+      "domain": "Animals and ecology mechanisms",
+      "rationale": "Behavioural samples depend on encounter rate, animals alive, food and season. Verify the underlying action and stocks/flows under controlled conditions."
+    },
+    {
+      "id": "ideas-are-conceived",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "ideas-become-tech",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "iron-bloom-becomes-wrought-iron",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "iron-is-carburised",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "iron-ore-becomes-bloom",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "iron-ore-is-mined",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "iron-tools-cut-the-day",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "jobs-bias-work",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "kills-are-butchered-for-bone",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "kin-are-defended",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "kin-outrank-strangers",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "kings-reign-for-life",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "knowledge-is-found",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "knowledge-is-passed-on",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "light-lets-work",
+      "layer": "controlled-capability",
+      "domain": "Staged physical setting",
+      "rationale": "Dedicated scenario deliberately supplies terrain, indoor construction, or the relevant task. Some predicates also require positive opportunity; distinguish lost fixture coverage from the physical violation."
+    },
+    {
+      "id": "materials-delivered",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "metal-is-cast",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "milk-is-drawn-and-drunk",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "moods-move-choices",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "murders-are-solved",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "music-answers-loneliness",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "needs-not-pinned",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "nights-are-slept",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "nights-are-spent-at-home",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "no-nan",
+      "layer": "integrity",
+      "domain": "State and geometry",
+      "rationale": "Sampled violations of numerical or physical state invariants; no population outcome is required."
+    },
+    {
+      "id": "nobody-drinks-the-sea",
+      "layer": "conditional-capability",
+      "domain": "Salt water refusal",
+      "rationale": "No autonomous sea drinking is the capability contract; current dedicated checks additionally require coastal opportunity, sometimes a successful fresh drink."
+    },
+    {
+      "id": "nobody-drowns-in-the-shallows",
+      "layer": "controlled-capability",
+      "domain": "Staged physical setting",
+      "rationale": "Dedicated scenario deliberately supplies terrain, indoor construction, or the relevant task. Some predicates also require positive opportunity; distinguish lost fixture coverage from the physical violation."
+    },
+    {
+      "id": "nobody-stalls-under-orders",
+      "layer": "integrity",
+      "domain": "Order execution",
+      "rationale": "A person must not remain indefinitely stalled under a live order; the observation is weaker than a supplied-order fixture.",
+      "note": "Zero observed full-day stalls; not proof that orders were exercised. Keep a supplied-order fixture."
+    },
+    {
+      "id": "nobody-walled-in",
+      "layer": "conditional-capability",
+      "domain": "Movement and access",
+      "rationale": "Actual path or stuck-state failure needs investigation; distinguish a legal resource shortage or no sampled actor from an invalid path. The current path check also mixes search-budget failures with path existence.",
+      "note": "End-of-run live actors tested against routes to sources in own region. No live actor is coverage loss, not a passed path test."
+    },
+    {
+      "id": "opinions-diverge",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "orchards-are-planted",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "ore-becomes-metal",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "oxen-turn-the-field",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "paths-are-found",
+      "layer": "conditional-capability",
+      "domain": "Movement and access",
+      "rationale": "Actual path or stuck-state failure needs investigation; distinguish a legal resource shortage or no sampled actor from an invalid path. The current path check also mixes search-budget failures with path existence.",
+      "note": "Deterministic sampled route existence plus gave-up-in-play budget signal; split geometry from real errand cost."
+    },
+    {
+      "id": "peace-within-bands",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "people-act-on-what-they-know",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status."
+    },
+    {
+      "id": "people-drink",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "people-eat",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "people-eat-meat",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief.",
+      "note": "Current predicate uses generic tel.eat > 0 after meat harvest, not meat-specific consumption. Replace/supplement with item-specific actual food receipts."
+    },
+    {
+      "id": "people-harvest",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "people-in-bounds",
+      "layer": "integrity",
+      "domain": "State and geometry",
+      "rationale": "Sampled violations of numerical or physical state invariants; no population outcome is required."
+    },
+    {
+      "id": "people-on-land",
+      "layer": "integrity",
+      "domain": "State and geometry",
+      "rationale": "Sampled violations of numerical or physical state invariants; no population outcome is required."
+    },
+    {
+      "id": "people-survive",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "people-talk",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "peoples-drift-apart",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "perf-budget",
+      "layer": "performance",
+      "domain": "Performance and size budgets",
+      "rationale": "Use controlled workload, comparable hardware/runtime, and population-normalized cost. Spatial clustering or population growth may be legitimate; retain investigation of actual resource ceilings."
+    },
+    {
+      "id": "pictures-are-painted",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "population-bounded",
+      "layer": "performance",
+      "domain": "Performance and size budgets",
+      "rationale": "Use controlled workload, comparable hardware/runtime, and population-normalized cost. Spatial clustering or population growth may be legitimate; retain investigation of actual resource ceilings.",
+      "note": "Absolute peak <5000 is an implementation/scale budget signal, not a demographic realism target."
+    },
+    {
+      "id": "population-persists",
+      "layer": "emergence",
+      "domain": "Population, aggregate needs, family life",
+      "rationale": "End-state or population-wide rates are outcomes of interacting systems. Report distributions and cause-specific flows; no single historical result defines correctness."
+    },
+    {
+      "id": "pots-reach-a-granary",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "predators-hunt",
+      "layer": "interaction",
+      "domain": "Animals and ecology mechanisms",
+      "rationale": "Behavioural samples depend on encounter rate, animals alive, food and season. Verify the underlying action and stocks/flows under controlled conditions."
+    },
+    {
+      "id": "preserved-food-lasts",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "projects-find-backers",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "raids-are-organised",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "raw-meat-sickens",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief.",
+      "note": "Mixes forbidden illness after non-raw food with probability of a raw illness. Split strict source attribution and seeded conditional risk tests."
+    },
+    {
+      "id": "rebellion-is-rare-but-happens",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "records-are-cut",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "regions-stay-true",
+      "layer": "integrity",
+      "domain": "State and geometry",
+      "rationale": "Sampled violations of numerical or physical state invariants; no population outcome is required."
+    },
+    {
+      "id": "research-is-social",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "rivers-are-crossed",
+      "layer": "interaction",
+      "domain": "Travel, knowledge and route choice",
+      "rationale": "Observed travel, visibility or use of knowledge depends on available destinations and encounters. Use matched opportunities, not a demanded count of trips."
+    },
+    {
+      "id": "roast-wins",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "rumor-propagates",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "serfs-are-owned",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "shelter-answers-cold",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "sleep-mood-uses-quality-and-cold",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "sleep-restores",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection.",
+      "note": "Sampled sleep starts and any observed recovery, not an isolated guarantee of physiological recovery."
+    },
+    {
+      "id": "sleep-security-reads-all-terms",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "slopes-slow",
+      "layer": "interaction",
+      "domain": "Travel, knowledge and route choice",
+      "rationale": "Observed travel, visibility or use of knowledge depends on available destinations and encounters. Use matched opportunities, not a demanded count of trips."
+    },
+    {
+      "id": "soil-is-drawn-down",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "soldiers-are-kept",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "sparks-are-various",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "spatial-hash-spreads",
+      "layer": "performance",
+      "domain": "Performance and size budgets",
+      "rationale": "Use controlled workload, comparable hardware/runtime, and population-normalized cost. Spatial clustering or population growth may be legitimate; retain investigation of actual resource ceilings."
+    },
+    {
+      "id": "stale-memories-cost",
+      "layer": "interaction",
+      "domain": "Travel, knowledge and route choice",
+      "rationale": "Observed travel, visibility or use of knowledge depends on available destinations and encounters. Use matched opportunities, not a demanded count of trips."
+    },
+    {
+      "id": "stores-keep-food-better-than-packs",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "sub-webs-are-climbed",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "swimmers-cross",
+      "layer": "controlled-capability",
+      "domain": "Staged physical setting",
+      "rationale": "Dedicated scenario deliberately supplies terrain, indoor construction, or the relevant task. Some predicates also require positive opportunity; distinguish lost fixture coverage from the physical violation."
+    },
+    {
+      "id": "taxes-reach-the-temple",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "techs-are-refined",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "the-beaten-pay-tribute",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "the-clothed-are-warmer",
+      "layer": "controlled-capability",
+      "domain": "Supplied mechanisms",
+      "rationale": "Staged or paired fixtures deliberately supply the opportunity. Preserve fixture coverage and the asserted mechanism."
+    },
+    {
+      "id": "the-hearth-warms",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "the-hurt-are-tended",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "the-law-is-the-same-for-all",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status."
+    },
+    {
+      "id": "the-ledger-remembers",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "the-map-grows",
+      "layer": "interaction",
+      "domain": "Travel, knowledge and route choice",
+      "rationale": "Observed travel, visibility or use of knowledge depends on available destinations and encounters. Use matched opportunities, not a demanded count of trips."
+    },
+    {
+      "id": "the-pregnant-are-spared",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status."
+    },
+    {
+      "id": "the-struck-respond",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "the-temple-gathers",
+      "layer": "interaction",
+      "domain": "Institution mechanisms",
+      "rationale": "Opportunity depends on institutions, leadership, resources and actual orders; separate legality, ability and result."
+    },
+    {
+      "id": "the-tree-is-climbed",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "the-watched-intervene",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "the-wise-avoid-baneberries",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status.",
+      "note": "Requires zero learned-poison meals but skips below an unlettered exposure floor. Test knowledgeable actor's actual hydration/food choice directly; lost exposure is not a pass."
+    },
+    {
+      "id": "the-young-run-to-their-own",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "torches-are-carried",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "traps-catch",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "trials-accumulate",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "upbringing-follows-culture",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    },
+    {
+      "id": "violence-concentrates",
+      "layer": "emergence",
+      "domain": "Social, economic and cultural outcomes",
+      "rationale": "Frequency, prevalence and timing can change when another mechanism improves. Investigate without forcing a particular history; do not infer ability from event frequency alone."
+    },
+    {
+      "id": "walkers-do-not-grind",
+      "layer": "conditional-capability",
+      "domain": "Movement and access",
+      "rationale": "Actual path or stuck-state failure needs investigation; distinguish a legal resource shortage or no sampled actor from an invalid path. The current path check also mixes search-budget failures with path existence."
+    },
+    {
+      "id": "walls-hold",
+      "layer": "controlled-capability",
+      "domain": "Staged physical setting",
+      "rationale": "Dedicated scenario deliberately supplies terrain, indoor construction, or the relevant task. Some predicates also require positive opportunity; distinguish lost fixture coverage from the physical violation."
+    },
+    {
+      "id": "water-follows-the-trench",
+      "layer": "conditional-capability",
+      "domain": "Explicit rules on encountered events",
+      "rationale": "A prohibited state or event is a mechanism concern; the world can lack the sampled opportunity. Require a supplied direct test and inspect actual violation counts, not just status."
+    },
+    {
+      "id": "wells-are-drawn-from",
+      "layer": "interaction",
+      "domain": "Food and water intake",
+      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief."
+    },
+    {
+      "id": "wool-is-sheared-and-woven",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "word-of-food-travels",
+      "layer": "interaction",
+      "domain": "Travel, knowledge and route choice",
+      "rationale": "Observed travel, visibility or use of knowledge depends on available destinations and encounters. Use matched opportunities, not a demanded count of trips."
+    },
+    {
+      "id": "work-runs-in-stretches",
+      "layer": "interaction",
+      "domain": "Production and resource chains",
+      "rationale": "Existing aggregate checks combine several necessary stages and available materials; trace each actual receipt, consumption, interruption, work and output. An absent opportunity is not proof of failure or success."
+    },
+    {
+      "id": "world-has-land",
+      "layer": "controlled-capability",
+      "domain": "World generation",
+      "rationale": "Map suitability requirement for the registered scenarios, not a universal rule for every real geography."
+    },
+    {
+      "id": "wounds-fester-untended",
+      "layer": "interaction",
+      "domain": "Warmth, sleep, treatment",
+      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+    },
+    {
+      "id": "wrongs-reach-the-chief",
+      "layer": "interaction",
+      "domain": "Learning and social response mechanisms",
+      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "name": "dynasty",
   "private": true,
-  "version": "0.16.50-alpha",
+  "version": "0.16.52-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "sim:check": "vite-node tools/headless.ts --",
     "sim:check:all": "vite-node tools/scenarios.ts --",
     "baseline:diff": "vite-node tools/baseline-diff.ts --",
+    "matrix:classify": "vite-node tools/matrix-classify.ts --",
     "baseline:pin": "vite-node tools/baseline-pin.ts",
     "baseline:matrix-pin": "vite-node tools/matrix-baseline-pin.ts --",
     "fixtures:build": "vite-node tools/fixtures-build.ts",

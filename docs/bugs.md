@@ -1,6 +1,10 @@
 ## 2026-12-01 — M16 #75: capacidad divisible y débito de almacén dependientes
 
-La traza emparejada de century t4666 demuestra que corregir solo stow puede destruir 2 de 4 unidades retiradas. La alternativa B conserva unidades, pero cambia el lugar físico del excedente y provoca nuevas decisiones (century y millers); no inferir aceptación de la mejora demográfica. Candidata conjunta 0.16.50-alpha sobre master 7589aa9f: limitar antes de transferir, conservar el sobrante en origen, preservar #86 y los límites preexistentes. Requiere red/green y matrices completas, no ajustar baselines ni pesos. [Trazas](https://github.com/Jonamarti/dynasty_game/actions/runs/46618456814). #75, #67 y #87 no se cierran.
+La traza emparejada de century t4666 demuestra que corregir solo stow puede destruir 2 de 4 unidades retiradas. La alternativa B conserva unidades, pero cambia el lugar físico del excedente y provoca nuevas decisiones (century y millers). Candidata conjunta #88 original `c247c77e`: red/green 11 fallos y 4 controles pasan → 15/15; tres regresiones de matriz (century veneno conocido y colinas; millers estado de ánimo). [Trazas originales](https://github.com/Jonamarti/dynasty_game/actions/runs/46623331195), [CI original](https://github.com/Jonamarti/dynasty_game/actions/runs/46623182006). Reconciliación 0.16.52-alpha sobre `f5f4ed4a` conserva íntegramente #89/#92; repetir pruebas y trazas con control actual, mantener borrador y no ajustar baselines ni pesos. #75, #67 y #87 no se cierran.
+
+## 2026-12-01 — M16 #67: NPC con manos llenas ante su única despensa
+
+Confirmado en master 7589aa9f: [prueba de capacidad](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865), take al almacén #4, carrying=10, rechazo hands_full. El filtro de hambre no admite el depósito preparatorio. Candidata 0.16.51-alpha aislada, conserva la puntuación del viaje y limita el depósito dirigido a una despensa propia viable; sin ajustes de balance ni mezcla con #88/#87. Quedan la selección/reevaluación de alimentos y otros casos de capacidad/depósito sin solucionar. No cerrar #67/#58 hasta la validación correspondiente.
 
 ## 2026-12-01 — M16 #75: indivisible physical items in stow
 

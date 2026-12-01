@@ -1,8 +1,20 @@
-## 2026-12-01 — M16 0.16.50-alpha — capacidad y retirada exacta (#75)
+## 2026-12-01 — M16 0.16.52-alpha — capacidad y retirada exacta (#75/#88)
 
-- Candidata conjunta sobre master `7589aa9f`, sin fusionar #83/#84. Problema medido: century t4666, control debita 4 bayas y deposita 2 en suelo; A debita 4, acredita 2 y pierde 2; B debita/acredita 2 y conserva las restantes en el almacén. En millers t7648 B conserva la baya sobrante. [Trazas A/B](https://github.com/Jonamarti/dynasty_game/actions/runs/46618456814).
-- Capacidad de lotes divisibles calculada antes de mutar. Los dos caminos de doTake usan transferencia exacta y contabilizan lo realmente transferido; se preservan el límite original de retirada, reserva de tiro, selección, propiedad, orden de productos, legacyPack y la política física de #86. Los contenedores se ajustan tras recibir la unidad y las prendas mantienen identidad/desgaste. No hay compensaciones de IA ni cambios de RNG, baseline, codec o workflows de producción.
-- Recuperadas las ocho pruebas focales A/B, más siete controles de gestación, legacy, reserva de tiro, telemetría y prendas/contenedores. Red/green y CI completo pendientes sobre SHA exacto. No considerar #75 resuelta ni integrar mientras haya nuevas regresiones.
+- Reconciliación de la candidata conjunta `c247c77e` sobre master `f5f4ed4a`, sin fusionar #83/#84 ni alterar #89/#92. Se conserva el runtime original de #88: capacidad de lotes divisibles calculada antes de mutar; transferencia exacta en ambos caminos de doTake, preservando límite de retirada, reserva de tiro, selección, propiedad, orden de productos, legacyPack y política física de #86. Los contenedores se ajustan tras recibir la unidad y las prendas mantienen identidad/desgaste.
+- Evidencia anterior, no extrapolable al nuevo SHA: century t4666, control retira 4 bayas tóxicas y deposita 2 en suelo; candidata debita/acredita 2 y conserva las restantes en el almacén; millers t7648 conserva 1 baya en origen. [Red/green y trazas](https://github.com/Jonamarti/dynasty_game/actions/runs/46623331195), [CI con tres regresiones](https://github.com/Jonamarti/dynasty_game/actions/runs/46623182006). No se cambia IA, RNG, baseline, codec ni workflows de producción.
+- Conservadas las 15 pruebas focales y registros fast existentes de master; control test-only `ae2fc087f4b9eef0c630a8474e44d823f9c012ed`. Pendientes nueva ejecución red/green, CI completo, determinismo y causa de las regresiones sobre la nueva base. No integrar por mejora demográfica aislada.
+
+## 2026-12-01 — M16 — clasificación diagnóstica de CI (sin cambio de gameplay)
+
+- 49 escenarios, 169 IDs y 4.354 instancias de la referencia histórica clasificados explícitamente: integridad, capacidad controlada/condicional, interacciones, emergencia y rendimiento.
+- Nuevo `matrix:classify`: valida cobertura y observaciones, separa fallos nuevos, pérdida de cobertura y fallos heredados, publica JSON/Markdown usando los resultados existentes de cada shard. No cambia el comparador, el veredicto, las baselines ni el RNG.
+- Política y cola de reparaciones: [mecánicas primero](qa/m16-mechanism-first-verification.md). Validación de herramientas pendiente de CI.
+
+## 2026-12-01 — M16 0.16.51-alpha — preparar acceso a la despensa con manos llenas (#67)
+
+- [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865) sobre master 7589aa9f: NPC autónomo con hambre 80, inventario 10/10 y única despensa accesible con 12 bayas elige take, se detiene por hands_full. Tres controles pasan.
+- Candidata independiente de #75/#88 y #87: si el viaje de hambre seleccionado es imposible por carga y existe una descarga viable en esa misma despensa propia con comida no conocida como venenosa, sustituir únicamente la fila take por el depósito dirigido, conservando su puntuación. El filtro de compromiso reconoce store como hambre solo con el marcador explícito de preparación. Sin nuevos pesos ni RNG.
+- Se limita a adultos NPC con el límite de capacidad vigente coherente, material descargable no equipado, espacio para al menos una unidad y sin otra respuesta alimentaria. No altera elección de larders, permisos, veneno, capacidad mismatched de gestación ni llegada de #67; esos defectos siguen separados. Cuatro pruebas end-to-end del scorer/acciones, incluida comprobación de compromiso; validación exacta y CI completo pendientes.
 
 ## 2026-12-01 — M16 0.16.48-alpha — whole physical items (#75)
 
