@@ -1,0 +1,148 @@
+name: M16 shelter intake paired diagnostics (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-shelter-pair-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        scenario: [fishers, farmers, herders]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d2425799484ccd7fd79c5ff9317bdd89ad569736
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: df0b2f29b7895c1e2f8041f5052fad29c9a1780b
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Run real matrix scenarios with and without observation
+        env:
+          SHELTER_SCENARIO: ${{ matrix.scenario }}
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "d2425799484ccd7fd79c5ff9317bdd89ad569736"
+          test "$(git -C candidate rev-parse HEAD)" = "df0b2f29b7895c1e2f8041f5052fad29c9a1780b"
+          cp candidate/src/sim/ai/ShelterIntake.ts control/src/sim/ai/ShelterIntake.ts
+          for role in control candidate; do
+            cp docs/qa/fixtures/m16-shelter-pair.ts.txt "$role/tools/m16-shelter-pair.ts"
+            (
+              cd "$role"
+              node tools/runtime-contract.mjs assert
+              npm ci --legacy-peer-deps
+              npm run typecheck
+              for trace in 0 1; do
+                SHELTER_ROLE="$role" TRACE="$trace" TRACE_OUTPUT="shelter-$trace.json" ./node_modules/.bin/vite-node tools/m16-shelter-pair.ts
+              done
+            )
+          done
+      - name: Compare exact first opportunity and mechanism outcomes
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const load=(role,trace)=>JSON.parse(readFileSync(role+'/shelter-'+trace+'.json','utf8'));
+          for(const role of ['control','candidate']){
+            const a=load(role,0),b=load(role,1);
+            for(const k of ['initial','final','steps','samples','telemetry','actionTotals'])assert.deepEqual(a[k],b[k]);
+          }
+          const a=load('control',1),b=load('candidate',1);
+          assert.equal(a.initial,b.initial);
+          assert.ok(a.first&&b.first,'no actual opportunity');
+          for(const k of ['tick','id','checkpoint'])assert.equal(a.first[k],b.first[k],'first opportunity '+k);
+          assert.equal(a.first.rows.some(r=>r.id==='shelter'),true);
+          assert.equal(b.first.rows.some(r=>r.id==='shelter'),false);
+          const status=r=>r.na?'na':r.ok?'passed':'failed';
+          const prior=new Map(a.checks.map(r=>[r.id,r]));
+          const transitions=b.checks.filter(r=>prior.has(r.id)&&status(prior.get(r.id))!==status(r)).map(r=>({id:r.id,before:prior.get(r.id),after:r}));
+          const summarize=r=>({counts:r.counts,final:r.samples.at(-1),first:r.first,telemetry:Object.fromEntries(Object.entries(r.telemetry).filter(([k])=>/^(death_|eaten_|diet_nutrition_total|birth$|conception|marriage|sheltering$|abandoned_hands_full|futile_local_shelter_filtered)/.test(k)))});
+          console.log('SHELTER_SCENARIO_PAIR '+JSON.stringify({scenario:a.scenario,control:summarize(a),candidate:summarize(b),transitions,replayNeutral:true}));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shelter-pair-${{ matrix.scenario }}
+          path: |
+            control/shelter-*.json
+            candidate/shelter-*.json
+          if-no-files-found: warn
+  thermal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: eb4fc2cf198f4239c9282860f4138f1d42a25c6e
+          path: thermal
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: df0b2f29b7895c1e2f8041f5052fad29c9a1780b
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Apply exact independent shelter change to the thermal laboratory only
+        run: |
+          test "$(git -C thermal rev-parse HEAD)" = "eb4fc2cf198f4239c9282860f4138f1d42a25c6e"
+          test "$(git -C candidate rev-parse HEAD)" = "df0b2f29b7895c1e2f8041f5052fad29c9a1780b"
+          test "$(git -C thermal rev-parse HEAD:src/sim/ai/Brain.ts)" = "e01b9ac2bfcd87ba101a006c897914f8bd3e10a6"
+          test "$(git -C thermal rev-parse HEAD:src/sim/systems/ActionSystem.ts)" = "0dfe777fe1a9c7c73fa702a7de57f5ef601dd6cc"
+          for file in src/sim/ai/Brain.ts src/sim/systems/ActionSystem.ts src/sim/ai/ShelterIntake.ts; do
+            cp "candidate/$file" "thermal/$file"
+            cmp "candidate/$file" "thermal/$file"
+          done
+          cp docs/qa/fixtures/m16-thermal-choice-trace.ts.txt thermal/tools/m16-thermal-choice-trace.ts
+          cd thermal
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          for arm in reserve reserve-thermal; do
+            for trace in 0 1; do
+              THERMAL_ARM="$arm" TRACE="$trace" TRACE_OUTPUT="choices-$arm-$trace.json" ./node_modules/.bin/vite-node tools/m16-thermal-choice-trace.ts
+            done
+          done
+      - name: Compare against the previously verified exact two-year control arms
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const load=(arm,trace)=>JSON.parse(readFileSync('thermal/choices-'+arm+'-'+trace+'.json','utf8'));
+          const prior={
+            reserve:{alive:12,reselected:17560,thirstExits:11818,hungerExits:5531,handsFull:612,starvation:0,final:'b78606daa2ef60a44a0d08f513f8c983397785e7773a511007fe83d3c58343ff',energyHash:'3aaaa92f180f5e7717ccb3c6bef41a05d104a7ffcbc144959c304511c4f40248'},
+            'reserve-thermal':{alive:8,reselected:29233,thirstExits:19464,hungerExits:9677,handsFull:2674,starvation:4,final:'9872fbe26ccbba7a6704b7bc80a109a73bbc64b14cc32e5233f0aaca34d660b9',energyHash:'11b6b6550e9b0a60b5463825d3cf415dba96e473f48742a5f80eece8d479979d'}
+          };
+          const results={};
+          for(const arm of Object.keys(prior)){
+            const a=load(arm,0),b=load(arm,1);
+            for(const k of ['initial','final','energyHash','alive','steps','counters'])assert.deepEqual(a[k],b[k]);
+            assert.equal(b.initial,'1085ad0d21841562337a25afab4a007b31d696391453128d3d193d410a732327');
+            assert.equal(b.steps,19200);
+            results[arm]={prior:prior[arm],candidate:{alive:b.alive,reselected:b.counts.same_shelter_reselected_within_120_ticks??0,thirstExits:b.counts.actual_shelter_exit_thirst??0,hungerExits:b.counts.actual_shelter_exit_hunger??0,handsFull:b.counters.abandoned_hands_full??0,starvation:b.counters.death_starvation??0,final:b.final,energyHash:b.energyHash,counts:b.counts,counters:b.counters}};
+          }
+          console.log('SHELTER_THERMAL_PAIR '+JSON.stringify({results,replayNeutral:true,baselineRun:'46737269515'}));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shelter-thermal-pair
+          path: thermal/choices-*.json
+          if-no-files-found: warn

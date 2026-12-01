@@ -1,0 +1,114 @@
+/** Compare exact master and #91 via the real scenario runner.
+ * Observation only: do not call the scorer twice or modify decision state. */
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
+import {Brain,type BrainContext} from '../src/sim/ai/Brain.ts';
+import {ActionSystem,type ActionContext} from '../src/sim/systems/ActionSystem.ts';
+import {Simulation} from '../src/sim/core/Simulation.ts';
+import {telemetry} from '../src/sim/core/Telemetry.ts';
+import {assailantOf} from '../src/sim/social/Defence.ts';
+import {futileLocalShelter} from '../src/sim/ai/ShelterIntake.ts';
+import type {Person} from '../src/sim/entities/Person.ts';
+import {toCheckpointRecord} from '../src/sim/persistence/CheckpointRecords.ts';
+import {stableJson} from './checkpoint-fingerprint.ts';
+import {SCENARIOS,runScenario,markMatrixRun} from './simcheck.ts';
+
+const role=process.env.SHELTER_ROLE,scenarioName=process.env.SHELTER_SCENARIO,output=process.env.TRACE_OUTPUT;
+const trace=process.env.TRACE==='1';
+if(!output||!scenarioName||(role!=='control'&&role!=='candidate'))throw Error('invalid trace args');
+const scenario=SCENARIOS[scenarioName];
+if(!scenario||scenario.world||scenario.slow)throw Error('requires a normal fresh-world scenario');
+const hash=(sim:Simulation)=>createHash('sha256').update(stableJson(toCheckpointRecord(sim))).digest('hex');
+const world:{sim?:Simulation;initial?:string}={};
+const counters:Record<string,number>={};
+const count=(k:string)=>{counters[k]=(counters[k]??0)+1;};
+const exits=new Map<number,{tick:number;building:number|null}>();
+type Event={tick:number;id:number;needs:Person['needs'];x:number;y:number;checkpoint:string;food:string|null;water:{x:number;y:number}|null;rows:{id:string;score:number}[];chosen?:string|null;afterThink?:string};
+let first:Event|undefined;
+const activeThink=new Set<Person>(),matched=new Set<Person>();
+const originalStep=Simulation.prototype.step,originalScore=Brain.prototype.score,originalThink=Brain.prototype.think;
+const originalExecute=ActionSystem.prototype.execute;
+Simulation.prototype.step=function(){
+ if(!world.sim){world.sim=this;world.initial=hash(this);}
+ assert.equal(world.sim,this);
+ return originalStep.call(this);
+};
+if(trace){
+ Brain.prototype.score=function(person,ctx){
+  const before=telemetry.get('futile_local_shelter_filtered');
+  const result=originalScore.call(this,person,ctx);
+  const detected=telemetry.get('futile_local_shelter_filtered')>before;
+  let opportunity=detected;
+  if(role==='control'&&futileLocalShelter(person,result.found.shelter,result.scores,
+    result.found.foodToEat,result.found.water!==null,ctx.world.waterKind!==undefined)){
+   // Mirror only the caller's existing threat guard. The feasibility test
+   // itself is the exact candidate helper, copied but not called by control AI.
+   const neighbours=ctx.peopleHash.queryRadius(person.x,person.y,ctx.sightRadius)
+    .filter(o=>o.alive&&o.id!==person.id&&ctx.world.sameRegion(person.x,person.y,o.x,o.y));
+   const assailant=assailantOf(person,id=>neighbours.find(o=>o.id===id),ctx.time.tick);
+   opportunity=!(assailant&&assailant.knockedOutUntil<ctx.time.tick);
+  }
+  if(opportunity){
+   count('guard_opportunities');
+   if(activeThink.has(person))matched.add(person);
+   else count('opportunity_outside_think');
+   if(!first&&world.sim){
+    first={tick:ctx.time.tick,id:person.id,needs:{...person.needs},x:person.x,y:person.y,
+     checkpoint:hash(world.sim),food:result.found.foodToEat,water:result.found.water,
+     rows:result.scores.map(r=>({...r}))};
+   }
+  }
+  return result;
+ };
+ Brain.prototype.think=function(person:Person,ctx:BrainContext,allowed?:ReadonlySet<string>){
+  activeThink.add(person);matched.delete(person);
+  try{
+   const chosen=originalThink.call(this,person,ctx,allowed);
+   if(matched.has(person)){
+    count('choice_after_opportunity_'+(chosen??'none'));
+    if(first&&first.chosen===undefined&&first.tick===ctx.time.tick&&first.id===person.id&&world.sim){
+     first.chosen=chosen;first.afterThink=hash(world.sim);
+    }
+   }
+   if(chosen==='shelter'){
+    count('shelter_choices');
+    const exit=exits.get(person.id);
+    if(exit&&ctx.time.tick-exit.tick<=120&&person.targetBuildingId===exit.building)
+     count('same_shelter_reselected_within_120_ticks');
+   }
+   return chosen;
+  }finally{activeThink.delete(person);matched.delete(person);}
+ };
+ ActionSystem.prototype.execute=function(person:Person,ctx:ActionContext){
+  const action=person.action,h=person.needs.hunger,t=person.needs.thirst,c=person.needs.cold,
+    target=person.targetBuildingId,before=telemetry.get('sheltering');
+  originalExecute.call(this,person,ctx);
+  if(action==='eat'&&person.needs.hunger<h)count('actual_eating_relief_ticks');
+  if(action==='drink'&&person.needs.thirst<t)count('actual_drinking_relief_ticks');
+  if(action==='shelter'&&telemetry.get('sheltering')>before){
+   count('actual_sheltering_ticks');
+   if(person.action!=='shelter'){
+    const reason=c<8?'warm':t>45?'thirst':h>55?'hunger':'other';
+    count('actual_shelter_exit_'+reason);
+    if(reason==='thirst'||reason==='hunger')exits.set(person.id,{tick:ctx.tick,building:target});
+   }
+  }
+ };
+}
+try{
+ markMatrixRun();
+ const report=runScenario(scenario);
+ if(!world.sim||!world.initial)throw Error('no real simulation step observed');
+ if(trace&&role==='candidate')assert.equal(counters.guard_opportunities??0,report.telemetry.futile_local_shelter_filtered??0);
+ const summary={role,scenario:scenarioName,initial:world.initial,final:hash(world.sim),
+  steps:report.stepsSimulated,samples:report.samples,telemetry:report.telemetry,
+  actionTotals:report.actionTotals,checks:report.checks.filter(r=>r.id!=='perf-budget'),
+  counts:counters,first:first??null};
+ writeFileSync(output,JSON.stringify(summary,null,2));
+ console.log('SHELTER_TRACE '+JSON.stringify({role,scenario:scenarioName,initial:summary.initial,final:summary.final,
+  counts:counters,last:summary.samples.at(-1),first:summary.first}));
+}finally{
+ Simulation.prototype.step=originalStep;Brain.prototype.score=originalScore;Brain.prototype.think=originalThink;
+ ActionSystem.prototype.execute=originalExecute;
+}
