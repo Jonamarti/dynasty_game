@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 #75: indivisible physical items in stow
+
+Isolation C (#85) passed full CI 46607382589 on 472991f3. Reapply only this runtime change on validated master b035465d; reject fractional garments/containers, cap whole units and undo speculative fitting if none accepted. Keep divisible stacks and shelf withdrawals untouched: A/B still regress. Six focused tests (three original, three expanded), red/green and exact full CI required; no baseline or RNG changes. Do not close #75 with this partial fix.
+
 ## 2026-11-30 — M16 #80: doble descuento al recoger pilas mixtas
 
 `Person.carrying` lee `inventory.total`; `Inventory.transferTo` añade las unidades al destino antes de retornar. La rama de recogida completa restaba además `moved`, dejando capacidad real sin utilizar. Ejemplo: adulto con diez plazas, seis palos y seis bayas; antes recoge seis palos y ninguna baya, candidata recoge seis y cuatro. La corrección no cambia el modelo de capacidad legacy/gestación ni la política de objetos físicos fraccionarios. El SHA original 92c5cb61 tiene CI completo y determinismo verdes; reconciliación sobre 472991f3 pendiente de validación exacta.
