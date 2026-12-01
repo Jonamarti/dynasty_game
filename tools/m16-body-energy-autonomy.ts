@@ -14,10 +14,10 @@ let initialHash:string|null=null;
 const reports=[];
 for(const arm of arms){
  telemetry.reset();telemetry.enable();
- const sim=new Simulation({seed,world:{predators:0},population:{bands,peoplePerBand:bands===1?12:4,startingTech:[]},
+ const sim:Simulation=new Simulation({seed,world:{predators:0},population:{bands,peoplePerBand:bands===1?12:4,startingTech:[]},
     knowledge:{conceptionBase:0,trialChance:0}});
  if(!sim.player)sim.headlessFocusBand??=sim.livingPeople()[0]?.bandId??null;
- const initial=createHash('sha256').update(stableJson(toCheckpointRecord(sim))).digest('hex');
+ const initial:string=createHash('sha256').update(stableJson(toCheckpointRecord(sim))).digest('hex');
  if(initialHash===null)initialHash=initial;else assert.equal(initial,initialHash,'initial checkpoint differs');
  const founders=sim.livingPeople();
  const adultIds=new Set(founders.filter(p=>!p.isChild).map(p=>p.id));
