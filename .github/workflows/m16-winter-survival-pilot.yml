@@ -1,0 +1,39 @@
+name: M16 winter survival isolation pilot (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-winter-survival-isolation-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        seed: [alpha, beta, gamma]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Confirm experiment is based on unchanged game
+        run: |
+          test "$(git rev-parse HEAD^)" = "7589aa9f1b14303fb690bbbae79d5fb5126e9ada"
+          test -z "$(git diff --name-only HEAD^ HEAD -- src fixtures package.json)"
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+      - name: Observe two full years on five arms
+        env:
+          PILOT_SEED: ${{ matrix.seed }}
+        run: ./node_modules/.bin/vite-node tools/m16-winter-survival-pilot.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winter-pilot-${{ matrix.seed }}
+          path: winter-pilot.json
+          if-no-files-found: warn
