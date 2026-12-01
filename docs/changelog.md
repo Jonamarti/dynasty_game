@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 0.16.51-alpha — conserve hunt meat at the kill site (Refs #75, #58)
+
+The ten-year ecological pilot's first completed arm (alpha, three bands) observed 624 yielded meat units and 4950 nutrition points acquired by hunters (165 meat units). The static path in doHunt discards the remainder, unlike hide/fat. [Evidence](https://github.com/Jonamarti/dynasty_game/actions/runs/46631590781/job/142587240076). Candidate drops precisely the positive remainder via the existing ground-pile path, preserving hunter's actual carrying capacity, harvest amount, kill RNG, learning/received-nutrition counters and existing pile ownership and decay rules. This is not a new carcass entity or coordinated return-home policy. Default spoilage remains a dry-run; configured spoilage is tested on the existing pile inventory. Focused actual-action tests exercise hit, miss, first wound, full yield vs overflow, fractional room, collection and current-build pile round trip. Exact red/green and full CI pending. No baseline changes.
+
 ## 2026-12-01 — M16 0.16.48-alpha — whole physical items (#75)
 
 - Recover the green C isolation from #85 on validated master b035465d. Stow accepts only whole garments/containers within capacity, does not leave a fitted container when no unit is accepted, and keeps legacy pack policy. Divisible bulk and shelf withdrawal algorithms unchanged. Preserve #81/#78 fast tests and add six focused cases. Pending red/green, deterministic runtime and complete CI; no new baseline or save/RNG changes.
