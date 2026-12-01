@@ -1,3 +1,7 @@
+## 2026-12-01 — M16 0.16.46-alpha — diagnostic #75 B
+
+- Exact local shelf transfers in doTake, preserving garment identity, existing reservation and request limits. Fit only transferred whole containers. Global Carry.stow unchanged. Independent conservation alternative, not a verbatim ablation of #77: its original withdrawal helper relies on the corrected stow. Four original withdrawal tests registered. Compare paired century/millers and all matrix transitions against exact master 472991f3, including legacy, gestation, pen reservation and container differences. Diagnostic only; no merge. No baseline, RNG, persistence or workflow changes; no local execution.
+
 ## 2026-11-30 — M16 0.16.42-alpha — porciones de alimento reales (#76)
 
 - Sobre master 3a078ff6 (contiene #74). Independiente de #67 y #77. Nutrición, hidratación, macros y unidades de eatenToday corresponden al débito real, no a una unidad entera si solo se retiró una fracción. Consumo en origen recibe una porción explícita ≤1; cero/inválida no consume ni registra.

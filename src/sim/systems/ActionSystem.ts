@@ -59,7 +59,7 @@ import type { RNG } from '../core/RNG.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { animalBlow } from '../entities/AnimalAttack.ts';
 import { claimTransportAnimal } from '../core/TransportAnimals.ts';
-import { canTake, equipContainer, itemCapacityFor, pickupRefusal, reconcileCarry, reconcileGarmentEquipment, stow } from '../core/Carry.ts';
+import { canTake, capacityFor, equipContainer, itemCapacityFor, pickupRefusal, reconcileCarry, reconcileGarmentEquipment } from '../core/Carry.ts';
 import {
   changeGarment, equipFor as fitToolForAction, equipItemInSlot, manualEquipRefusal,
   manualEquipSlot, manualUnequipRefusal, manualUnequipSlot, unequipItemFromSlot,
@@ -3208,6 +3208,23 @@ export class ActionSystem {
     }
   }
 
+  /** Diagnostic B: make shelf transfers exact without changing global stow.
+   * The caller has already checked permission, stock and draft reservations.
+   * Preserve garment identity and fit containers only after a real transfer. */
+  private withdrawStock(person: Person, ctx: ActionContext, store: Building, itemId: string, offered: number): number {
+    if (!Number.isFinite(offered) || offered <= 0) return 0;
+    const def = ITEMS[itemId];
+    const capacity = ctx.carry.legacyPack ? person.carryCapacity : capacityFor(person, ctx.carry);
+    const room = Math.max(0, Math.min(capacity - person.carrying,
+      itemCapacityFor(person, ctx.carry, itemId) - person.inventory.count(itemId)));
+    const amount = Math.min(offered, store.store.count(itemId), room);
+    const count = def?.garment || def?.container ? Math.floor(amount) : amount;
+    if (count <= 0) return 0;
+    const moved = store.store.transferTo(person.inventory, itemId, count);
+    if (moved > 0 && !ctx.carry.legacyPack && def?.container) equipContainer(person, itemId);
+    return moved;
+  }
+
   private doTake(person: Person, ctx: ActionContext): void {
     const store = this.reachBuilding(person, ctx, undefined, 'theft');
     if (!store) return;
@@ -3239,11 +3256,8 @@ export class ActionSystem {
         ));
         const available = itemId === 'meat' ? availableDraftHeads(store, ctx.peopleById, ctx.buildingsById) : count;
         const amount = Math.min(6, count, available, room);
-        const got = ITEMS[itemId]?.garment
-          ? store.store.transferTo(person.inventory, itemId, amount)
-          : store.store.remove(itemId, amount);
+        const got = this.withdrawStock(person, ctx, store, itemId, amount);
         if (got > 0) {
-          if (!ITEMS[itemId]?.garment) stow(person, ctx.carry, itemId, got);
           person.handled.set(itemId, ctx.tick);
           shared += got;
         }
@@ -3283,12 +3297,13 @@ export class ActionSystem {
       return;
     }
     const quantity = Math.min(amount, room, available);
-    const taken = ITEMS[itemId]?.garment
-      ? store.store.transferTo(person.inventory, itemId, quantity)
-      : store.store.remove(itemId, quantity);
-    if (!ITEMS[itemId]?.garment) stow(person, ctx.carry, itemId, taken);
+    const taken = this.withdrawStock(person, ctx, store, itemId, quantity);
+    if (taken <= 0) {
+      this.abandon(person, 'hands_full', ctx);
+      return;
+    }
     // M15 phase 11b: taking something off a shelf is handling it.
-    if (taken > 0) person.handled.set(itemId, ctx.tick);
+    person.handled.set(itemId, ctx.tick);
     telemetry.count('withdrawn', taken);
     // Counted apart from an ordinary withdrawal because it answers a different
     // question. A trap that fills and is never emptied stops catching, and from
