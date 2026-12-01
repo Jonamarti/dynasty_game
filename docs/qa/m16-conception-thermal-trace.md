@@ -1,0 +1,17 @@
+# M16 targeted diagnostics — observation only, never merge
+
+Exact refs: master d2425799484ccd7fd79c5ff9317bdd89ad569736, #87 c52b3449617952c7920b49c78b03491144d6667c, thermal pilot eb4fc2cf198f4239c9282860f4138f1d42a25c6e. This branch adds diagnostic templates and a branch-scoped workflow only. The templates are copied into exact checkouts so the production tree is unchanged and the diagnostic branch does not depend on experimental thermal classes.
+
+## Conception
+
+The current LifeSystem tries conception daily and draws the roll before applying the shared-midnight-roof gate. At the actual private method call record the real outcome counters, both recorded midnight roof IDs, actions and destinations, physical roofs, occupants, admission, household home, and sampled same-roof time earlier in the night/day. Reuse actual roofOverSleeper/roofOverPrivateRest and admission predicates. Samples every four ticks are observations, not proof of continuous shared time. Distinguish no partner, roll misses, different roofs, active/away actors, incomplete arrival, capacity and possible privacy/lookup refusal. Simulation.buildingAt prioritizes furniture over a room: record host and physical covering roof to test a possible private-rest lookup bug; do not assume that it occurs in this scenario or explains the regression. No new RNG calls or changed conception policy.
+
+Run uninstrumented and instrumented per exact SHA, compare full final SHA256 checkpoints and counters; require exact candidate reproduction (24 living, 700 attempts, 66 no-roof refusals, 16 no-partner, zero conceptions/births). Only then interpret paired evidence. The traces may show a genuine capability defect or simply divergent behavior; don't relax fertility or the roof gate based only on aggregates.
+
+## Thermal choices
+
+Focal thermal/energy fixtures and disabled replay passed at eb4fc2cf198f4239c9282860f4138f1d42a25c6e; in the first three completed 10-year combinations the thermal+reserve arm has fewer survivors (15 vs reserve 36 vs control 37, 38 founders each aggregated). Do not merge or tune coefficients to force a desired population. Existing Brain shelter selection rates insulation/distance, does not predict actual warming, and uses the legacy cold scalar for work limits; doShelter exits below 8 cold or above 45 thirst/55 hunger. These are inspection findings, not established causes of starvation.
+
+Repeat exact alpha/one-band pilot for two years with reserve and reserve+thermal arms. Instrument existing score/think and doShelter calls without extra scoring/RNG. Count cold at work limit with low core debt, hungry/cold decisions and available food action rows, actual selected actions, physical admission, shelter exits and same shelter reselection, possible cross-region target, daily energy and thermal states. Food action rows are broad proxies, not proof of edible reachable food. Post-step samples are not actual action execution counts; actual shelter ticks use the existing counter. Compare each arm with an uninstrumented same-build replay: full checkpoint, sidecar state hash, relevant counters and population; require exact previously observed two-year populations. If any mismatch fails, repair the harness before interpretation. These probes are not acceptance tests or a production physiology implementation.
+
+No baseline, RNG, fertility, work thresholds, save schema, or production scoring changes. Keep #58 and #87 open and experimental branches separate.

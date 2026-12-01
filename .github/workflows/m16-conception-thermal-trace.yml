@@ -1,0 +1,126 @@
+name: M16 exact conception and thermal choice diagnostics (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-conception-thermal-trace-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  conception:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d2425799484ccd7fd79c5ff9317bdd89ad569736
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c52b3449617952c7920b49c78b03491144d6667c
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Observe actual farmers midnight and conception decisions
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "d2425799484ccd7fd79c5ff9317bdd89ad569736"
+          test "$(git -C candidate rev-parse HEAD)" = "c52b3449617952c7920b49c78b03491144d6667c"
+          for arm in control candidate; do
+            cp docs/qa/fixtures/m16-conception-refusal-trace.ts.txt "$arm/tools/m16-conception-refusal-trace.ts"
+            (
+              cd "$arm"
+              node tools/runtime-contract.mjs assert
+              npm ci --legacy-peer-deps
+              npm run typecheck
+              for trace in 0 1; do
+                TRACE="$trace" TRACE_OUTPUT="conception-$trace.json" ./node_modules/.bin/vite-node tools/m16-conception-refusal-trace.ts
+              done
+            )
+          done
+      - name: Confirm replay neutrality and reproduce the exact observed failure
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const load=(arm,trace)=>JSON.parse(readFileSync(arm+'/conception-'+trace+'.json','utf8'));
+          for(const arm of ['control','candidate']){
+            const a=load(arm,0),b=load(arm,1);
+            assert.equal(a.initial,b.initial);
+            assert.equal(a.final,b.final);
+            assert.deepEqual(a.counters,b.counters);
+            assert.equal(a.alive,b.alive);
+          }
+          const a=load('control',1),b=load('candidate',1);
+          assert.equal(a.initial,b.initial);
+          assert.equal(b.alive,24);
+          assert.equal(b.counters.conception_attempt,700);
+          assert.equal(b.counters.conception_no_roof,66);
+          assert.equal(b.counters.conception_block_partner,16);
+          assert.equal(b.counters.conception,0);
+          assert.equal(b.counters.birth,0);
+          console.log('FARMERS_CONCEPTION_PAIR '+JSON.stringify({control:{alive:a.alive,counters:a.counters,counts:a.counts},candidate:{alive:b.alive,counters:b.counters,counts:b.counts},replayNeutral:true}));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conception-decision-evidence
+          path: |
+            control/conception-*.json
+            candidate/conception-*.json
+          if-no-files-found: warn
+  thermal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: eb4fc2cf198f4239c9282860f4138f1d42a25c6e
+          path: thermal
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Observe actual NPC choices and shelter exits in matched alpha runs
+        run: |
+          test "$(git -C thermal rev-parse HEAD)" = "eb4fc2cf198f4239c9282860f4138f1d42a25c6e"
+          cp docs/qa/fixtures/m16-thermal-choice-trace.ts.txt thermal/tools/m16-thermal-choice-trace.ts
+          cd thermal
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          for arm in reserve reserve-thermal; do
+            for trace in 0 1; do
+              THERMAL_ARM="$arm" TRACE="$trace" TRACE_OUTPUT="choices-$arm-$trace.json" ./node_modules/.bin/vite-node tools/m16-thermal-choice-trace.ts
+            done
+          done
+      - name: Confirm replay neutrality and matched starting states
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const load=(arm,trace)=>JSON.parse(readFileSync('thermal/choices-'+arm+'-'+trace+'.json','utf8'));
+          for(const arm of ['reserve','reserve-thermal']){
+            const a=load(arm,0),b=load(arm,1);
+            for(const k of ['initial','final','energyHash','alive','steps'])assert.equal(a[k],b[k]);
+            assert.deepEqual(a.counters,b.counters);
+          }
+          const a=load('reserve',1),b=load('reserve-thermal',1);
+          assert.equal(a.initial,b.initial);
+          assert.equal(a.alive,12);
+          assert.equal(b.alive,8);
+          console.log('THERMAL_CHOICE_PAIR '+JSON.stringify({reserve:{alive:a.alive,counts:a.counts,counters:a.counters},thermal:{alive:b.alive,counts:b.counts,counters:b.counters},replayNeutral:true}));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thermal-choice-evidence
+          path: thermal/choices-*.json
+          if-no-files-found: warn

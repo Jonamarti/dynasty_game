@@ -1,0 +1,132 @@
+/** Read-only observation of the exact thermal pilot's real choices and actions.
+ * No extra scoring calls, RNG draws, changed state or altered thresholds. */
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
+import {Simulation} from '../src/sim/core/Simulation.ts';
+import {telemetry} from '../src/sim/core/Telemetry.ts';
+import {Brain,type BrainContext} from '../src/sim/ai/Brain.ts';
+import {ActionSystem,type ActionContext} from '../src/sim/systems/ActionSystem.ts';
+import type {Person} from '../src/sim/entities/Person.ts';
+import {coversShelter,hasRoomFor} from '../src/sim/ai/Occupancy.ts';
+import {beginBodyEnergyLab,endBodyEnergyLab,bodyEnergyLabRows} from '../src/sim/core/BodyEnergyLab.ts';
+import {beginThermalLab,endThermalLab,thermalLabRows} from '../src/sim/core/ThermalLab.ts';
+import {toCheckpointRecord} from '../src/sim/persistence/CheckpointRecords.ts';
+import {stableJson} from './checkpoint-fingerprint.ts';
+
+const arm=process.env.THERMAL_ARM,output=process.env.TRACE_OUTPUT,traced=process.env.TRACE==='1';
+if(!output||(arm!=='reserve'&&arm!=='reserve-thermal'))throw new Error('invalid trace arm');
+const sim:Simulation=new Simulation({seed:'alpha',world:{predators:0},population:{bands:1,peoplePerBand:12,startingTech:[]},
+ knowledge:{conceptionBase:0,trialChance:0}});
+if(!sim.player)sim.headlessFocusBand??=sim.livingPeople()[0]?.bandId??null;
+telemetry.reset();telemetry.enable();
+const founders=sim.livingPeople(),adultIds=new Set(founders.filter(p=>!p.isChild).map(p=>p.id));
+const hash=()=>createHash('sha256').update(stableJson(toCheckpointRecord(sim))).digest('hex');
+const initial=hash(),dayLength=sim.config.time.ticksPerDay,steps=dayLength*sim.config.time.daysPerSeason*8;
+beginBodyEnergyLab(founders,{ticksPerDay:dayLength,hungerRate:sim.config.needs.hungerRate,
+ criticalDamage:sim.config.needs.criticalDamage,variableExpenditure:true});
+if(arm==='reserve-thermal')beginThermalLab(founders,dayLength);
+const counts:Record<string,number>={},samples:unknown[]=[],daily:unknown[]=[];
+const increment=(key:string,n=1)=>{counts[key]=(counts[key]??0)+n;};
+const examples:Record<string,number>={};
+const example=(kind:string,row:unknown)=>{
+ if((examples[kind]??0)>=30)return;
+ examples[kind]=(examples[kind]??0)+1;samples.push({kind,row});
+};
+const foodActions=new Set(['eat','forage','pick','hunt','fish','take','pickup','harvest','reap','gather']);
+const state=(p:Person)=>({tick:sim.time.tick,id:p.id,action:p.action,needs:{...p.needs},health:p.health,
+ x:p.x,y:p.y,temperature:sim.time.temperature,thermal:thermalLabRows().find(r=>r.id===p.id)??null,
+ reserveDays:bodyEnergyLabRows().find(r=>r.id===p.id)?.reserveDays??null,
+ targetBuilding:p.targetBuildingId});
+const recentExit=new Map<number,{tick:number;building:number|null;reason:string}>();
+const scoreRows=new WeakMap<Person,ReturnType<Brain['score']>>();
+const originalScore=Brain.prototype.score,originalThink=Brain.prototype.think;
+const actionProto=ActionSystem.prototype as unknown as {doShelter(this:ActionSystem,person:Person,ctx:ActionContext):void};
+const originalShelter=actionProto.doShelter;
+assert.equal(typeof originalShelter,'function');
+if(traced){
+ Brain.prototype.score=function(person,ctx){
+  const result=originalScore.call(this,person,ctx);
+  if(adultIds.has(person.id))scoreRows.set(person,result);
+  return result;
+ };
+ Brain.prototype.think=function(person:Person,ctx:BrainContext,allowed?:ReadonlySet<string>){
+  if(!adultIds.has(person.id))return originalThink.call(this,person,ctx,allowed);
+  scoreRows.delete(person);
+  const chosen=originalThink.call(this,person,ctx,allowed),r=scoreRows.get(person);
+  if(!r)return chosen;
+  const coldHigh=person.needs.cold>=ctx.needs.workLimits.cold,hungry=person.needs.hunger>=55;
+  const thermal=thermalLabRows().find(row=>row.id===person.id);
+  const food=r.scores.filter(row=>foodActions.has(row.id));
+  increment('think');increment('choice_'+(chosen??'none'));
+  if(coldHigh)increment('think_cold_at_work_limit');
+  if(coldHigh&&thermal&&thermal.coreDebt<15)increment('think_cold_limit_low_core_debt');
+  if(coldHigh&&hungry){
+   increment('think_cold_and_hungry');
+   if(!food.length)increment('cold_hungry_no_listed_food_action');
+   if(chosen==='shelter'||chosen==='sleep'||chosen==='rest')increment('cold_hungry_rest_or_shelter');
+   if(chosen&&foodActions.has(chosen))increment('cold_hungry_food_choice');
+   if(!food.length)example('cold_hungry_no_food',{...state(person),chosen,allowed:allowed?[...allowed]:null,
+    scores:r.scores.slice(0,12),shelter:r.found.shelter?.id??null});
+  }
+  if(chosen==='shelter'){
+   const shelter=r.found.shelter;
+   if(shelter&&!ctx.world.sameRegion(person.x,person.y,shelter.centerX,shelter.centerY)){
+    increment('chosen_shelter_different_region');example('shelter_different_region',{...state(person),chosen,shelter:shelter.id});
+   }
+   const exit=recentExit.get(person.id);
+   if(exit&&ctx.time.tick-exit.tick<=120&&person.targetBuildingId===exit.building){
+    increment('same_shelter_reselected_within_120_ticks');
+    example('shelter_reselection',{...state(person),exit,scores:r.scores.slice(0,8)});
+   }
+  }
+  return chosen;
+ };
+ actionProto.doShelter=function(person,ctx){
+  if(!adultIds.has(person.id))return originalShelter.call(this,person,ctx);
+  const before=telemetry.get('sheltering'),target=person.targetBuildingId,oldCold=person.needs.cold;
+  const thirst=person.needs.thirst,hunger=person.needs.hunger;
+  originalShelter.call(this,person,ctx);
+  if(telemetry.get('sheltering')===before)return;
+  increment('actual_sheltering_ticks');
+  if(person.action!=='shelter'){
+   const reason=oldCold<8?'warm':thirst>45?'thirst':hunger>55?'hunger':'other';
+   increment('actual_shelter_exit_'+reason);
+   if(oldCold>=ctx.needs.workLimits.cold&&reason!=='warm')increment('shelter_exit_still_cold');
+   recentExit.set(person.id,{tick:ctx.tick,building:target,reason});
+   if(reason!=='warm')example('shelter_exit_'+reason,{...state(person),oldCold,target,reason});
+  }
+ };
+}
+try{
+ for(let i=1;i<=steps;i++){
+  sim.step();
+  if(traced&&i%4===0){
+   const thermal=new Map(thermalLabRows().map(r=>[r.id,r]));
+   for(const p of sim.livingPeople()){
+    if(!adultIds.has(p.id))continue;
+    increment('sampled_adult_ticks');increment('sampled_action_'+p.action);
+    const cold=p.needs.cold>=sim.config.needs.workLimits.cold;
+    const t=thermal.get(p.id);
+    if(cold){
+     increment('sampled_cold_at_work_limit');
+     if(t&&t.coreDebt<15)increment('sampled_cold_limit_low_core_debt');
+     if(p.needs.hunger>=55)increment('sampled_cold_hungry');
+     if(sim.buildings.some(b=>b.complete&&!b.ruined&&b.def.shelter>0&&coversShelter(b,p)&&hasRoomFor(b,p,sim.peopleHash)))increment('sampled_cold_while_admitted');
+    }
+   }
+  }
+  if(i%dayLength===0){
+   const rows=bodyEnergyLabRows(),thermal=thermalLabRows();
+   daily.push({day:sim.time.day,tick:sim.time.tick,alive:sim.livingPeople().length,founderAdultsAlive:rows.filter(r=>r.alive).length,
+    energy:rows.map(r=>({id:r.id,alive:r.alive,reserveDays:r.reserveDays,demand:r.demand,uncovered:r.uncovered,shiverDemand:r.shiverDemand})),thermal});
+  }
+ }
+ const energy=bodyEnergyLabRows(),thermal=thermalLabRows();
+ assert.ok(energy.every(r=>r.accountingError<1e-5));
+ const counters=Object.fromEntries(Object.entries(telemetry.snapshot()).filter(([k])=>/^(death_|eaten_|sheltering$|abandoned_|conception|birth$|diet_nutrition_total)/.test(k)));
+ const summary={arm,initial,final:hash(),alive:sim.livingPeople().length,steps,counters,counts,
+  energyHash:createHash('sha256').update(stableJson({energy,thermal})).digest('hex')};
+ console.log('THERMAL_CHOICE_TRACE '+JSON.stringify(summary));
+ writeFileSync(output,JSON.stringify({...summary,samples,daily,energy,thermal},null,2));
+}finally{Brain.prototype.score=originalScore;Brain.prototype.think=originalThink;actionProto.doShelter=originalShelter;endThermalLab();endBodyEnergyLab();}
