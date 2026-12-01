@@ -1,3 +1,8 @@
+## 2026-12-01 — M16 0.16.53-alpha — evitar reselección local de refugio que termina por ingesta (#58/#67)
+
+- [Evidencia emparejada](https://github.com/Jonamarti/dynasty_game/actions/runs/46737269515/job/142964434557): el ejecutor termina el refugio por sed >45 o hambre >55 y el cerebro puede seguir ofreciéndolo. Candidata aislada: comparte esos límites y elimina solo la opción de refugio ya alcanzado cuando hay una respuesta directa puntuable (comida segura que lleva o agua conocida). Conserva viajes, ausencia de alternativa, control explícito, menores y prioridades de protección.
+- Pruebas de capacidad con Brain y ActionSystem reales, controles de límites, viaje y ausencia de alimento/agua. Red commit 151282aa96d824ac42e8d035d1af62aa9ebdd1b3; validación completa y efecto en cohortes pendientes. Sin modificar baselines ni aleatoriedad.
+
 ## 2026-12-01 — M16 0.16.51-alpha — preparar acceso a la despensa con manos llenas (#67)
 
 - [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865) sobre master 7589aa9f: NPC autónomo con hambre 80, inventario 10/10 y única despensa accesible con 12 bayas elige take, se detiene por hands_full. Tres controles pasan.

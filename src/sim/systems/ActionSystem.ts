@@ -30,6 +30,7 @@ import type { World } from '../core/World.ts';
 import { perceivedFatigue } from '../core/Circadian.ts';
 import { Arrival, ARRIVAL_RADIUS, type MovementSystem } from './MovementSystem.ts';
 import { hasRoomFor } from '../ai/Occupancy.ts';
+import { shelterIntakeBreak } from '../ai/ShelterIntake.ts';
 import { isUnderRoof } from './LifeSystem.ts';
 import { companionBonus, rememberHurt } from './WildlifeSystem.ts';
 import type { SpatialHash } from '../core/SpatialHash.ts';
@@ -3400,7 +3401,7 @@ export class ActionSystem {
     person.needs.fatigue = Math.max(0, person.needs.fatigue - 0.2);
 
     // Warm again, or something more pressing than the cold: go.
-    if (person.needs.cold < 8 || person.needs.thirst > 45 || person.needs.hunger > 55) {
+    if (person.needs.cold < 8 || shelterIntakeBreak(person)) {
       this.finish(person);
     }
   }
