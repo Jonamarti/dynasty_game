@@ -1,3 +1,4 @@
+import { creditLabFood } from './BodyEnergyLab.ts';
 /**
  * M11 phase 8, macronutrients. A person's diet, read as a slow-moving balance
  * rather than a per-meal tally — the same argument `Mood.ts` makes for
@@ -177,17 +178,18 @@ function illnessText(itemId: string): string {
  * `sickRng` is optional so a caller with no `healthRng` (a unit test) eats
  * without risk; every real path passes it, and nothing is drawn for a safe food.
  */
-function fallIll(person: Person, itemId: string, eaten: number, tick: number, sickRng: RNG | undefined): void {
-  if (!sickRng || !isRisky(itemId)) return;
+function fallIll(person: Person, itemId: string, eaten: number, tick: number, sickRng: RNG | undefined): boolean {
+  if (!sickRng || !isRisky(itemId)) return false;
   telemetry.count('risky_meals_' + itemId);
   const ill = sicken(person.conditions, itemId, sickRng);
-  if (!ill) return;
+  if (!ill) return false;
   telemetry.count('poisoned_' + itemId);
   telemetry.count('poison_grade_' + ill.severity);
   person.needs.hunger = Math.min(100, person.needs.hunger + eaten);
   person.needs.thirst = Math.min(100, person.needs.thirst + 10 * (1 + ['mild', 'moderate', 'severe'].indexOf(ill.severity)));
   person.beliefs.learn('sick:' + itemId, 1, 0.7, 'own', tick);
   person.chronicle.push({ tick, ageDays: person.age, kind: 'suffered', text: illnessText(itemId) });
+  return true;
 }
 
 function eatFoodUnit(
@@ -261,7 +263,8 @@ function eatFoodUnit(
   }
   // Keep the existing risk per eating event and RNG contract. A fractional
   // dose-response model would be a separate design change (M16 #76).
-  fallIll(person, itemId, eaten, tick, sickRng);
+  const regurgitated = fallIll(person, itemId, eaten, tick, sickRng);
+  creditLabFood(person, regurgitated ? 0 : eaten);
   return true;
 }
 

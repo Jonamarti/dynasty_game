@@ -1,3 +1,6 @@
+import { spendLabEnergy } from '../core/BodyEnergyLab.ts';
+import { stepThermalLab } from '../core/ThermalLab.ts';
+import { torchInHand } from '../core/Torch.ts';
 import { boatTileFor } from '../core/Raft.ts';
 /**
  * Needs drift upward every tick; critical needs cost health; a body with no
@@ -255,6 +258,17 @@ export class NeedsSystem {
           person.needs.cold + effectiveChill * cfg.coldRate - effectiveWarming * cfg.coldRate
         )
       );
+      // Experimental only. Remove the torch term from the measured personal
+      // insulation; a real lit torch and the current hearth reading provide heat.
+      // No new fire/fuel rules, no additional thirst or appetite charge.
+      const torch = cfg.coldRate > 0 && torchInHand(person) ? 0.2 : 0;
+      const garmentInsulation = Math.max(0, Math.min(1, 1 - (1 - carried) / (1 - torch)));
+      const thermal = cfg.coldRate > 0 ? stepThermalLab(person, {
+        temperature: time.temperature, insulation: Math.max(garmentInsulation, buildingShelter),
+        heat: Math.max(torch, hearth), wet: person.wet > 0, swimming,
+      }, hungerFactor) : null;
+      if (thermal) person.needs.cold = thermal.coldNeed;
+      const reserveDamage = spendLabEnergy(person, hungerFactor, thermal?.extraMultiplier ?? 0);
       // M15 phase 14c: a person learns a garment's warmth from its marginal
       // effect on their own exposure. Compare the same body with that layer
       // omitted, after fixed shelter and hearth are applied; the layer can
@@ -340,7 +354,7 @@ export class NeedsSystem {
       // deliberately a slower slope: it starts at 75, leaving time to seek a
       // roof, fire, or clothing instead of losing health only at the lethal
       // need threshold.
-      const coldDamage = Math.max(0, person.needs.cold - COLD_HEALTH_START) * COLD_HEALTH_PER_POINT;
+      const coldDamage = Math.max(0, (thermal?.coreDebt ?? person.needs.cold) - COLD_HEALTH_START) * COLD_HEALTH_PER_POINT;
       if (coldDamage > 0) {
         person.health -= coldDamage;
         telemetry.count('cold_damage_ticks');
@@ -354,11 +368,11 @@ export class NeedsSystem {
 
       let criticalCount = 0;
       for (const need of LETHAL_NEEDS) {
-        if (need !== 'cold' && person.needs[need] >= cfg.criticalThreshold) criticalCount++;
+        if (need !== 'cold' && !(need === 'hunger' && reserveDamage !== null) && person.needs[need] >= cfg.criticalThreshold) criticalCount++;
       }
 
-      if (criticalCount > 0) {
-        person.health -= cfg.criticalDamage * criticalCount;
+      if (criticalCount > 0 || (reserveDamage ?? 0) > 0) {
+        person.health -= cfg.criticalDamage * criticalCount + (reserveDamage ?? 0);
         if (person.health <= 0) {
           // Name the cause after the worst *lethal* need, so a corpse is never
           // reported as having died of loneliness.
@@ -372,6 +386,9 @@ export class NeedsSystem {
                 : 'exposure';
             }
           }
+          // In the experimental arm name a damaging need, not a high but harmless appetite.
+          if (reserveDamage !== null) cause = reserveDamage > 0 && reserveDamage >= cfg.criticalDamage * criticalCount
+            ? 'starvation' : 'dehydration';
           person.die(cause);
           telemetry.count(`death_${cause}`);
         }
