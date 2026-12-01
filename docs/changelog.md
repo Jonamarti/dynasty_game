@@ -1,3 +1,9 @@
+## 2026-12-01 — M16 — clasificación diagnóstica de CI (sin cambio de gameplay)
+
+- 49 escenarios, 169 IDs y 4.354 instancias de la referencia histórica clasificados explícitamente: integridad, capacidad controlada/condicional, interacciones, emergencia y rendimiento.
+- Nuevo `matrix:classify`: valida cobertura y observaciones, separa fallos nuevos, pérdida de cobertura y fallos heredados, publica JSON/Markdown usando los resultados existentes de cada shard. No cambia el comparador, el veredicto, las baselines ni el RNG.
+- Política y cola de reparaciones: [mecánicas primero](qa/m16-mechanism-first-verification.md). Validación de herramientas pendiente de CI.
+
 ## 2026-12-01 — M16 0.16.51-alpha — preparar acceso a la despensa con manos llenas (#67)
 
 - [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865) sobre master 7589aa9f: NPC autónomo con hambre 80, inventario 10/10 y única despensa accesible con 12 bayas elige take, se detiene por hands_full. Tres controles pasan.
