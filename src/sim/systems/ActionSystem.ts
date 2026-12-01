@@ -59,7 +59,7 @@ import type { RNG } from '../core/RNG.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { animalBlow } from '../entities/AnimalAttack.ts';
 import { claimTransportAnimal } from '../core/TransportAnimals.ts';
-import { canTake, capacityFor, equipContainer, itemCapacityFor, pickupRefusal, reconcileCarry, reconcileGarmentEquipment, stow } from '../core/Carry.ts';
+import { canTake, capacityFor, equipContainer, itemCapacityFor, pickupRefusal, reconcileCarry, reconcileGarmentEquipment } from '../core/Carry.ts';
 import {
   changeGarment, equipFor as fitToolForAction, equipItemInSlot, manualEquipRefusal,
   manualEquipSlot, manualUnequipRefusal, manualUnequipSlot, unequipItemFromSlot,
