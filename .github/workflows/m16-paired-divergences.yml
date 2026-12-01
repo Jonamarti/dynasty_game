@@ -1,0 +1,162 @@
+name: M16 paired first divergences and bedding shard (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-paired-divergences-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - id: poison-historical
+            scenario: farmers
+            control: b035465d8a5d165a39bd5967f4c62ce6ad04742c
+            candidate: 822155bb3aedce7f1fd805dfbce3e697c63267ee
+          - id: poison-current
+            scenario: farmers
+            control: 81b3dbb6f0788ed665f74d427a7ec1f8fdec3e1a
+            candidate: 930b64cab9339184a57fc9db8652407ac69f98f8
+          - id: bulk-century
+            scenario: century
+            control: 472991f3f77dec970cad1bd9a3126830ba8f4936
+            candidate: 4a835b7e55ef029e8a2ce774b4f6220f68652a50
+          - id: shelf-century
+            scenario: century
+            control: 472991f3f77dec970cad1bd9a3126830ba8f4936
+            candidate: 6de18a420989510535eb6cc8c13d7fd975414989
+          - id: shelf-millers
+            scenario: millers
+            control: 472991f3f77dec970cad1bd9a3126830ba8f4936
+            candidate: 6de18a420989510535eb6cc8c13d7fd975414989
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.control }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify exact revisions and install
+        env:
+          CONTROL_SHA: ${{ matrix.control }}
+          CANDIDATE_SHA: ${{ matrix.candidate }}
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "$CONTROL_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          for arm in control candidate; do
+            cp tools/m16-paired-divergence.ts "$arm/tools/"
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Find first observed divergence and replay exact windows
+        env:
+          DIAG_SCENARIO: ${{ matrix.scenario }}
+        run: |
+          for arm in control candidate; do
+            (cd "$arm" && DIAG_MODE=digest DIAG_OUTPUT=digest.json ./node_modules/.bin/vite-node tools/m16-paired-divergence.ts)
+          done
+          node tools/m16-paired-divergence.mjs plan control/digest.json candidate/digest.json trace-plan.json
+          export DIAG_WINDOWS="$(node -p 'JSON.stringify(require("./trace-plan.json").windows)')"
+          for arm in control candidate; do
+            (cd "$arm" && DIAG_MODE=window DIAG_OUTPUT=window.json ./node_modules/.bin/vite-node tools/m16-paired-divergence.ts)
+          done
+          node tools/m16-paired-divergence.mjs report control/window.json candidate/window.json trace-report.json trace-plan.json
+      - name: Exact red green on reconciled poison candidate
+        if: ${{ matrix.id == 'poison-current' }}
+        run: |
+          cp candidate/src/sim/__tests__/m16-known-poison-hydration.test.ts control/src/sim/__tests__/
+          set +e
+          (cd control && ./node_modules/.bin/vitest run src/sim/__tests__/m16-known-poison-hydration.test.ts --maxWorkers=1) > before.log 2>&1
+          rc=$?
+          set -e
+          cat before.log
+          test "$rc" = 1
+          grep -q AssertionError before.log
+          grep -Eq '2 failed.*1 passed' before.log
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/m16-known-poison-hydration.test.ts --maxWorkers=1) | tee after.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-${{ matrix.id }}
+          path: |
+            trace-plan.json
+            trace-report.json
+            control/digest.json
+            candidate/digest.json
+            control/window.json
+            candidate/window.json
+            before.log
+            after.log
+          if-no-files-found: warn
+  bedding-shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - arm: control
+            sha: 81b3dbb6f0788ed665f74d427a7ec1f8fdec3e1a
+          - arm: candidate
+            sha: 6df23ad18b18eeb1674cf5b293e08284e48cb528
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify exact revision and install Chromium
+        env:
+          EXPECTED_SHA: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+          node tools/check-e2e-captures.mjs
+          npx playwright install --with-deps chromium
+      - name: Repeat the entire historical shard independently three times
+        shell: bash
+        run: |
+          mkdir -p shard-evidence
+          failed=0
+          for rep in 1 2 3; do
+            export PLAYWRIGHT_JSON_OUTPUT_NAME="$PWD/shard-evidence/run-$rep.json"
+            set +e
+            npm run e2e -- --shard=2/4 --retries=0 --reporter=list,json > "shard-evidence/run-$rep.log" 2>&1
+            rc=$?
+            set -e
+            cat "shard-evidence/run-$rep.log"
+            echo "REPETITION $rep EXIT $rc" | tee -a shard-evidence/status.txt
+            node -e 'const r=require(process.argv[1]); console.log(JSON.stringify(r.stats)); if(r.errors.length || r.stats.flaky || !JSON.stringify(r.suites).includes("m16-bedding-player-use.spec.ts")) process.exit(1);' "$PLAYWRIGHT_JSON_OUTPUT_NAME" || failed=1
+            if [ "$rc" != 0 ]; then failed=1; fi
+            if [ -d artifacts/playwright ]; then cp -a artifacts/playwright "shard-evidence/artifacts-$rep"; fi
+            node tools/check-e2e-history.mjs
+          done
+          exit "$failed"
+      - name: Protect historical screenshots
+        if: always()
+        run: node tools/check-e2e-history.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bedding-full-shard-${{ matrix.arm }}
+          path: shard-evidence
+          retention-days: 7
+          if-no-files-found: warn
