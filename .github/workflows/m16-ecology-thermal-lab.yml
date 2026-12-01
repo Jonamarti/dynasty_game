@@ -1,0 +1,73 @@
+name: M16 long-term ecology and thermal laboratory (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-ecology-thermal-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  thermal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Confirm exact unchanged game
+        run: |
+          git merge-base --is-ancestor "7589aa9f1b14303fb690bbbae79d5fb5126e9ada" HEAD
+          test -z "$(git diff --name-only 7589aa9f1b14303fb690bbbae79d5fb5126e9ada HEAD -- src fixtures package.json)"
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+      - name: Measure actual current stationary thermal drift
+        run: ./node_modules/.bin/vite-node tools/m16-current-thermal.ts
+      - name: Verify the isolated candidate thermal mechanism
+        run: |
+          node --test tools/m16-thermal-prototype.test.mjs
+          node tools/m16-thermal-report.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thermal-mechanism-evidence
+          path: |
+            current-thermal.json
+            thermal-prototype.json
+          if-no-files-found: warn
+  ecology:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        seed: [alpha,beta,gamma]
+        bands: [1,3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Confirm exact unchanged game
+        run: |
+          git merge-base --is-ancestor "7589aa9f1b14303fb690bbbae79d5fb5126e9ada" HEAD
+          test -z "$(git diff --name-only 7589aa9f1b14303fb690bbbae79d5fb5126e9ada HEAD -- src fixtures package.json)"
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+      - name: Ten-year ecological stock and flow observation
+        env:
+          ECOLOGY_SEED: ${{ matrix.seed }}
+          ECOLOGY_BANDS: ${{ matrix.bands }}
+        run: ./node_modules/.bin/vite-node tools/m16-ecology-pilot.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecology-${{ matrix.seed }}-${{ matrix.bands }}
+          path: ecology-pilot.json
+          if-no-files-found: warn
