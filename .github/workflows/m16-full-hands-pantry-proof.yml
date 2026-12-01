@@ -1,0 +1,58 @@
+name: M16 full hands pantry capability reproduction (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-full-hands-pantry-proof-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Run exact control with the new capability test
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "7589aa9f1b14303fb690bbbae79d5fb5126e9ada"
+          cp src/sim/__tests__/m16-full-hands-pantry.test.ts control/src/sim/__tests__/m16-full-hands-pantry.test.ts
+          cd control
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          set +e
+          ./node_modules/.bin/vitest run src/sim/__tests__/m16-full-hands-pantry.test.ts --maxWorkers=1 --reporter=json --outputFile=../control.json > ../control.log 2>&1
+          rc=$?
+          set -e
+          cd ..
+          cat control.log
+          test "$rc" = 1
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const r=JSON.parse(readFileSync("control.json","utf8"));
+            assert.equal(r.numTotalTests,4);
+            assert.equal(r.numFailedTests,1);
+            assert.equal(r.numPassedTests,3);
+            const test=r.testResults.flatMap(s=>s.assertionResults).find(t=>t.status==="failed");
+            assert.ok(test.fullName.endsWith("autonomously makes room for food and then withdraws it"));
+            assert.ok(test.failureMessages.some(m=>m.includes("AssertionError")&&m.includes("hands_full")&&m.includes("take")));
+            console.log("PANTRY RED VERIFIED "+JSON.stringify(test));
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pantry-capability-control
+          path: |
+            control.json
+            control.log
+          if-no-files-found: warn
