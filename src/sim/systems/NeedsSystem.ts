@@ -1,3 +1,4 @@
+import { spendLabEnergy } from '../core/BodyEnergyLab.ts';
 import { boatTileFor } from '../core/Raft.ts';
 /**
  * Needs drift upward every tick; critical needs cost health; a body with no
@@ -164,6 +165,8 @@ export class NeedsSystem {
 
       const hungerFactor = hooks.hungerFactor?.(person) ?? 1;
       person.needs.hunger = Math.min(100, person.needs.hunger + cfg.hungerRate * hungerFactor);
+      // Explicitly enrolled headless adult founders only. Null preserves the original need clock.
+      const reserveDamage = spendLabEnergy(person, hungerFactor);
       const baby = hooks.babyInArms?.(person) ?? false;
       // Water is physically taxing regardless of what the person was doing
       // when they entered it. Key this from position so a routed forage or a
@@ -354,11 +357,11 @@ export class NeedsSystem {
 
       let criticalCount = 0;
       for (const need of LETHAL_NEEDS) {
-        if (need !== 'cold' && person.needs[need] >= cfg.criticalThreshold) criticalCount++;
+        if (need !== 'cold' && !(need === 'hunger' && reserveDamage !== null) && person.needs[need] >= cfg.criticalThreshold) criticalCount++;
       }
 
-      if (criticalCount > 0) {
-        person.health -= cfg.criticalDamage * criticalCount;
+      if (criticalCount > 0 || (reserveDamage ?? 0) > 0) {
+        person.health -= cfg.criticalDamage * criticalCount + (reserveDamage ?? 0);
         if (person.health <= 0) {
           // Name the cause after the worst *lethal* need, so a corpse is never
           // reported as having died of loneliness.
@@ -372,6 +375,9 @@ export class NeedsSystem {
                 : 'exposure';
             }
           }
+          // In the experimental arm name a damaging need, not a high but harmless appetite.
+          if (reserveDamage !== null) cause = reserveDamage > 0 && reserveDamage >= cfg.criticalDamage * criticalCount
+            ? 'starvation' : 'dehydration';
           person.die(cause);
           telemetry.count(`death_${cause}`);
         }

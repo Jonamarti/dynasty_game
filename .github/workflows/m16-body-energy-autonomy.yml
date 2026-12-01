@@ -1,0 +1,80 @@
+name: M16 body energy autonomy pilot (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-body-energy-autonomy-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  focal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7589aa9f1b14303fb690bbbae79d5fb5126e9ada
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install exact arms
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "7589aa9f1b14303fb690bbbae79d5fb5126e9ada"
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+          (cd control && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Verify pure ledger, typecheck and actual intake and fasting
+        run: |
+          node --experimental-strip-types --test tools/m16-body-energy.test.mjs
+          npm run typecheck
+          ./node_modules/.bin/vite-node tools/m16-body-energy-fixture.ts
+      - name: Verify disabled sidecar preserves exact full checkpoints
+        run: |
+          cp tools/m16-body-energy-off-check.ts control/tools/
+          (cd control && ./node_modules/.bin/vite-node tools/m16-body-energy-off-check.ts) | tee off-control.log
+          ./node_modules/.bin/vite-node tools/m16-body-energy-off-check.ts | tee off-candidate.log
+          grep '^OFF_HASH ' off-control.log > off-control.txt
+          grep '^OFF_HASH ' off-candidate.log > off-candidate.txt
+          test "$(wc -l < off-control.txt)" = 3
+          diff -u off-control.txt off-candidate.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-energy-focal
+          path: off-*.*
+          if-no-files-found: warn
+  cohorts:
+    needs: focal
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        seed: [alpha,beta,gamma]
+        bands: [1,3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: |
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+      - name: Compare exact starting checkpoint across three arms
+        env:
+          PILOT_SEED: ${{ matrix.seed }}
+          PILOT_BANDS: ${{ matrix.bands }}
+        run: ./node_modules/.bin/vite-node tools/m16-body-energy-autonomy.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-energy-${{ matrix.seed }}-${{ matrix.bands }}
+          path: body-autonomy.json
+          if-no-files-found: error
