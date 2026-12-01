@@ -2,6 +2,12 @@
 
 `Brain.score` ranks carried food for hydration without consulting `knowsPoisonous`, unlike `bestFoodFor`/`appealOf`. Known baneberries hydrate 4, so thirst may choose them and set `targetItemId` despite knowledge. Isolate that filter from #67; preserve ignorant actors, safe fruit, ordering, weights and explicit commands. Three focused scorer cases; exact red/green, full CI and deterministic runtime required. Hypothesis for century regressions, not measured causality; other routes and A/B remain open.
 
+Evidence on original candidate `822155bb` versus `b035465d`: [red/green](https://github.com/Jonamarti/dynasty_game/actions/runs/46612985369) 2 failed/1 passed -> 3/3, previous tests 26/26, determinism green. [Full CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46612949871) blocked by farmers: generations-turn-over and population-persists PASS -> FAIL; bodies-are-found, the-hurt-are-tended and the-pregnant-are-spared PASS -> N/A. No causal claim; paired traces needed. Reconciled with master `81b3dbb6` (#86); new exact SHA requires full validation. Do not merge while regression remains.
+
+## 2026-12-01 — M16 #75: indivisible physical items in stow
+
+Isolation C (#85) passed full CI 46607382589 on 472991f3. Reapply only this runtime change on validated master b035465d; reject fractional garments/containers, cap whole units and undo speculative fitting if none accepted. Keep divisible stacks and shelf withdrawals untouched: A/B still regress. Six focused tests (three original, three expanded), red/green and exact full CI required; no baseline or RNG changes. Do not close #75 with this partial fix.
+
 ## 2026-11-30 — M16 #80: doble descuento al recoger pilas mixtas
 
 `Person.carrying` lee `inventory.total`; `Inventory.transferTo` añade las unidades al destino antes de retornar. La rama de recogida completa restaba además `moved`, dejando capacidad real sin utilizar. Ejemplo: adulto con diez plazas, seis palos y seis bayas; antes recoge seis palos y ninguna baya, candidata recoge seis y cuatro. La corrección no cambia el modelo de capacidad legacy/gestación ni la política de objetos físicos fraccionarios. El SHA original 92c5cb61 tiene CI completo y determinismo verdes; reconciliación sobre 472991f3 pendiente de validación exacta.

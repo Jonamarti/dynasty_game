@@ -2,6 +2,12 @@
 
 - Isolate one known-poison filter in Brain's carried-hydration choice, independent of #67 and #75. No change to ordinary food ranking, explicit consumption, illness probabilities, RNG streams, baseline or switches. Three regression cases: knowledgeable actor with only toxic berries, tie against safe berries and unlearned actor. Pending verification against master b035465d; not a claim that all century regressions are solved.
 
+- Evidence on original candidate `822155bb` versus `b035465d`: [red/green](https://github.com/Jonamarti/dynasty_game/actions/runs/46612985369) 2 failed/1 passed -> 3/3, previous tests 26/26, determinism green. [Full CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46612949871) blocked by farmers: generations-turn-over and population-persists PASS -> FAIL; bodies-are-found, the-hurt-are-tended and the-pregnant-are-spared PASS -> N/A. No causal claim; paired traces needed. Reconciled with master `81b3dbb6` (#86); new exact SHA requires full validation. Do not merge while regression remains.
+
+## 2026-12-01 — M16 0.16.48-alpha — whole physical items (#75)
+
+- Recover the green C isolation from #85 on validated master b035465d. Stow accepts only whole garments/containers within capacity, does not leave a fitted container when no unit is accepted, and keeps legacy pack policy. Divisible bulk and shelf withdrawal algorithms unchanged. Preserve #81/#78 fast tests and add six focused cases. Pending red/green, deterministic runtime and complete CI; no new baseline or save/RNG changes.
+
 ## 2026-11-30 — M16 0.16.44-alpha — capacidad de recogida de pilas mixtas (#80)
 
 - `Simulation.takeFromPile`: la transferencia actualiza inmediatamente `person.carrying`; descontar también `moved` reducía dos veces el espacio libre. Se elimina solo ese segundo descuento en la recogida de varias clases de objetos. Conserva orden, límites por ítem, propiedad, transferencia de inventario, telemetría y recogida dirigida. No modifica la política de prendas/contenedores ni el cálculo de capacidad.
