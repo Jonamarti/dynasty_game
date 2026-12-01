@@ -1,3 +1,7 @@
+## 2026-11-30 — M16 0.16.45-alpha — diagnostic #75 A
+
+- Isolate the bounded divisible-stack quantity rule of #77 in Carry.stow; discrete items and ActionSystem remain at master behavior. This is diagnostic only; not a complete conservation fix. Four original focused tests registered. Compare century and millers plus all matrix transitions against exact master 472991f3, same runtime and seeds. No changes to baseline, RNG, persistence or workflows. No local execution; do not merge.
+
 ## 2026-11-30 — M16 0.16.42-alpha — porciones de alimento reales (#76)
 
 - Sobre master 3a078ff6 (contiene #74). Independiente de #67 y #77. Nutrición, hidratación, macros y unidades de eatenToday corresponden al débito real, no a una unidad entera si solo se retiró una fracción. Consumo en origen recibe una porción explícita ≤1; cero/inválida no consume ni registra.
