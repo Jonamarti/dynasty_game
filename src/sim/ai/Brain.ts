@@ -80,6 +80,7 @@ import type { ItemPile } from '../entities/ItemPile.ts';
 import type { CarryConfig } from '../core/Config.ts';
 import { canTake } from '../core/Carry.ts';
 import { planPantryUnload } from './PantryAccess.ts';
+import { futileLocalShelter } from './ShelterIntake.ts';
 import {
   isCaptive, isEscapee, captorWatching, ESCAPE, ESCAPE_HOME, HOME_REACHED, CAPTURE_OVER_PREDATION,
   RAID_CAPTURE,
@@ -4426,6 +4427,18 @@ export class Brain {
       }
       scores.length = kept;
       if (defending && scores.some(row => row.id === 'attack')) telemetry.count('pregnant_defends');
+    }
+
+    // Do not repeatedly start a local shelter action the executor will end
+    // for intake while a real direct meal or drinking option is already scored.
+    if (!setUpon && futileLocalShelter(person, shelter, scores, foodToEat, water !== null,
+        ctx.world.waterKind !== undefined)) {
+      const row = scores.findIndex(option => option.id === 'shelter');
+      if (row >= 0) {
+        scores.splice(row, 1);
+        shelter = null;
+        telemetry.count('futile_local_shelter_filtered');
+      }
     }
 
     scores.sort((a, b) => b.score - a.score);
