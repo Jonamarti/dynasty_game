@@ -1,0 +1,59 @@
+name: M16 known poison hydration proof (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-known-poison-proof-2026-12-01'
+permissions:
+  contents: read
+jobs:
+  known-poison-red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b035465d8a5d165a39bd5967f4c62ce6ad04742c
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 822155bb3aedce7f1fd805dfbce3e697c63267ee
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify revisions and install
+        shell: bash
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "b035465d8a5d165a39bd5967f4c62ce6ad04742c"
+          test "$(git -C candidate rev-parse HEAD)" = "822155bb3aedce7f1fd805dfbce3e697c63267ee"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Same focused tests on both revisions
+        shell: bash
+        run: |
+          cp candidate/src/sim/__tests__/m16-known-poison-hydration.test.ts control/src/sim/__tests__/
+          set +e
+          (cd control && ./node_modules/.bin/vitest run src/sim/__tests__/m16-known-poison-hydration.test.ts --maxWorkers=1) > before.log 2>&1
+          rc=$?
+          set -e
+          cat before.log
+          test "$rc" = 1
+          grep -q 'AssertionError' before.log
+          grep -Eq '2 failed.*1 passed' before.log
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/m16-known-poison-hydration.test.ts --maxWorkers=1) | tee after.log
+      - name: Preserve prior hydration and poisoning behavior
+        shell: bash
+        run: |
+          (cd candidate && ./node_modules/.bin/vitest run src/sim/__tests__/food-hydration-mode.test.ts src/sim/__tests__/continental-water-fallback.test.ts src/sim/__tests__/poisoning.test.ts src/sim/__tests__/m16-search-food-water.test.ts src/sim/__tests__/m16-fractional-intake.test.ts --maxWorkers=1) | tee previous.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: known-poison-red-green
+          path: |
+            before.log
+            after.log
+            previous.log
+          if-no-files-found: warn
