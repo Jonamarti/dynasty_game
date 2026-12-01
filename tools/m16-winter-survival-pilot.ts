@@ -15,6 +15,8 @@ const arms = [
   { id: 'solo-no-snow-burial', bands: 1, people: 12, research: false, snow: false },
   { id: 'solo-lower-demand', bands: 1, people: 6, research: false, snow: true },
   { id: 'three-bands-same-target-population', bands: 3, people: 4, research: false, snow: true },
+  { id: 'solo-lower-hunger', bands: 1, people: 12, research: false, snow: true, hungerRate: 0.04125 },
+  { id: 'solo-lower-thirst', bands: 1, people: 12, research: false, snow: true, thirstRate: 0.05625 },
 ] as const;
 type Counts = Record<string, number>;
 function increment(counts: Counts, key: string, value = 1) { counts[key] = (counts[key] ?? 0) + value; }
@@ -28,6 +30,7 @@ for (const arm of arms) {
     seed, world: { predators: 0, snowBuries: arm.snow },
     population: { bands: arm.bands, peoplePerBand: arm.people, startingTech: [] },
     ...(arm.research ? {} : { knowledge: { conceptionBase: 0, trialChance: 0 } }),
+    needs: { ...('hungerRate' in arm ? { hungerRate: arm.hungerRate } : {}), ...('thirstRate' in arm ? { thirstRate: arm.thirstRate } : {}) },
   });
   if (!sim.player) sim.headlessFocusBand ??= sim.livingPeople()[0]?.bandId ?? null;
   const initial = sim.livingPeople();
@@ -47,6 +50,8 @@ for (const arm of arms) {
       bands: Object.fromEntries([...new Set(people.map(p=>p.bandId))].map(id=>[id,people.filter(p=>p.bandId===id).length])),
       hungerMean: people.length ? people.reduce((n,p)=>n+p.needs.hunger,0)/people.length : null,
       hungerCritical: people.filter(p=>p.needs.hunger>=sim.config.needs.criticalThreshold).length,
+      thirstMean: people.length ? people.reduce((n,p)=>n+p.needs.thirst,0)/people.length : null,
+      thirstCritical: people.filter(p=>p.needs.thirst>=sim.config.needs.criticalThreshold).length,
       stockEnergy: stores.reduce((n,b)=>n+energy(b.store.entries()),0),
       carriedEnergy: people.reduce((n,p)=>n+energy(p.inventory.entries()),0),
       rawNodeEnergy: sim.nodes.reduce((n,node)=>n+foodEnergy(node.itemId,node.amount),0),
@@ -119,11 +124,12 @@ for (const arm of arms) {
   }finally{Brain.prototype.score=score;Brain.prototype.think=think;}
   const techAdded=[...everTechs].filter(id=>!initialTechs.has(id)).sort();
   const report={seed,arm,actualFounders:initial.length,founderAdults:initialCensus.adults,
+    effectiveNeeds:{ hungerRate:sim.config.needs.hungerRate,thirstRate:sim.config.needs.thirstRate,criticalThreshold:sim.config.needs.criticalThreshold,criticalDamage:sim.config.needs.criticalDamage },
     initialTechs:[...initialTechs].sort(),techAdded,researchIsolationOK:arm.research||techAdded.length===0,
     finalAlive:alive,peak,extinct:alive===0,collapsed:peak>0&&alive/peak<0.25,
     finalViableBands:new Set(sim.livingPeople().filter(p=>p.sex==='female'&&!p.isChild&&p.years<45&&
       sim.livingPeople().some(q=>q.bandId===p.bandId&&q.sex==='male'&&!q.isChild)).map(p=>p.bandId)).size,
-    initialCensus,seasonRows,daily,telemetry:Object.fromEntries(Object.entries(telemetry.snapshot()).filter(([k])=>/food|starv|hunger|withdraw|stored|concep|birth|hunt|fish|poison|exposure|hands_full|death|idea|tech/.test(k)))};
+    initialCensus,seasonRows,daily,telemetry:Object.fromEntries(Object.entries(telemetry.snapshot()).filter(([k])=>/food|starv|hunger|thirst|drink|water|diet|withdraw|stored|concep|birth|hunt|fish|poison|exposure|hands_full|death|idea|tech/.test(k)))};
   reports.push(report);
   writeFileSync('winter-pilot.json',JSON.stringify({seed,complete:reports.length===arms.length,reports},null,2));
   console.log('WINTER_PILOT '+JSON.stringify({...report,daily:undefined,telemetry:undefined}));

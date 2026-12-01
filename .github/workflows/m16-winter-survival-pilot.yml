@@ -8,7 +8,7 @@ permissions:
 jobs:
   pilot:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -18,16 +18,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - name: Confirm experiment is based on unchanged game
         run: |
-          test "$(git rev-parse HEAD^)" = "7589aa9f1b14303fb690bbbae79d5fb5126e9ada"
-          test -z "$(git diff --name-only HEAD^ HEAD -- src fixtures package.json)"
+          git merge-base --is-ancestor "7589aa9f1b14303fb690bbbae79d5fb5126e9ada" HEAD
+          test -z "$(git diff --name-only 7589aa9f1b14303fb690bbbae79d5fb5126e9ada HEAD -- src fixtures package.json)"
           node tools/runtime-contract.mjs assert
           npm ci --legacy-peer-deps
-      - name: Observe two full years on five arms
+      - name: Observe two full years on seven arms
         env:
           PILOT_SEED: ${{ matrix.seed }}
         run: ./node_modules/.bin/vite-node tools/m16-winter-survival-pilot.ts
@@ -36,4 +37,4 @@ jobs:
         with:
           name: winter-pilot-${{ matrix.seed }}
           path: winter-pilot.json
-          if-no-files-found: warn
+          if-no-files-found: error
