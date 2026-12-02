@@ -1,3 +1,21 @@
+## 2026-12-02 — M16 #95 — fix combined candidate typecheck (#121)
+
+- The combined branch exposed an unused `governs` import in Simulation.ts: the prior diplomatic extraction and the serf extraction together remove its last caller. Remove only the unused import; no runtime behavior or tests changed. [Failed typecheck](https://github.com/Jonamarti/dynasty_game/actions/runs/46989488256/job/143852239226). Revalidate the exact head; do not merge on a partial CI result.
+
+## 2026-12-02 — M16 #95 — reconcile verified story and serf institution extractions
+
+- Preserve the original #118 and #120 commits and module/test blobs. Both original candidates passed full CI, all guards and pinned runtime. Apply the exact #120 Simulation transformation to master after verifying it reconstructs the original branch; retain #117 diplomatic procedures. Merge the documentation and register both fixture files in the fast suite. Combined exact CI and deterministic runtime required before integration. No production behavior, probabilities, switches, baselines, RNG or alpha increment; no local execution.
+
+## 2026-12-02 — M16 #95 M2 — extract institutional serf ownership and upkeep
+
+- Separate the existing post-capture serf ownership and daily inheritance/revolt into `SerfInstitution.ts`. Preserve the exact law/crown predicate and royalLeadership policy, household fallback, roster order, trust threshold, telemetry, chronicle and canonical escape callback. Simulation retains capture, bound state, individual escape, rescue, ransom, child adoption, ordinary captive orders and all public entry guards. No new switch, state, RNG, behavior or alpha increment.
+- Independent mechanical slice, Simulation.ts 7484 → 7443 lines. Extracted blocks identical in #117. Three focused fixtures for law/crown/child eligibility, fallback/inheritance and actual trust quorum versus ordinary captivity; registered fast. Existing captivity/polity/royal tests retained. Full exact CI/R13 pending, no local execution.
+
+## 2026-12-02 — M16 #95 — extract story transmission from shared social mechanics
+
+- Move the existing story budget, best-unshared selection, bidirectional loop and direct retelling into `StoryTransmission.ts`, with callbacks to the original public `SocialSystem.tellStory` guard and shared deed absorption. Preserve confidence decay/floor, event ID, iteration order, world archive lookup, duplicate/eviction handling, world-news forwarding and telemetry. Beliefs, place knowledge, loneliness, family, working together and firsthand witness absorption remain in SocialSystem. No new switch, state, RNG, behavior or alpha increment.
+- Independent preparatory extraction, not M3 acceptance: SocialSystem.ts 1021 → 954 lines. Three focused fixtures exercise current greet/chat budgets, distinct survival knowledge channels, storytelling bonus, mutation guard, faint and repeated tales; registered in fast. The current conversation catalogue gives greet one story although old comments say none; preserve actual runtime, do not fix/tune here. Full exact CI/R13 pending, no local execution.
+
 ## 2026-12-02 — M16 #95 — repair research extraction regression fixtures (#119)
 
 - Full CI on `ce677a8d` failed two legacy tests that accessed removed private KnowledgeSystem methods through unsafe casts ([CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46925802030)); matrices, E2E and pinned runtime passed. Exercise the exported lifecycle instead: broth proof through a controlled successful prototype trial, retaining known-tech and food-belief assertions; craft difficulty through tryConceive with the same situated lazy route reader as daily, retaining the probability ratio assertion. No production code, expectations, RNG stream, baseline or version changes. Revalidate exact repaired head; not yet verified locally.

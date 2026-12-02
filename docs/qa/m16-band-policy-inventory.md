@@ -69,3 +69,11 @@ See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe40
 ## Mechanical extraction: research lifecycle (preparation only)
 
 `ResearchLifecycle.ts` owns the existing conception, practice settlement, abandoned ideas, trials/proof and refinement. KnowledgeSystem retains daily ordering, situated notice/eligible route readers, observation and teaching, acquisition from records, hearth/conversation lessons and the public advance facade. Person remains the owner of ideas/tech levels. Proof still generates existing food beliefs; do not treat them as optional food access. Before a research ablation, audit ActionSystem ponder/discuss/prototype, Brain/catalog, Person.noteDid practice, record reminders, research effects on techPower, current checkpoints and basic skill/technology learning. No new switch or M4 gate.
+
+## Mechanical extraction: story transmission (preparation only)
+
+`StoryTransmission.ts` owns the existing story count, selection loop and shared retelling, not the general conversation. Public entry guard, witnessed deed effects, direct amends, beliefs, place memory, companionship, work and family remain outside. Raw gossip selection in Memory/Brain/ActionCatalog, directed slander/praise, news travellers and other transmission channels still need inventory before a gossip switch. Current `CONVERSATION_MODES.greet.stories` is 1 despite older prose saying zero; this slice keeps the observed code contract and does not tune it. No M3 gate completed.
+
+## Mechanical extraction: institutional serf ownership and upkeep
+
+`SerfInstitution.ts` owns the post-capture institutional ownership assignment, extinct-house inheritance and trusted collective revolt. It delegates release through Simulation's existing escape path. Keep physical bind/hold/capture, ordinary captive labour, rescue/ransom, child adoption and individual escape distinct. Before any institutional coercion switch, audit the command refusal predicate, Brain's serf household delivery routing, state writers in life/estate/capture/escape and persistence, and existing law/crown dependencies; do not infer general coercion or all captivity is disabled. No new switch or M2 acceptance.
