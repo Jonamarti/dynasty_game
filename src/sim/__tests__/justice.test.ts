@@ -146,6 +146,18 @@ describe('pending player verdicts', () => {
     expect(sim.insights.some(note => note.personId === chief.id)).toBe(true);
   });
 
+  it('resolves an available local case once through the player-chief API', () => {
+    const { sim, chief, plaintiff, accused, told } = pendingCase();
+    const held = accused.inventory.entries();
+    const before = sim.relationships.opinion(plaintiff.id, chief.id);
+    expect(sim.pendingVerdictFor(chief)).toBe(told);
+    expect(sim.resolveVerdict(chief, told, 'dismiss')).toBe(true);
+    expect(sim.pendingVerdictFor(chief)).toBeNull();
+    expect(sim.relationships.opinion(plaintiff.id, chief.id)).toBeLessThan(before);
+    expect(accused.inventory.entries()).toEqual(held);
+    expect(sim.resolveVerdict(chief, told, 'dismiss')).toBe(false);
+  });
+
   it('does not offer judgments after the player loses office', () => {
     const { sim, chief, plaintiff } = pendingCase();
     sim.bandSystem.chiefByBand.set(chief.bandId, plaintiff.id);

@@ -21,6 +21,7 @@ import type { Building } from '../entities/Building.ts';
 import type { Household } from '../entities/Household.ts';
 import type { Person } from '../entities/Person.ts';
 import { techPower } from '../knowledge/Tech.ts';
+import { moduleEnabled, type ModuleId } from '../core/SimulationModules.ts';
 import { isLarder } from './Feast.ts';
 
 /**
@@ -189,8 +190,8 @@ export const SOLDIER_FORAGE = 0.25;
  * chief's own head like everything here: a king who never learned it is a
  * chief whose term runs out.
  */
-export function reignsForLife(chief: Person): boolean {
-  return techPower(chief, 'kingship') > 0;
+export function reignsForLife(chief: Person, disabledModules?: readonly ModuleId[]): boolean {
+  return moduleEnabled('royalLeadership', disabledModules) && techPower(chief, 'kingship') > 0;
 }
 
 /**
@@ -233,9 +234,10 @@ export const CIVILISATION_NEEDS = [
  * owner's rule that the player is free to play as they like. An empty list
  * means it is one.
  */
-export function civilisationLacks(adults: readonly Person[], chief: Person | null | undefined): string[] {
+export function civilisationLacks(adults: readonly Person[], chief: Person | null | undefined,
+  disabledModules?: readonly ModuleId[]): string[] {
   const lacks: string[] = CIVILISATION_NEEDS.filter(tech => !adults.some(p => techPower(p, tech) > 0));
-  if (!chief || !reignsForLife(chief)) {
+  if (!chief || !reignsForLife(chief, disabledModules)) {
     if (!lacks.includes('kingship')) lacks.push('kingship');
   }
   return lacks;
@@ -247,8 +249,8 @@ export function civilisationLacks(adults: readonly Person[], chief: Person | nul
  * peace, or take a people as tributary (the plan: "a formal state that only a
  * government can set").
  */
-export function governs(chief: Person | null | undefined): boolean {
-  return !!chief && (techPower(chief, 'law_code') > 0 || techPower(chief, 'kingship') > 0);
+export function governs(chief: Person | null | undefined, disabledModules?: readonly ModuleId[]): boolean {
+  return !!chief && (techPower(chief, 'law_code') > 0 || reignsForLife(chief, disabledModules));
 }
 
 /**

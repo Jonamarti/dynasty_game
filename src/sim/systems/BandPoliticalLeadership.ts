@@ -5,10 +5,11 @@ import type { BandContext } from './BandSystem.ts';
 import { COUP_INTERVAL, COUP_QUORUM, fightOf, loyalistsOf, heirOf, reignsForLife } from '../social/Polity.ts';
 import { conspiracyAgainst } from '../social/Factions.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { moduleEnabled, type ModuleId } from '../core/SimulationModules.ts';
 import { t } from '../../i18n/i18n.ts';
 
-type RoyalContext = Pick<BandContext, 'day' | 'tick' | 'relationships' | 'householdsById' | 'personById' | 'onInsight'>;
-type CoupContext = Pick<BandContext, 'day' | 'tick' | 'relationships' | 'onInsight' | 'onExile'>;
+type RoyalContext = Pick<BandContext, 'disabledModules' | 'day' | 'tick' | 'relationships' | 'householdsById' | 'personById' | 'onInsight'>;
+type CoupContext = Pick<BandContext, 'disabledModules' | 'day' | 'tick' | 'relationships' | 'onInsight' | 'onExile'>;
 type RebellionContext = Pick<BandContext, 'day' | 'tick' | 'relationships' | 'rng' | 'leaveBand' | 'onInsight'>;
 
 /**
@@ -33,24 +34,25 @@ const REBELLION_THRESHOLD = -8;
 const REBELLION_QUORUM = 3;
 
 /** Preserve the royal-days counter before the ordinary term check. */
-export function observeRoyalIncumbent(incumbent: Person | undefined): void {
-  if (incumbent && reignsForLife(incumbent)) telemetry.count('king_days');
+export function observeRoyalIncumbent(incumbent: Person | undefined, disabledModules?: readonly ModuleId[]): void {
+  if (incumbent && reignsForLife(incumbent, disabledModules)) telemetry.count('king_days');
 }
 
 /** True means the existing royal policy settles leadership without an ordinary election. */
 export function resolveRoyalSuccession(band: Band, members: Person[], ctx: RoyalContext,
   chiefByBand: Map<number, number>, incumbentId: number | undefined, incumbent: Person | undefined,
   scoreCandidate: (candidate: Person) => number): boolean {
+  if (!moduleEnabled('royalLeadership', ctx.disabledModules)) return false;
   // M15 phase 38b, `kingship`. A king's term does not run out; and when a
   // king dies or leaves, the office goes to their heir before the band has
   // any say. Only the challenge (`considerRebellion`) can unseat one.
-  if (incumbent && reignsForLife(incumbent)) {
+  if (incumbent && reignsForLife(incumbent, ctx.disabledModules)) {
     telemetry.count('king_reigns_days');
     return true;
   }
   if (!incumbent && incumbentId !== undefined) {
     const late = ctx.personById(incumbentId);
-    const heir = late && reignsForLife(late) ? heirOf(late, members, ctx.householdsById) : null;
+    const heir = late && reignsForLife(late, ctx.disabledModules) ? heirOf(late, members, ctx.householdsById) : null;
     if (late && heir) {
       // M15 phase 39c: a disputed succession. A faction that would move
       // against the heir puts its own claimant up, and the band's regard
@@ -111,7 +113,7 @@ export function considerPoliticalCoup(band: Band, members: Person[], ctx: CoupCo
   chiefByBand: Map<number, number>, coupConsidered: Map<number, number>): void {
   const chiefId = chiefByBand.get(band.id);
   const king = chiefId === undefined ? undefined : members.find(m => m.id === chiefId);
-  if (!king || king.isPlayer || !reignsForLife(king)) return;
+  if (!king || king.isPlayer || !reignsForLife(king, ctx.disabledModules)) return;
   const last = coupConsidered.get(band.id);
   if (last !== undefined && ctx.day - last < COUP_INTERVAL) return;
   coupConsidered.set(band.id, ctx.day);

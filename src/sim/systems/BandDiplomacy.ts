@@ -7,7 +7,7 @@ import { telemetry } from '../core/Telemetry.ts';
 import { moduleEnabled } from '../core/SimulationModules.ts';
 import { t } from '../../i18n/i18n.ts';
 
-type StanceContext = Pick<BandContext, 'day' | 'bandRelations' | 'personById' | 'declare'>;
+type StanceContext = Pick<BandContext, 'disabledModules' | 'day' | 'bandRelations' | 'personById' | 'declare'>;
 type SubmissionContext = Pick<BandContext, 'disabledModules' | 'day' | 'tick' | 'bandRelations' | 'personById' | 'submit' | 'onInsight'>;
 type TerritoryRelationsContext = Pick<BandContext, 'sightings' | 'bandRelations'>;
 
@@ -47,7 +47,7 @@ export function considerDiplomaticStance(band: Band, members: Person[], bands: B
   // M15 phase 39d. Submitting and throwing off the yoke are any chief's to
   // do, government or none: a band with no law can still be beaten.
   considerSubmission(chief);
-  if (!governs(chief)) return;
+  if (!governs(chief, ctx.disabledModules)) return;
   for (const other of ctx.bandRelations.touching(band.id)) {
     const them = bands.find(b => b.id === other);
     if (!them || them.outcast) continue;
@@ -71,7 +71,7 @@ export function considerDiplomaticStance(band: Band, members: Person[], bands: B
     if (record === null && standing >= TREATY_STANDING) {
       const theirChiefId = chiefByBand.get(other);
       const theirs = theirChiefId === undefined ? undefined : ctx.personById(theirChiefId);
-      if (governs(theirs)) ctx.declare(chief, other, 'peace');
+      if (governs(theirs, ctx.disabledModules)) ctx.declare(chief, other, 'peace');
     }
   }
 }
@@ -109,7 +109,7 @@ export function considerDiplomaticSubmission(band: Band, chief: Person, members:
     if (record?.kind !== 'war') continue;
     const theirChiefId = chiefByBand.get(other);
     const theirs = theirChiefId === undefined ? undefined : ctx.personById(theirChiefId);
-    if (!governs(theirs)) continue;
+    if (!governs(theirs, ctx.disabledModules)) continue;
     if (submits(chief, ours, strengthOfBand(other), ctx.day - record.since)) {
       ctx.submit(chief, other);
       return;
