@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — extract public government procedures
+
+- Move the existing declare/submit/breakPeace effects to social/DiplomaticProcedures.ts; keep Simulation's public authority checks and existing APIs, and the callback from a witnessed deed. The daily diplomatic policy still goes through those APIs. Move manual tax rate selection and tribute store choice into existing BandPoliticalDues.ts. Temple refresh, physical storage/permission, ordinary provisioning and SocialSystem.emit remain outside.
+- Stacked on exact #114 `cf2896f31d7c14a6c6d05d47f66d3d320d2dad97`. Simulation.ts 7485 → 7387 lines. All predicates, checks, current startup gates, relation mutations, translations, chronicle, telemetry, insight and tie order retained. No new state, switch, RNG, threshold, behavior, version or baseline change. Existing polity/political dues/royal tests and full exact CI/R13 required; no execution local. Reconcile onto master only after #114; M0/M2 remain open.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de monarquía y fronteras institucionales
 
 - #109 integrada en `f84ef4f59bcd2e27db552be43f88f42994aa8b99`: [2583 aprobadas/1 omitida, CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923539) y [runtime fijado](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923605), 3/3 huellas exactas. #105–108 constan fusionadas. BandSystem 375 líneas.

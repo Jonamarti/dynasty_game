@@ -4,11 +4,12 @@ import type { Person } from '../entities/Person.ts';
 import type { Household } from '../entities/Household.ts';
 import type { Building } from '../entities/Building.ts';
 import type { BandContext } from './BandSystem.ts';
-import { LEVY_EVERY_DAYS, TRIBUTE_EVERY_DAYS, TRIBUTE_SHARE, dueFrom, keepsAccounts, npcTaxRate, taxResentment } from '../social/Polity.ts';
+import { LEVY_EVERY_DAYS, TRIBUTE_EVERY_DAYS, TRIBUTE_SHARE, TAX_RATES, dueFrom, keepsAccounts, npcTaxRate, taxResentment } from '../social/Polity.ts';
 import { isLarder, portions, mostOf } from '../social/Feast.ts';
 import { techPower } from '../knowledge/Tech.ts';
 import { telemetry } from '../core/Telemetry.ts';
-import { moduleEnabled } from '../core/SimulationModules.ts';
+import { moduleEnabled, type ModuleId } from '../core/SimulationModules.ts';
+import { t } from '../../i18n/i18n.ts';
 
 type TributeContext = Pick<BandContext, 'disabledModules' | 'day' | 'tributeStoreOf' | 'command'>;
 type LevyContext = Pick<BandContext, 'disabledModules' | 'day' | 'tick' | 'templeOf' | 'householdsById' | 'buildings' | 'relationships' | 'command'>;
@@ -191,3 +192,49 @@ function householdFood(household: Household, members: Person[], temple: Building
   return food;
 }
 
+// Public levy selection and the physical destination of a tribute.
+interface TaxRateContext {
+  readonly disabledModules?: readonly ModuleId[];
+  readonly bands: readonly Band[];
+  readonly chiefByBand: ReadonlyMap<number, number>;
+  readonly setRefusal: (text: string) => void;
+}
+
+/**
+ * The player's government sets the levy — M15 phase 38b. Refused, with the
+ * reason in `lastRefusal`, unless `chief` leads their band and knows how to
+ * tax; and only to one of `TAX_RATES`.
+ */
+export function setBandTaxRate(chief: Person, rate: number, ctx: TaxRateContext): boolean {
+  if (!moduleEnabled('politicalDues', ctx.disabledModules)) {
+    ctx.setRefusal(t('This action belongs to a disabled simulation module'));
+    return false;
+  }
+  const band = ctx.bands.find(b => b.id === chief.bandId);
+  if (!band || ctx.chiefByBand.get(band.id) !== chief.id) {
+    ctx.setRefusal(t('only the chief can set the levy'));
+    return false;
+  }
+  if (techPower(chief, 'taxation') <= 0) {
+    ctx.setRefusal(t('nobody here knows how to levy a tax'));
+    return false;
+  }
+  if (!(TAX_RATES as readonly number[]).includes(rate)) return false;
+  band.taxRate = rate;
+  return true;
+}
+
+/**
+ * Where tribute to `bandId` is carried: its temple, or else its largest
+ * larder, ties by id. Null if it has nowhere to keep anything.
+ */
+export function selectTributeStore(bandId: number, temple: Building | null, buildings: readonly Building[]): Building | null {
+  if (temple) return temple;
+  let best: Building | null = null;
+  for (const building of buildings) {
+    if (building.ownerBandId !== bandId || !isLarder(building)) continue;
+    if (!best || building.def.storage > best.def.storage ||
+      (building.def.storage === best.def.storage && building.id < best.id)) best = building;
+  }
+  return best;
+}
