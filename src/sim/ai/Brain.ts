@@ -93,7 +93,7 @@ import {
 } from '../social/Defence.ts';
 import { recordUnderAttackDecision } from '../social/ViolenceDiagnostics.ts';
 import { offerFor, OFFER_AT_LEAST, REFUSAL_COOLDOWN, AMENDS } from '../social/Amends.ts';
-import { COMPLAIN, COMPLAIN_AFTER, PARLEY } from '../social/Justice.ts';
+import { scoreInstitutionalJustice } from './InstitutionalJusticeScoring.ts';
 import {
   ownPeopleLicence, tailLicence, conscienceBrake, strangerBrake, mischiefChild, CORRECT,
 } from '../social/Restraint.ts';
@@ -1611,8 +1611,6 @@ export class Brain {
     let kinDefence = '';
     let correctee: Person | null = null;
     let amendsTo: Person | null = null;
-    let complainTo: Person | null = null;
-    let parleyWith: Person | null = null;
     let peaceWith: Person | null = null;
     let helpCallerTarget: Person | null = null;
     let bindTarget: Person | null = null;
@@ -2663,50 +2661,12 @@ export class Brain {
       }
     }
 
-    // --- Going to the chief ------------------------------------------------------
-    // M12 phase 2b. A wrong left unpaid past `COMPLAIN_AFTER`, or a demand
-    // another people's chief put to this person, is taken to their own chief
-    // when the chief is at hand. How much it still rankles is read off this
-    // person's own opinion of whoever did it; how readily they go to the chief
-    // rather than nursing it is `tradition` — the ones who hold to the ways of
-    // their people are the ones who bring their troubles to its head. A
-    // carried demand is a duty, weighed by loyalty.
-    if (!person.isChild && !pressedByNeed(person, ctx.needs.workLimits)) {
-      const chiefId = ctx.chiefByBand.get(person.bandId);
-      const chief = chiefId === undefined || chiefId === person.id
-        ? undefined : neighbours.find(other => other.id === chiefId);
-      if (chief) {
-        let urge = person.carriedDemand ? 0.6 + person.traits.loyalty * 0.6 : 0;
-        for (const grievance of person.grievances) {
-          if (grievance.lodged || ctx.time.tick - grievance.tick < COMPLAIN_AFTER) continue;
-          const rankle = Math.min(1, Math.max(0,
-            -ctx.relationships.opinion(person.id, grievance.againstId) / 50));
-          urge = Math.max(urge, rankle * (0.4 + person.traits.tradition));
-        }
-        if (urge > 0) {
-          add('complain', COMPLAIN * urge * this.proximityBonus(person, chief, ctx.sightRadius));
-          complainTo = chief;
-          telemetry.count('complain_offered');
-        }
-      }
-    }
-
-    // --- Putting a wrong to another people ------------------------------------------
-    // M12 phase 2b. A chief with a case against another people puts it to
-    // whoever of them is at hand — their chief by preference, since anybody
-    // else has to carry it home.
-    if (person.docket.length > 0 && !person.isChild && !pressedByNeed(person, ctx.needs.workLimits)) {
-      const accused = new Set(person.docket.map(c => c.accusedBandId));
-      const envoy = this.pickBest(neighbours.filter(other =>
-        accused.has(other.bandId) && !other.isChild && other.captiveOf === null
-      ), other => (ctx.chiefByBand.get(other.bandId) === other.id ? 20 : 0) - person.distanceTo(other));
-      if (envoy) {
-        add('parley', PARLEY * (0.4 + person.traits.tradition) * (1 + drive.safety * 0.6) *
-          this.proximityBonus(person, envoy, ctx.sightRadius));
-        parleyWith = envoy;
-        telemetry.count('parley_offered');
-      }
-    }
+    const { complainTo, parleyWith } = scoreInstitutionalJustice(person, neighbours, ctx, ctx.time.tick, drive.safety, {
+      add,
+      pressedByNeed: () => pressedByNeed(person, ctx.needs.workLimits),
+      proximityBonus: target => this.proximityBonus(person, target, ctx.sightRadius),
+      pickBest: (candidates, score) => this.pickBest(candidates, score),
+    });
 
     // M15 phase 8: a costly feud leaves fear behind. When the person also
     // holds a personal grievance against a reachable rival, that fear can

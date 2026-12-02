@@ -1,3 +1,17 @@
+## 2026-12-02 — M16 #95 M2 — consolidate diplomatic procedures and institutional scoring
+
+- #114 integrated at `86290052c5d7998b830152bf7a217cd080d1f558`, identical tree to the verified candidate; 2593 tests passed, one skipped, full matrix/E2E/verdict and pinned fingerprints exact. Combine #115 and #116 after five successful workflows on each original head. Preserve source files and both original parents; reconcile documentation and register the two existing focused scoring tests in the explicit fast suite. No further switch, runtime change, baseline, RNG or alpha increment. Combined CI and R13 pending; M0/M2 remain open.
+
+## 2026-12-02 — M16 #95 M2 — extract institutional justice AI scoring
+
+- Separate complain/parley scoring from Brain into InstitutionalJusticeScoring.ts, leaving interpersonal amends, child correction, personal peace offering, choice RNG, order weighting, candidate selection/tie policy and actual action execution unchanged. Use the same neighbour list and existing score/need/proximity/pickBest callbacks at the original call position, same telemetry and numeric expression order. No new gate, state, RNG, threshold, behavior, version or baseline change.
+- Independent on master `f84ef4f59bcd2e27db552be43f88f42994aa8b99`; Brain blob identical in #115. Brain.ts 5512 → 5472 lines. Two focused boundary tests for grievance age/opinion/need, lodged cases and carried demand/parley order/preference, plus existing full CI and pinned runtime required. No local execution. M0/M2 remain open.
+
+## 2026-12-02 — M16 #95 M2 — extract public government procedures
+
+- Move the existing declare/submit/breakPeace effects to social/DiplomaticProcedures.ts; keep Simulation's public authority checks and existing APIs, and the callback from a witnessed deed. The daily diplomatic policy still goes through those APIs. Move manual tax rate selection and tribute store choice into existing BandPoliticalDues.ts. Temple refresh, physical storage/permission, ordinary provisioning and SocialSystem.emit remain outside.
+- Stacked on exact #114 `cf2896f31d7c14a6c6d05d47f66d3d320d2dad97`. Simulation.ts 7485 → 7387 lines. All predicates, checks, current startup gates, relation mutations, translations, chronicle, telemetry, insight and tie order retained. No new state, switch, RNG, threshold, behavior, version or baseline change. Existing polity/political dues/royal tests and full exact CI/R13 required; no execution local. Reconcile onto master only after #114; M0/M2 remain open.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de monarquía y fronteras institucionales
 
 - #109 integrada en `f84ef4f59bcd2e27db552be43f88f42994aa8b99`: [2583 aprobadas/1 omitida, CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923539) y [runtime fijado](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923605), 3/3 huellas exactas. #105–108 constan fusionadas. BandSystem 375 líneas.
