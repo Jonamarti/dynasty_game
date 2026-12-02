@@ -3,6 +3,11 @@
 - Extract the daily construction-order policy into BandWorkDirection, using a narrow context and the existing chief ID. Keep sponsor/backer checks, household hierarchy, order limits, selection order, earthwork refusals and command callbacks unchanged. Extract the existing needs/earshot/order eligibility predicates into BandOrderEligibility; construction, tribute and raid paths keep the same checks and thresholds. No new state, RNG, switches, gameplay, version or baseline changes.
 - Independent mechanical slice on `f5f4ed4a`; verify full existing CI, including construction/authority/raid coverage and pinned full-profile checkpoints before integration. No local execution; reconcile #97/#96 against latest master.
 
+## 2026-12-02 — M16 #95 M2 — extract band construction planning (no gameplay change)
+
+- Move the existing construction proposal, sponsor ranking, stale-site bookkeeping and siting algorithms (including defensive ditch and canal) from BandSystem into BandConstructionPlanner. Keep the daily call order, exact planning interval, RNG instance/draw order, thresholds, placement callbacks and telemetry unchanged. The chief and site-progress maps remain owned by BandSystem; the planner receives explicit narrow inputs. No new persisted state or module switch. Defensive and chief dependencies remain explicit until later slices.
+- Independent mechanical refactor on `f5f4ed4a`; no alpha version bump or baseline changes. Full existing construction/earthwork/shelter tests, matrix, pinned fingerprints and CI required; not yet run locally. Reconcile with #96 before integration.
+
 ## 2026-12-01 — M16 — clasificación diagnóstica de CI (sin cambio de gameplay)
 
 - 49 escenarios, 169 IDs y 4.354 instancias de la referencia histórica clasificados explícitamente: integridad, capacidad controlada/condicional, interacciones, emergencia y rendimiento.
