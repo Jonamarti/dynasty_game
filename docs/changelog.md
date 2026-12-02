@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — separate institutional food accounting from physical storage
+
+- Extract temple delivery telemetry and ledger credit to InstitutionalFoodAccounting.ts. Preserve same-band guard and shared food_stored_own in ActionSystem, the exact explicit/whole-pack transfer and completion order, existing accounting technology predicate and renown math. Two focused fixtures cover ordinary storage, temple delivery with/without accounting, household absence and no extra physical transfer; registered fast. No new switch, state, RNG, baseline, probabilities or version change. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — separate organized raid capture scoring
 
 - Extract the existing organized raid scoring branch to RaidCaptureScoring.ts. Individual capture and defensive restraint, final candidate competition and physical execution remain in their current paths. Preserve existing guard order, target selection, score comparison, telemetry and RNG behavior. Two focused tests exercise the active raid and needs gates, kinship and held-target exclusion, and retention of higher or equal prior scores. Registered in fast. Brain.ts 5472 → 5448 lines. No switch, new state, gameplay or alpha version change; exact CI and pinned runtime required. No local execution.

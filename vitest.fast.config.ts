@@ -30,6 +30,7 @@ export default defineConfig({
       'src/sim/__tests__/institutional-justice-scoring.test.ts',
       'src/sim/__tests__/research-lifecycle.test.ts',
       'src/sim/__tests__/raid-capture-scoring.test.ts',
+      'src/sim/__tests__/institutional-food-accounting.test.ts',
       'src/sim/__tests__/scenario-selection.test.ts',
       'src/render/__tests__/pixel-cache.test.ts',
     ],

@@ -73,3 +73,7 @@ See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe40
 ## Mechanical extraction: organized raid scoring (preparation only)
 
 RaidCaptureScoring.ts owns the existing raid-specific capture opportunity; independent defence and restraint, physical holding, capture and escape remain shared. Raid producers, committed orders, other scoring paths, execution and persistence require a complete audit before an organized warfare switch. No M5 acceptance.
+
+## Mechanical extraction: institutional food accounting (preparation only)
+
+InstitutionalFoodAccounting.ts isolates temple-specific telemetry and ledger credit after actual same-band food transfer. Shared food_stored_own, owner/capacity checks, physical movement, refusal and finish remain in ActionSystem. Audit other temple feast/ledger and job paths before enabling switches. No M2 closure.
