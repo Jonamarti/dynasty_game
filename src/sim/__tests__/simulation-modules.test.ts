@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Brain, type BrainContext } from '../ai/Brain.ts';
 import { makeConfig } from '../core/Config.ts';
 import { Simulation } from '../core/Simulation.ts';
@@ -51,6 +51,17 @@ function actors(off: boolean) {
 }
 
 describe('startup module isolation (detailed laboratory)', () => {
+  // Counters are opt-in. Exercise both positive and negative event assertions
+  // with telemetry enabled, restoring the caller's prior setting afterwards.
+  let telemetryWasEnabled = false;
+  beforeEach(() => {
+    telemetryWasEnabled = telemetry.isEnabled();
+    telemetry.enable();
+  });
+  afterEach(() => {
+    if (!telemetryWasEnabled) telemetry.disable();
+  });
+
   it('canonicalizes the full profile and rejects unknown or duplicate switches', () => {
     expect(makeConfig({ disabledModules: [] })).toEqual(makeConfig());
     expect(Object.hasOwn(makeConfig(), 'disabledModules')).toBe(false);
