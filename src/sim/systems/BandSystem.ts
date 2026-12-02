@@ -16,21 +16,20 @@
  *    band gets you driven into the wilderness, and theft in a tolerant one does
  *    not, without either outcome being written as a rule.
  */
-import { mayKeepSoldier } from '../social/Polity.ts';
-import { portions } from '../social/Feast.ts';
-import { MEMBERS_PER_GUARD } from '../social/Defence.ts';
 import type { Person } from '../entities/Person.ts';
 import type { Household } from '../entities/Household.ts';
 import type { Band } from '../core/Simulation.ts';
 import type { Building } from '../entities/Building.ts';
 import type { World } from '../core/World.ts';
-import { techPower } from '../knowledge/Tech.ts';
-import { JOB_IDS, type JobId } from '../entities/Job.ts';
+import type { JobId } from '../entities/Job.ts';
 import type { RelationshipGraph } from './../social/Relationships.ts';
 import type { RNG } from '../core/RNG.ts';
 import type { SpatialHash } from '../core/SpatialHash.ts';
-import { telemetry } from '../core/Telemetry.ts';
 import { planBuildings } from './BandConstructionPlanner.ts';
+import { considerBandRelocation, considerBandComarcaMigration } from './BandMigration.ts';
+import { considerBandExile, considerBandAdoption } from './BandMembership.ts';
+import { assignBandJobs } from './BandJobAssignment.ts';
+import type { ModuleId } from '../core/SimulationModules.ts';
 import { considerOrganizedRaid } from './BandOrganizedRaids.ts';
 import { directBandWork } from './BandWorkDirection.ts';
 import { fitForOrders, fitToTravel } from './BandOrderEligibility.ts';
@@ -38,60 +37,26 @@ import { payTribute, levyTaxes } from './BandPoliticalDues.ts';
 import { selectBandChief, bandStandingScore } from './BandLeadership.ts';
 import { considerPoliticalCoup, considerPoliticalRebellion } from './BandPoliticalLeadership.ts';
 import { considerDiplomaticStance, considerDiplomaticSubmission, considerTerritorialRelations } from './BandDiplomacy.ts';
-import { conspiracyAgainst } from '../social/Factions.ts';
 import type { BandRelations } from '../social/BandRelations.ts';
-import { t } from '../../i18n/i18n.ts';
 import type { Sightings } from '../social/Fear.ts';
 import type { JourneyPoint } from '../world/Transport.ts';
-import { MAP_CELL } from '../social/BandMaps.ts';
-import { isFoodKind, RESOURCE_KINDS, type ResourceNode } from '../entities/ResourceNode.ts';
+import { TERRITORY_RADIUS, markBandTerritory } from './BandTerritory.ts';
+import type { ResourceNode } from '../entities/ResourceNode.ts';
 import type { MotivationConfig } from '../core/Config.ts';
-import { approveMigration, canFollowMigration, chooseMigrationReason, knownMigrationDestinations, scoutDirection, type ComarcaMigrationContext, type MigrationReason } from '../world/ComarcaMigration.ts';
-
-/**
- * How large a faction against somebody has to be before the band acts on it.
- *
- * M11 phase 5e replaced the *average* opinion this used to gate on with
- * `conspiracyAgainst`'s faction — the same finding `REBELLION_THRESHOLD`'s
- * comment records for the chief applies here too: a band's average opinion of
- * a member rarely goes anywhere near hostile, because kinship and household
- * bias hold it up, while a handful of people who genuinely detest someone and
- * trust each other is common and is what actually gets somebody cast out.
- */
-const EXILE_QUORUM = 4;
-
-/** How far a wandering outcast may be from a band's home and still be taken in. */
-const ADOPTION_RADIUS = 30;
-
-/** An outcast is refused if any member's opinion of them sits below this. */
-const ADOPTION_THRESHOLD = -10;
-
-/**
- * How far from a band's camp a foreign face counts as an intrusion, M11
- * phase 7b's territory engine.
- *
- * Wider than `ADOPTION_RADIUS`: welcoming a wandering outcast is a
- * doorstep-sized question, but a band should notice strangers camped
- * anywhere within sight of home, not only underfoot.
- */
-export const TERRITORY_RADIUS = 40;
+import type { ComarcaMigrationContext } from '../world/ComarcaMigration.ts';
 
 
+
+/** Keep the existing public radius import path for readers. */
+export { TERRITORY_RADIUS } from './BandTerritory.ts';
 
 /** Days between a band considering new construction. */
 const PLANNING_INTERVAL = 3;
 
 
-const RELOCATION_FOOD_RADIUS = 36;
-const RELOCATION_DEPLETED_SHARE = 0.75;
-const RELOCATION_HUNGER_PRESSURE = 0.55;
-const RELOCATION_SAFETY_PRESSURE = 0.8;
-const RELOCATION_PROPOSE_AT = 0.35;
-const RELOCATION_SUPPORT_PRESSURE = 0.22;
-const RELOCATION_SUPPORT_WITH_REGARD = 0.14;
-const RELOCATION_SUPPORT_REGARD = 12;
-
 export interface BandContext {
+  /** Startup-only laboratory policy; absence preserves the full profile. */
+  disabledModules?: readonly ModuleId[];
   relationships: RelationshipGraph;
   /** Priced authority, shared with ordinary orders, for chief assent. */
   authority: (leader: Person, listener: Person, action: string) => number;
@@ -213,7 +178,7 @@ export class BandSystem {
 
   /** Band names by id, refreshed at the top of `daily`, for chronicle lines. */
   private readonly bandNames = new Map<number, string>();
-  /** Each band's camp, refreshed with the names; for the raid-for-need motive. */
+  /** Each band's camp at the start of the daily pass, for relocation scoring. */
   private readonly bandHomes = new Map<number, { x: number; y: number }>();
 
   daily(bands: Band[], people: Person[], ctx: BandContext): void {
@@ -279,181 +244,12 @@ export class BandSystem {
   // Chiefs
   // -------------------------------------------------------------------------
 
-  /**
-   * Move a band only after the food around its present camp has stayed mostly
-   * exhausted for a season. A candidate comes from the proposer’s own map,
-   * then the spatial hash checks that food is still there; this avoids both
-   * omniscient migration and walks toward a stale memory of an empty patch.
-   */
   private considerRelocation(band: Band, members: Person[], ctx: BandContext): void {
-    const food = ctx.nodeHash.queryRadius(band.homeX, band.homeY, RELOCATION_FOOD_RADIUS)
-      .filter(isFoodKind);
-    const depleted = food.filter(node => node.depleted).length;
-    telemetry.count('relocation_food_nodes', food.length);
-    telemetry.count('relocation_food_depleted', depleted);
-    const exhausted = food.length === 0 || depleted / food.length >= RELOCATION_DEPLETED_SHARE;
-    const adults = members.filter(person => !person.isChild && person.captiveOf === null);
-    const chronicHunger = adults.length
-      ? adults.reduce((sum, person) => sum + (person.chronic.hunger ?? 0), 0) / adults.length : 0;
-    const chronicSafety = adults.length
-      ? adults.reduce((sum, person) => sum + (person.chronic.safety ?? 0), 0) / adults.length : 0;
-    // A bad season can leave scattered nodes technically alive while nobody
-    // can feed themselves. Sustained chronic hunger or fear is the observable
-    // failure in that case; the destination still has to be one this proposer
-    // has personally seen and that currently contains food and water.
-    const severeNeed = chronicHunger >= RELOCATION_HUNGER_PRESSURE ||
-      chronicSafety >= RELOCATION_SAFETY_PRESSURE;
-    if (exhausted || severeNeed) telemetry.count('relocation_scarcity_days');
-    if (!exhausted && !severeNeed) {
-      this.foodFailureSince.delete(band.id);
-      return;
-    }
-    const since = this.foodFailureSince.get(band.id) ?? ctx.day;
-    this.foodFailureSince.set(band.id, since);
-    if (ctx.day - since < ctx.motivation.relocateAfter) return;
-
-    if (adults.length < 2) return;
-    let proposer: Person | null = null;
-    let strongest = -Infinity;
-    for (const person of adults) {
-      const pressure = (person.chronic.hunger ?? 0) * 0.7 + (person.chronic.safety ?? 0) * 0.3;
-      if (pressure > strongest) { strongest = pressure; proposer = person; }
-    }
-    if (!proposer || strongest < RELOCATION_PROPOSE_AT) return;
-
-    const destination = this.bestKnownFoodPlace(proposer, band, ctx);
-    if (!destination) {
-      telemetry.count('relocation_no_known_destination');
-      proposer.chronicle.push({ tick: ctx.tick, ageDays: proposer.age,
-        text: t('wanted to move the camp but knew no better place'), kind: 'suffered' });
-      ctx.onInsight(proposer, t('wanted to move the camp but knew no better place'), 'setback');
-      this.foodFailureSince.set(band.id, ctx.day - Math.floor(ctx.motivation.relocateAfter / 2));
-      return;
-    }
-
-    let votes = 0;
-    for (const adult of adults) {
-      const pressure = Math.max(adult.chronic.hunger ?? 0, adult.chronic.safety ?? 0);
-      const regard = ctx.relationships.opinion(adult.id, proposer.id);
-      if (adult.id === proposer.id || pressure >= RELOCATION_SUPPORT_PRESSURE ||
-          (pressure >= RELOCATION_SUPPORT_WITH_REGARD && regard >= RELOCATION_SUPPORT_REGARD)) votes++;
-    }
-    telemetry.count('relocation_votes_yes', votes);
-    telemetry.count('relocation_votes_total', adults.length);
-    telemetry.count('relocation_proposed');
-    telemetry.count(votes * 2 > adults.length ? 'relocation_approved' : 'relocation_rejected');
-    if (votes * 2 <= adults.length) {
-      proposer.chronicle.push({ tick: ctx.tick, ageDays: proposer.age,
-        text: t('proposed moving camp, but the band stayed'), kind: 'suffered' });
-      ctx.onInsight(proposer, t('proposed moving camp, but the band stayed'), 'setback');
-      this.foodFailureSince.set(band.id, ctx.day - Math.floor(ctx.motivation.relocateAfter / 2));
-      return;
-    }
-
-    band.homeX = destination.x;
-    band.homeY = destination.y;
-    this.foodFailureSince.delete(band.id);
-    telemetry.count('camps_moved');
-    proposer.chronicle.push({ tick: ctx.tick, ageDays: proposer.age,
-      text: t('led the {band} to a new camp', { band: band.name }), kind: 'did' });
-    ctx.onInsight(proposer, t('led the {band} to a new camp', { band: band.name }), 'gain');
-    for (const adult of adults) {
-      if (adult.id === proposer.id) continue;
-      adult.chronicle.push({ tick: ctx.tick, ageDays: adult.age,
-        text: t('moved with the {band} to a new camp', { band: band.name }), kind: 'did' });
-    }
+    considerBandRelocation(band, members, ctx, this.foodFailureSince, this.bandHomes);
   }
 
-  /**
-   * Proposes an inter-comarca move only from the band's own pressures and the
-   * actor's own world map. Materialisation belongs to the frontier coordinator;
-   * this system never edits band membership, camp coordinates or inventories.
-   */
   private considerComarcaMigration(band: Band, members: Person[], ctx: BandContext): void {
-    const policy = ctx.migration;
-    if (!policy || members.some(person => person.order === 'leave_comarca' || person.order === 'scout' ||
-        (person.order === 'propose' && person.targetRecipe === 'migration'))) return;
-    const adults = members.filter(person => !person.isChild && person.captiveOf === null);
-    if (adults.length === 0) return;
-
-    const averageChronicHunger = adults.reduce((sum, person) => sum + (person.chronic.hunger ?? 0), 0) / adults.length;
-    const reasons: MigrationReason[] = [];
-    if (!policy.hasFreshWater) reasons.push('no_fresh_water');
-    if (averageChronicHunger >= RELOCATION_HUNGER_PRESSURE) reasons.push('sustained_hunger');
-    if (policy.hostileStrongerNeighbour(band)) reasons.push('hostile_stronger_neighbour');
-    const capacity = policy.capacityRationsPerDay;
-    if (capacity !== null && Number.isFinite(capacity) && capacity >= 0 && members.length > capacity) {
-      reasons.push('overpopulation');
-    }
-    if (band.outcast) reasons.push('exile');
-
-    const reason = chooseMigrationReason(reasons);
-    if (!reason) return;
-    const chiefId = this.chiefByBand.get(band.id);
-    const proposer = adults.find(person => person.id === chiefId && person.order === null) ??
-      [...adults].filter(person => person.order === null).sort((a, b) => {
-        const pa = Math.max(a.chronic.hunger ?? 0, a.chronic.thirst ?? 0, a.chronic.safety ?? 0);
-        const pb = Math.max(b.chronic.hunger ?? 0, b.chronic.thirst ?? 0, b.chronic.safety ?? 0);
-        return pb - pa || a.id - b.id;
-      })[0];
-    if (!proposer) return;
-
-    const canEnter = policy.canEnter ?? (() => true);
-    const destinations = knownMigrationDestinations(proposer, policy.origin, policy.frame, canEnter);
-    if (destinations.length === 0) {
-      policy.onScoutNeeded?.(proposer.id, scoutDirection(policy.origin, policy.frame, canEnter));
-      telemetry.count('comarca_migration_needs_scout');
-      return;
-    }
-
-    const approval = approveMigration(proposer, members, reason, ctx.relationships);
-    telemetry.count('comarca_migration_proposed');
-    telemetry.count(approval.approved ? 'comarca_migration_approved' : 'comarca_migration_rejected');
-    if (!approval.approved) {
-      return;
-    }
-
-    const supporters = new Set(approval.supporterIds);
-    const followerIds = [proposer.id, ...adults
-      .filter(person => supporters.has(person.id) && canFollowMigration(proposer, person, ctx.relationships, reason))
-      .map(person => person.id)
-      .filter(id => id !== proposer.id)];
-    const destination = destinations[0]!;
-    policy.onProposal({
-      reason,
-      bandId: band.id,
-      actorId: proposer.id,
-      direction: destination.direction,
-      destination: { cx: destination.cx, cy: destination.cy },
-      followerIds,
-    });
-  }
-  private bestKnownFoodPlace(proposer: Person, band: Band, ctx: BandContext): { x: number; y: number } | null {
-    const waters = proposer.placeMemory.records('water');
-    let best: { x: number; y: number; score: number } | null = null;
-    for (const kind of RESOURCE_KINDS) {
-      for (const place of proposer.placeMemory.records(`resource:${kind}`)) {
-        if (place.amount === 0 || !ctx.sameRegion(band.homeX, band.homeY, place.x, place.y)) continue;
-        const distance = Math.hypot(place.x - band.homeX, place.y - band.homeY);
-        if (distance < 12) continue;
-        const food = ctx.nodeHash.queryRadius(place.x, place.y, 4)
-          .filter(node => node.kind === kind && isFoodKind(node) && !node.depleted)
-          .reduce((sum, node) => sum + node.amount, 0);
-        if (food < 2) continue;
-        const waterDistance = waters.reduce((near, water) =>
-          Math.min(near, Math.hypot(water.x - place.x, water.y - place.y)), Infinity);
-        if (waterDistance > ctx.motivation.reachAdult) continue;
-        let rivalDistance = Infinity;
-        for (const [otherId, home] of this.bandHomes) {
-          if (otherId === band.id) continue;
-          rivalDistance = Math.min(rivalDistance, Math.hypot(home.x - place.x, home.y - place.y));
-        }
-        const score = food + Math.min(ctx.motivation.reachAdult, waterDistance) * -0.1 +
-          Math.min(60, rivalDistance) * 0.05 - distance * 0.01;
-        if (!best || score > best.score) best = { x: place.x, y: place.y, score };
-      }
-    }
-    return best ? { x: best.x, y: best.y } : null;
+    considerBandComarcaMigration(band, members, ctx, this.chiefByBand);
   }
 
   private chooseChief(band: Band, members: Person[], ctx: BandContext): void {
@@ -468,81 +264,8 @@ export class BandSystem {
   // Work
   // -------------------------------------------------------------------------
 
-  /**
-   * The chief settles unemployed adults into a job.
-   *
-   * One a day, and only ever the job the band currently has fewest of — a
-   * deterministic rule rather than a rolled one, so no draw is spent choosing
-   * who does what and the fork order in `Simulation`'s constructor is
-   * untouched. A job is a lean on the utility scorer, not a guarantee of
-   * competence, so there is no reason to match a candidate's existing skill:
-   * that would only concentrate work further, which `Brain`'s own bias
-   * already does once someone has the job.
-   *
-   * **M9.5 phase 4c:** a chief who has never had the idea of setting one
-   * person to one task hands nothing out. `Simulation.assignJob` refuses this
-   * for itself and says why, so the test here is not what enforces the rule —
-   * it is what stops a band from asking the same impossible question once a
-   * day for years, overwriting `lastRefusal` with an NPC chief's disappointment
-   * while the player is reading their own.
-   */
   private assignJobs(band: Band, members: Person[], ctx: BandContext): void {
-    const chiefId = this.chiefByBand.get(band.id);
-    if (chiefId === undefined) return;
-    const chief = members.find(m => m.id === chiefId);
-    if (!chief) return;
-    if (techPower(chief, 'division_of_labour') <= 0) return;
-
-    const unassigned = members.filter(m => !m.isChild && m.job === null && m.id !== chief.id);
-    if (unassigned.length === 0) return;
-
-    // Built from `JOB_IDS` rather than written out. The hand-written version
-    // had to be edited in step with that list, and M8.2's farmer is exactly the
-    // edit it would have been forgotten on: a fifth job counted as `undefined`
-    // would have compared `undefined < fewest` as false for ever and the new
-    // job would never once have been handed out.
-    const counts = Object.fromEntries(JOB_IDS.map(id => [id, 0])) as Record<JobId, number>;
-    for (const member of members) if (member.job) counts[member.job]++;
-
-    // A job nobody in this band can act on is a third of a band standing idle,
-    // and the farmer is the first job in the table that can be in that
-    // position: `sow` and `reap` both need a finished plot, and a band with no
-    // ground broken has nothing for a farmer to do. Filtered here rather than
-    // in `Brain`, because the scorer's answer to "there is no field" is
-    // correctly *nothing*, and a person whose job's verbs all score zero is
-    // simply a person who has been damped on every other kind of work.
-    const offered = JOB_IDS.filter(id =>
-      (id !== 'farmer' ||
-        ctx.buildings.some(b => b.crop !== null && b.complete && b.ownerBandId === band.id)) &&
-      // M11 phase 15e: a guard only for a band that has seen strangers on its
-      // ground (`ctx.sightings`, written by members' own eyes), and no more
-      // than one for every `MEMBERS_PER_GUARD`. A band nobody visits has
-      // nothing for one to do, and one with a guard in every household is
-      // one that has stopped working.
-      (id !== 'guard' || (
-        counts.guard < Math.ceil(members.length / MEMBERS_PER_GUARD) &&
-        [...(ctx.sightings.get(band.id)?.values() ?? [])].some(seen => seen.bandId !== band.id))) &&
-      // M15 phase 38b: a soldier only for a chief who knows how to keep one,
-      // and only as many as the temple can feed. A band without it never
-      // offers the job, so the counting above is unchanged for it.
-      (id !== 'soldier' || this.templeCanKeepSoldier(chief, band, members, counts.soldier, ctx)));
-
-    let wanted: JobId = offered[0] ?? JOB_IDS[0]!;
-    let fewest = Infinity;
-    for (const id of offered) {
-      if (counts[id] < fewest) {
-        fewest = counts[id];
-        wanted = id;
-      }
-    }
-
-    ctx.assignJob(chief, unassigned[0]!, wanted);
-  }
-
-  /** Whether the chief can take another soldier into the temple's pay. */
-  private templeCanKeepSoldier(chief: Person, band: Band, members: Person[], soldiers: number, ctx: BandContext): boolean {
-    const temple = ctx.templeOf(band.id);
-    return temple !== null && mayKeepSoldier(chief, portions(temple.store), soldiers, members.length);
+    assignBandJobs(band, members, ctx, this.chiefByBand);
   }
 
   // -------------------------------------------------------------------------
@@ -604,87 +327,12 @@ export class BandSystem {
   // Exile
   // -------------------------------------------------------------------------
 
-  /**
-   * Casts out anyone a faction of the band has turned against.
-   *
-   * **M11 phase 5e** replaced an average-opinion threshold with
-   * `conspiracyAgainst`, because the average never got there: kinship and
-   * household bias hold a band's collective regard for any one member
-   * comfortably above hostile even when a few people loathe them, exactly the
-   * finding `REBELLION_THRESHOLD`'s comment records for the chief. What makes
-   * this interesting is unchanged — it still runs off the same opinions a
-   * theft or a slander moves, so the same deed exiles a man from a band whose
-   * norms condemn it and costs him nothing among neighbours whose norms do
-   * not.
-   */
   private considerExile(band: Band, members: Person[], ctx: BandContext): void {
-    if (members.length < EXILE_QUORUM + 1) return;
-    const chiefId = this.chiefByBand.get(band.id);
-
-    for (const suspect of members) {
-      if (suspect.id === chiefId) continue;
-      if (suspect.isChild) continue;
-      // M11 phase 15d: casting a captive out would be setting them free.
-      if (suspect.captiveOf !== null) continue;
-
-      const faction = conspiracyAgainst(suspect.id, members, ctx.relationships);
-      // M11 phase 17b, for `factions-form`: a faction exists against somebody
-      // today, whether or not it is yet big enough to cast them out.
-      if (faction && faction.memberIds.length >= 2) telemetry.count('faction_days');
-      if (!faction || faction.memberIds.length < EXILE_QUORUM) continue;
-
-      telemetry.count('exiled');
-      suspect.chronicle.push({
-        tick: ctx.tick,
-        ageDays: suspect.age,
-        text: t('was cast out of the {band}', { band: band.name }),
-        kind: 'suffered',
-      });
-      ctx.onExile(suspect, band, faction.memberIds.length);
-      return; // One at a time; a purge is a different mechanic.
-    }
+    considerBandExile(band, members, ctx, this.chiefByBand);
   }
 
-  // -------------------------------------------------------------------------
-  // Adoption
-  // -------------------------------------------------------------------------
-
-  /**
-   * A band may take in an outcast found wandering near its camp.
-   *
-   * The mirror of `considerExile`, and the door back that its comment
-   * promises: a person cast out for a deed nobody here witnessed, or judged by
-   * norms this band does not share, arrives with a clean slate, because
-   * reputation here is derived straight from `Memory` and `RelationshipGraph`
-   * rather than from a global criminal record. What actually refuses somebody
-   * is a member who genuinely knows and dislikes them — the same grudge
-   * `conspiracyAgainst` would use to exile them again the moment they joined.
-   */
-  private considerAdoption(
-    band: Band, members: Person[], outcasts: Person[], ctx: BandContext
-  ): void {
-    const nearby = ctx.peopleHash.queryRadius(band.homeX, band.homeY, ADOPTION_RADIUS)
-      .filter(person => outcasts.includes(person) && !person.isChild);
-    if (nearby.length === 0) return;
-
-    for (const candidate of nearby) {
-      const refused = members.some(member => {
-        const rel = ctx.relationships.peek(member.id, candidate.id);
-        return rel !== null && ctx.relationships.opinion(member.id, candidate.id) < ADOPTION_THRESHOLD;
-      });
-      if (refused) continue;
-
-      telemetry.count('adopted');
-      candidate.chronicle.push({
-        tick: ctx.tick,
-        ageDays: candidate.age,
-        text: t('was taken in by the {band}', { band: band.name }),
-        kind: 'milestone',
-      });
-      ctx.onAdopt(candidate, band);
-      ctx.onInsight(candidate, t('was welcomed into the {band}', { band: band.name }), 'gain');
-      return; // One at a time, the same discipline `considerExile` keeps.
-    }
+  private considerAdoption(band: Band, members: Person[], outcasts: Person[], ctx: BandContext): void {
+    considerBandAdoption(band, members, outcasts, ctx);
   }
 
   // -------------------------------------------------------------------------
@@ -713,30 +361,8 @@ export class BandSystem {
   // Territory
   // -------------------------------------------------------------------------
 
-  /**
-   * Mark the cells a people can actually see and work from their camp. The
-   * old radius was only a threat heuristic; `marking` turns it into a claim
-   * that later trespass and permission checks can name. A cell is added once,
-   * in member order, so the claim is deterministic and does not consume the
-   * shared planning RNG.
-   */
   private markTerritory(band: Band, members: Person[]): void {
-    if (!members.some(member => !member.isChild && member.captiveOf === null &&
-      member.knownTech.has('marking'))) return;
-    const claimed = band.claimedCells ??= new Set<string>();
-    const points = [{ x: band.homeX, y: band.homeY }, ...members
-      .filter(member => !member.isChild && member.captiveOf === null)
-      .map(member => ({ x: member.x, y: member.y }))];
-    const radiusSq = TERRITORY_RADIUS * TERRITORY_RADIUS;
-    for (const point of points) {
-      if ((point.x - band.homeX) ** 2 + (point.y - band.homeY) ** 2 > radiusSq) continue;
-      const cx = Math.floor(point.x / MAP_CELL);
-      const cy = Math.floor(point.y / MAP_CELL);
-      const key = `${cx},${cy}`;
-      if (claimed.has(key)) continue;
-      claimed.add(key);
-      telemetry.count('territory_cell_claimed');
-    }
+    markBandTerritory(band, members);
   }
 
   private considerTerritory(band: Band, members: Person[], ctx: BandContext, outcastBandId: number | undefined): void {

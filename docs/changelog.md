@@ -1,3 +1,36 @@
+## 2026-12-02 — M16 #95 M2 — consolidación de logística, afiliación y cargas fiscales
+
+- Candidatas independientes #105, #106 y #107: 2575 pruebas aprobadas, 1 omitida, 4/4 matrices, 4/4 E2E, compilación y runtime fijado verdes; [#105](https://github.com/Jonamarti/dynasty_game/actions/runs/46894990932), [#106](https://github.com/Jonamarti/dynasty_game/actions/runs/46895219345), [#107](https://github.com/Jonamarti/dynasty_game/actions/runs/46895584509). #108: [2583 aprobadas](https://github.com/Jonamarti/dynasty_game/actions/runs/46897992346), incluidas las ocho nuevas de `politicalDues`, 1 omitida, 4/4 matrices, 4/4 E2E, build, [tres huellas iguales en Node 22.23.3](https://github.com/Jonamarti/dynasty_game/actions/runs/46897992506).
+- Candidata conjunta sobre master `b74543cfe4090bf008f2a39f0374e94e4117e401`: preserva los cuatro commits como padres y sus módulos/fixtures originales; reconciliación de BandSystem y changelog. BandSystem 1961 → 749 → 375 líneas. Daily literalmente idéntico al de #108, mismo contexto modular, campos persistidos y radio reexportado. Únicamente `localBarter` y `politicalDues` tienen implementación, no cerrar M2. Verificación exacta conjunta pendiente; sin ejecución local, re-pin ni alteración de probabilidades o RNG.
+
+## 2026-12-02 — M16 #95 M2 — separar titularidad territorial de diplomacia
+
+- Extrae BandTerritory.markBandTerritory y TERRITORY_RADIUS; conserva el export previo de BandSystem para todos sus consumidores. Mismos adultos elegibles, conocimiento de marking, radio, celda y orden de inserción, misma propiedad band.claimedCells, telemetría y ausencia de RNG. No modifica permisos, propiedad, huellas históricas ni hostilidad diplomática.
+- Corte separado de la asignación de oficios dentro de esta candidata residual; BandSystem 1248 → 1219 líneas, método daily idéntico. Casos existentes territory.test.ts, property.test.ts, m16-outdoor-furniture-territory.test.ts y CI completo/R13 pendientes; no ejecución local ni cambios de versión, switches o baseline.
+
+## 2026-12-02 — M16 #95 M2 — separar asignación de trabajos
+
+- Extrae BandJobAssignment.assignBandJobs y la comprobación de soldados mantenidos por templo. Conserva tecnologías, selección por menor número de empleados, orden de JOB_IDS, filtros de parcelas y guardias, límite de soldados y llamada a Simulation.assignJob (misma autoridad/RNG). No desactivar la asignación ordinaria al aislar instituciones militares.
+- Extracción mecánica independiente sobre master `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`, bloque idéntico en #104; BandSystem 1322 → 1248 líneas. Daily idéntico; no se añade interruptor, estado, versión, probabilidades ni cambios de baseline. Cobertura existente band.test.ts (asignación), defence.test.ts y polity.test.ts (guardias/soldados); CI conjunto pendiente, sin ejecución local.
+
+## 2026-12-02 — M16 #95 M2 — separar decisiones de afiliación
+
+- Extrae BandMembership.considerBandExile y considerBandAdoption, separando las decisiones punitivas de expulsión por facción de las de acogida. El orden diario, umbrales, exclusión de menores/cautivos, hash de personas, opiniones y callbacks canónicos de Simulation se mantienen idénticos. El filtro diario de candidatos (incluido retorno de cautivos y relectura de pertenencia) permanece en BandSystem; no se muda ninguna persona por una ruta nueva.
+- Control `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`, bloque idéntico en #104. BandSystem 1322 → 1230 líneas; sin cambios de lógica, RNG, persistencia, referencias ni versión. La extracción todavía no es un interruptor: no apagar adopción, parentesco ni permisos cuando se desactive la política avanzada.
+- Casos existentes de band.test.ts (expulsión, rechazo de readmisión y adopción), captivity.test.ts (regreso al hogar), unit/build, E2E, matrices y R13 en runtime fijado pendientes. Reconciliar con #104/#105 tras CI exacto; sin ejecución local.
+
+## 2026-12-02 — M16 #95 M2 — separar migración y reubicación de supervivencia
+
+- Problema: la coordinación de bandas por escasez queda acoplada a gobierno/tributos. Extraídos BandMigration.considerBandRelocation y considerBandComarcaMigration con contextos acotados, sin alterar motivos, memoria personal, mayoría, orden de candidatos, rutas, agua o umbrales. BandSystem mantiene foodFailureSince, el snapshot diario de bandHomes y chiefByBand; el coordinador conserva la autoridad sobre traslados geográficos.
+- Extracción mecánica independiente sobre master `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`; bloque y constantes idénticos en #104 (`121f177709881553cfaf85794b53fe89e1fb5f8f`). BandSystem 1322 → 1145 líneas; daily literalmente idéntico. Los motivos de amenaza y exilio se conservan; no se registra un switch ni se cambia el voto de supervivencia por asamblea.
+- Pruebas existentes relocation.test.ts, comarca-migration.test.ts (incluye propuesta diaria real, motivo y control de exploración, seguidores y transferencia), además de unit/build, E2E, matrices y R13 en runtime fijado pendientes. Sin RNG, estado persistido, referencias, cambios funcionales ni incremento de versión; reconciliar con #104. No se ha ejecutado localmente.
+
+## 2026-12-02 — M16 0.16.53-alpha — M2 mandatory dues isolation candidate (#95)
+
+- #104 integrated at `b74543cfe4090bf008f2a39f0374e94e4117e401` ([CI exact](https://github.com/Jonamarti/dynasty_game/actions/runs/46894741328), [runtime](https://github.com/Jonamarti/dynasty_game/actions/runs/46894741260)); source #102/#103 commits preserved, BandSystem 749 lines.
+- New standalone-only `politicalDues` startup policy owns compulsory render, levy, tribute and tributary submission; gates before side effects/RNG, including daily fiscal and submission policies and public APIs. Already committed disabled render stops without transfer or recording practice. No ordinary food, store, give, building, basic authority, defense, or permission gates changed. Not a switch for all government, war, research, temples, or prestige.
+- Eight new focused tests registered in fast suite with real supplied on/off opportunities and checkpoint continuation. Default unchanged by design; complete CI and historical 3/3 parity pending. No local execution, new RNG, threshold, baseline, hot-toggle or world-root support. Retain alpha.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de diplomacia e incursiones
 
 - #101 integrada en master `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`: [CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46885135738), 2575 pruebas aprobadas, 1 omitida, 4/4 matrices y E2E; [R13 en Node 22.23.3](https://github.com/Jonamarti/dynasty_game/actions/runs/46885135694), 3/3 referencias iguales. #98, #99 y #100 conservan su historial y figuran fusionadas.

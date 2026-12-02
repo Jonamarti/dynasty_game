@@ -8,9 +8,10 @@ import { LEVY_EVERY_DAYS, TRIBUTE_EVERY_DAYS, TRIBUTE_SHARE, dueFrom, keepsAccou
 import { isLarder, portions, mostOf } from '../social/Feast.ts';
 import { techPower } from '../knowledge/Tech.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { moduleEnabled } from '../core/SimulationModules.ts';
 
-type TributeContext = Pick<BandContext, 'day' | 'tributeStoreOf' | 'command'>;
-type LevyContext = Pick<BandContext, 'day' | 'tick' | 'templeOf' | 'householdsById' | 'buildings' | 'relationships' | 'command'>;
+type TributeContext = Pick<BandContext, 'disabledModules' | 'day' | 'tributeStoreOf' | 'command'>;
+type LevyContext = Pick<BandContext, 'disabledModules' | 'day' | 'tick' | 'templeOf' | 'householdsById' | 'buildings' | 'relationships' | 'command'>;
 type TravelEligibility = (person: Person) => boolean;
 
 /**
@@ -22,6 +23,7 @@ type TravelEligibility = (person: Person) => boolean;
  */
 export function payTribute(band: Band, chief: Person, members: Person[], overlord: number,
   ctx: TributeContext, tributePaid: Map<number, number>, fitToTravel: TravelEligibility): void {
+  if (!moduleEnabled('politicalDues', ctx.disabledModules)) return;
   const last = tributePaid.get(band.id);
   if (last !== undefined && ctx.day - last < TRIBUTE_EVERY_DAYS) return;
   const into = ctx.tributeStoreOf(overlord);
@@ -92,6 +94,7 @@ export function payTribute(band: Band, chief: Person, members: Person[], overlor
  */
 export function levyTaxes(band: Band, members: Person[], ctx: LevyContext,
   chiefId: number | undefined, fitToTravel: TravelEligibility): void {
+  if (!moduleEnabled('politicalDues', ctx.disabledModules)) return;
   const chief = chiefId === undefined ? undefined : members.find(m => m.id === chiefId);
   if (!chief || techPower(chief, 'taxation') <= 0) return;
   if (!chief.isPlayer) band.taxRate = npcTaxRate(chief);

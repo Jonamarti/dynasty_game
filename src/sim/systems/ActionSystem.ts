@@ -962,7 +962,8 @@ export class ActionSystem {
    * delegate to it — so `noteDid` needs one call site rather than one per verb,
    * and a verb added later cannot forget to record itself.
    */
-  private finish(person: Person, outcome: 'completed' | 'interrupted' | 'failed' = 'completed'): void {
+  private finish(person: Person, outcome: 'completed' | 'interrupted' | 'failed' = 'completed',
+    recordPractice = true): void {
     if (WORK_ACTIONS.has(person.action)) {
       noteWorkOutcome(person, outcome, person.lastActionTick);
     }
@@ -977,7 +978,7 @@ export class ActionSystem {
     person.actionTicks = 0;
     person.yieldKey = null;
     person.yieldNutrition = 0;
-    person.noteDid(person.action);
+    if (recordPractice) person.noteDid(person.action);
     person.clearTarget();
     person.clearOrder();
     person.action = 'idle';
@@ -1028,7 +1029,8 @@ export class ActionSystem {
     // is one of the senses an idea can be built out of: somebody whose hands
     // keep being full is somebody who might think of a carrying strap.
     person.noteSaw(reason);
-    this.finish(person, 'failed');
+    // Refusing a disabled module is not even an attempt at its practice.
+    this.finish(person, 'failed', reason !== 'module_disabled');
   }
 
   /**
