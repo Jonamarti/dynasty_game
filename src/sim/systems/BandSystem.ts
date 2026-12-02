@@ -31,7 +31,7 @@ import {
 } from '../entities/Building.ts';
 import { earthworkWorkRefusal } from '../core/Earth.ts';
 import type { World } from '../core/World.ts';
-import { techPower, type Tech } from '../knowledge/Tech.ts';
+import { techPower } from '../knowledge/Tech.ts';
 import { JOB_IDS, type JobId } from '../entities/Job.ts';
 import type { RelationshipGraph } from './../social/Relationships.ts';
 import type { RNG } from '../core/RNG.ts';

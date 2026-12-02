@@ -295,7 +295,7 @@ export function planBuildings(band: Band, members: Person[], ctx: ConstructionCo
   const hasDitch = live.some(site => (site.def.earthwork?.turnOf ?? site.def.id) === 'ditch');
   const securityWitness = !wanted && underway === 0 && stores.length > 0 && !hasDitch &&
     buildable.some(def => def.id === 'ditch') && members.some(person => !person.isChild && digTool(person))
-    ? securityWitness(band, members, ctx)
+    ? findSecurityWitness(band, members, ctx)
     : null;
   if (securityWitness && placeSecurityDitch(band, securityWitness, ctx)) return;
 
@@ -391,7 +391,7 @@ export function planBuildings(band: Band, members: Person[], ctx: ConstructionCo
 }
 
 /** The lowest-id living adult who remembers a salient, firsthand attack on this band. */
-function securityWitness(band: Band, members: Person[], ctx: ConstructionContext): Person | null {
+function findSecurityWitness(band: Band, members: Person[], ctx: ConstructionContext): Person | null {
   for (const person of [...members].sort((a, b) => a.id - b.id)) {
     if (!person.alive || person.isChild) continue;
     for (const memory of person.memory.all()) {
