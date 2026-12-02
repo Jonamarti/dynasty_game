@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — extract band political dues (no gameplay change)
+
+- Move the existing tax levy and tributary payment rules to BandPoliticalDues, with narrow levy/tribute contexts and shared travel eligibility supplied by BandSystem. Preserve treasury and household selection, amounts, due-day bookkeeping, bearers, physical `render` orders, authority callbacks, resentment, event counters and daily call order. BandSystem remains owner of the persisted tribute-paid map; no extra state, switches, RNG, version or baseline changes.
+- Independent mechanical slice on `3dd17dd8` (construction extraction #97 integrated); revalidate exact candidate with existing polity, authority, replay and full CI. Reconcile with #96/#98 before integrating; no local execution.
+
 ## 2026-12-02 — M16 #95 M2 — extract band construction planning (no gameplay change)
 
 - Move the existing construction proposal, sponsor ranking, stale-site bookkeeping and siting algorithms (including defensive ditch and canal) from BandSystem into BandConstructionPlanner. Keep the daily call order, exact planning interval, RNG instance/draw order, thresholds, placement callbacks and telemetry unchanged. The chief and site-progress maps remain owned by BandSystem; the planner receives explicit narrow inputs. No new persisted state or module switch. Defensive and chief dependencies remain explicit until later slices.
