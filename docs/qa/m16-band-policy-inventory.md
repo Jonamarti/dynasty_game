@@ -37,3 +37,23 @@ Rutas: [Simulation.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150b
 - Revisar restauración de checkpoint y ledgers, transferencias, acción comprometida/preexistente y perfil raíz rechazado; no inventar campos o migraciones antiguas.
 - Definir dependencias de gobierno/diplomacia/incursión, decidir qué efectos ordinarios de standing permanecen. Registrar solo módulos con gates ejecutables completos y fixtures on/off positivos/negativos.
 - Mantener M3–M7 y las correcciones funcionales #93 independientes. No alterar probabilidades, balance, baselines, RNG ni runtime.
+
+## Follow-up 2026-12-02: royal policy candidate (depends on #109)
+
+- `BandLeadership.selectBandChief` calls royal observation and succession at the existing term seam; `BandPoliticalLeadership.considerPoliticalCoup` reads the same royal predicate before cooldown/plot/leadership mutation. Ordinary chief election and ordinary rebellion remain separate.
+- Crown-dependent readers identified directly: `Polity.reignsForLife/governs/civilisationLacks`, `Authority.standingOver`, `BandDiplomacy` stance and submission, `Simulation.takeCaptive/declare/submit/civilisationLacks/authorityContext`, `Hud.foreignRows`. Pass the startup config through those existing contexts rather than deleting technology knowledge. Law-derived government/ownership still active; this is not a switch for law, soldiers, inequality, chiefdom or all authority.
+- GitHub code search returned zero results for known definitions. Direct review of the above and Brain, ActionSystem, SocialSystem, main, WorldState, CompactPerson, CompactAuthority, Hud and selected UI files did not establish exhaustive repo coverage. Remaining audit: all readers/writers outside those inspected, especially compact/offmap, research/tech prerequisites, public entry points for institutional justice, persisted pre-existing state and root profiles. Do not mark M0/M2 complete.
+
+## Mechanical extraction: institutional justice
+
+See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe4090bf008f2a39f0374e94e4117e401`: the procedures for complaints, parley, public shaming, docket maintenance and manual verdicts are now separate from the canonical Simulation command/exile entry points. `pendingVerdicts` remains owned by Simulation and its existing persistence paths. This is not a switch. A future isolation must still gate `complain` and `parley` score/order/commit/execution and public verdict APIs before queue, testimony, accounting, renown or sanction effects; direct witness learning, personal grievances, debt and voluntary amends stay available. Audit other writers of person.docket/carriedDemand/grievance.lodged and UI readers/restore before registration. No new state or full-profile changes intended; exact CI and pinned runtime required.
+
+
+## Mechanical extraction: rank and prestige authority
+
+`AuthorityRank.ts` owns the shared middle-rank predicate used by compliance and `Rank.ts`, plus the unchanged rank contribution. `AuthorityPrestige.ts` owns the relative household wealth/renown contribution. The existing accumulator in `standingOver` adds them separately at the same slots (no floating-point regrouping). Future isolation must cover `chiefTermDays`, `BandWorkDirection` head-directed work, the `command`/ `assignJob` rank practice paths and the visible rank model; distinguish elective coordination and household headship. Prestige isolation additionally needs `BandLeadership` election renown, `accrueRenown`, voluntary contribution and other renown writers, not erasure of physical household wealth. Neither optional system is registered by this mechanical slice.
+
+
+## Mechanical extraction: institutional action handlers
+
+`PoliticalDuesAction.ts` executes the already-gated render transport; `JusticeActions.ts` executes complaint/parley and selects the existing grievance. Common action movement, refusal/interruption/finish, module gate and dispatch stay in ActionSystem. Direct personal make_amends, witness observation, eating, physical storage and other transfers remain separate. A future justice module must still gate its actual producers in Brain/ActionCatalog, public orders/commands, committed execution, procedure callbacks, pending verdict APIs and daily docket maintenance; extraction is not yet a switch.

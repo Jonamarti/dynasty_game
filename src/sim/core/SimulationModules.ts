@@ -3,13 +3,15 @@
  * Register a module only when its real mutation paths are gated.
  * Core survival/physical rules are not optional modules.
  */
-export const MODULE_IDS = ['localBarter', 'politicalDues'] as const;
+export const MODULE_IDS = ['localBarter', 'politicalDues', 'royalLeadership'] as const;
 export type ModuleId = (typeof MODULE_IDS)[number];
 type ModuleDefinition = { readonly actions: readonly string[]; readonly requires: readonly ModuleId[] };
 const MODULES: Readonly<Record<ModuleId, ModuleDefinition>> = {
   localBarter: { actions: ['trade'], requires: [] },
   // Render carries mandatory tax or tribute, never ordinary sharing or storage.
   politicalDues: { actions: ['render'], requires: [] },
+  // Royal rule has no exclusive action verb; its institutional seams are gated.
+  royalLeadership: { actions: [], requires: [] },
 };
 
 /** Absence is the canonical full-game profile: keep its checkpoint shape. */

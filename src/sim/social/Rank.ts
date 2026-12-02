@@ -8,7 +8,7 @@
  * carry `chiefdom`'s middle rank, everybody else, the children, and below all
  * of them the people who belong to another band or to no band at all. A
  * drawn rank that no order would actually respect is the inert-content defect
- * in picture form, so `headsAHouseIn` is imported from `Authority.ts` rather
+ * in picture form, so `hasMiddleRank` is shared with `Authority.ts` rather
  * than reimplemented — the same mistake `Progress.ts`'s header records, where
  * a panel recomputed something the simulation owned and the two drifted.
  *
@@ -18,7 +18,7 @@
 import type { Person } from '../entities/Person.ts';
 import type { Household } from '../entities/Household.ts';
 import type { Band } from '../core/Simulation.ts';
-import { headsAHouseIn } from './Authority.ts';
+import { hasMiddleRank } from './AuthorityRank.ts';
 import { techPower } from '../knowledge/Tech.ts';
 
 /** Where somebody stands relative to one particular band. */
@@ -123,7 +123,7 @@ export function rankIn(person: Person, bandId: number, ctx: RankContext): BandRa
   if (ctx.bands.some(band => band.outcast && band.id === own)) return 'outcast';
   if (own !== bandId) return 'outsider';
   if (ctx.chiefByBand.get(bandId) === person.id) return 'chief';
-  if (headsAHouseIn(person, bandId, ctx) && techPower(person, 'chiefdom') > 0) return 'head';
+  if (hasMiddleRank(person, bandId, ctx)) return 'head';
   if (person.isChild) return 'child';
   return 'member';
 }
