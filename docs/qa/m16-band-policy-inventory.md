@@ -37,3 +37,7 @@ Rutas: [Simulation.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150b
 - Revisar restauración de checkpoint y ledgers, transferencias, acción comprometida/preexistente y perfil raíz rechazado; no inventar campos o migraciones antiguas.
 - Definir dependencias de gobierno/diplomacia/incursión, decidir qué efectos ordinarios de standing permanecen. Registrar solo módulos con gates ejecutables completos y fixtures on/off positivos/negativos.
 - Mantener M3–M7 y las correcciones funcionales #93 independientes. No alterar probabilidades, balance, baselines, RNG ni runtime.
+
+## Mechanical extraction: institutional justice
+
+See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe4090bf008f2a39f0374e94e4117e401`: the procedures for complaints, parley, public shaming, docket maintenance and manual verdicts are now separate from the canonical Simulation command/exile entry points. `pendingVerdicts` remains owned by Simulation and its existing persistence paths. This is not a switch. A future isolation must still gate `complain` and `parley` score/order/commit/execution and public verdict APIs before queue, testimony, accounting, renown or sanction effects; direct witness learning, personal grievances, debt and voluntary amends stay available. Audit other writers of person.docket/carriedDemand/grievance.lodged and UI readers/restore before registration. No new state or full-profile changes intended; exact CI and pinned runtime required.
