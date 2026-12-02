@@ -1,3 +1,9 @@
+## 2026-12-02 — M16 #95 M2 — separar decisiones de afiliación
+
+- Extrae BandMembership.considerBandExile y considerBandAdoption, separando las decisiones punitivas de expulsión por facción de las de acogida. El orden diario, umbrales, exclusión de menores/cautivos, hash de personas, opiniones y callbacks canónicos de Simulation se mantienen idénticos. El filtro diario de candidatos (incluido retorno de cautivos y relectura de pertenencia) permanece en BandSystem; no se muda ninguna persona por una ruta nueva.
+- Control `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`, bloque idéntico en #104. BandSystem 1322 → 1230 líneas; sin cambios de lógica, RNG, persistencia, referencias ni versión. La extracción todavía no es un interruptor: no apagar adopción, parentesco ni permisos cuando se desactive la política avanzada.
+- Casos existentes de band.test.ts (expulsión, rechazo de readmisión y adopción), captivity.test.ts (regreso al hogar), unit/build, E2E, matrices y R13 en runtime fijado pendientes. Reconciliar con #104/#105 tras CI exacto; sin ejecución local.
+
 ## 2026-12-02 — M16 #95 M2 — extract ordinary leadership and political succession/challenges (no gameplay change)
 
 - BandLeadership owns ordinary election and the existing standing calculation. BandPoliticalLeadership owns the existing royal-day observation, royal succession, rebellion and coup logic. Election and political challenge share the same standing callback. Preserve the incumbent term check, succession short circuit, all three leadership-map/band-field mutations, daily order, cooldown bookkeeping, exact RNG calls, chronicle/i18n/telemetry and exile/leave callbacks. BandSystem remains owner of the persisted maps; no new state, gameplay, switches, alpha version or baselines.
