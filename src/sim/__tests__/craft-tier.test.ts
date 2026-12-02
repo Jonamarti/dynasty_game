@@ -16,6 +16,7 @@ import { describe, it, expect } from 'vitest';
 import { Person, DAYS_PER_YEAR } from '../entities/Person.ts';
 import { RNG } from '../core/RNG.ts';
 import { KnowledgeSystem, countHolders } from '../systems/KnowledgeSystem.ts';
+import { tryConceive } from '../knowledge/ResearchLifecycle.ts';
 import { SpatialHash } from '../core/SpatialHash.ts';
 import { World } from '../core/World.ts';
 import { DEFAULT_CONFIG, makeConfig } from '../core/Config.ts';
@@ -112,7 +113,7 @@ describe('the difficulty of a craft', () => {
       const ctx = context(rng);
       // Cordage is the only idea this person can have, and it has one route
       // open, so the chosen route (and its weight) is the same in both runs.
-      (knowledge as unknown as { tryConceive(p: Person, c: typeof ctx): void }).tryConceive(person, ctx);
+      tryConceive(person, ctx, () => knowledge.conceivable(person, knowledge.notice(person, ctx)));
       return seen;
     };
 

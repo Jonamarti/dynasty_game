@@ -1,3 +1,12 @@
+## 2026-12-02 — M16 #95 — repair research extraction regression fixtures (#119)
+
+- Full CI on `ce677a8d` failed two legacy tests that accessed removed private KnowledgeSystem methods through unsafe casts ([CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46925802030)); matrices, E2E and pinned runtime passed. Exercise the exported lifecycle instead: broth proof through a controlled successful prototype trial, retaining known-tech and food-belief assertions; craft difficulty through tryConceive with the same situated lazy route reader as daily, retaining the probability ratio assertion. No production code, expectations, RNG stream, baseline or version changes. Revalidate exact repaired head; not yet verified locally.
+
+## 2026-12-02 — M16 #95 — extract research lifecycle from shared knowledge mechanics
+
+- Move the existing conception, practice settlement, stale idea retirement, prototype trials/proof and refinement to `ResearchLifecycle.ts`. Shared localized technology descriptions move to KnowledgeText. KnowledgeSystem retains its public situated notice/route readers and advance facade, daily per-person order, observation, teaching, record learning, hearth and conversation lessons. The research functions use a bounded clock/RNG/config/insight context; conception calls the same lazy route reader only after the capacity check. Preserve all probabilities, draws, arithmetic, mutation and announcement order, food evidence from proven recipes and existing Person state. No new switch or version increment.
+- Independent preparatory slice, not M4 acceptance: KnowledgeSystem.ts 1029 → 619 lines. Three focused fixtures for practice-before-abandonment, full slots/no route query or RNG, and actual seeded cooking proof including exact draw count and food beliefs. Registered fast. Existing research, synthesis, teaching and knowledge tests remain. Full exact CI/R13 pending, no local execution.
+
 ## 2026-12-02 — M16 #95 M2 — consolidate diplomatic procedures and institutional scoring
 
 - #114 integrated at `86290052c5d7998b830152bf7a217cd080d1f558`, identical tree to the verified candidate; 2593 tests passed, one skipped, full matrix/E2E/verdict and pinned fingerprints exact. Combine #115 and #116 after five successful workflows on each original head. Preserve source files and both original parents; reconcile documentation and register the two existing focused scoring tests in the explicit fast suite. No further switch, runtime change, baseline, RNG or alpha increment. Combined CI and R13 pending; M0/M2 remain open.
