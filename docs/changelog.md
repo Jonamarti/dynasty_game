@@ -1,3 +1,9 @@
+## 2026-12-02 — M16 #95 M2 — separar migración y reubicación de supervivencia
+
+- Problema: la coordinación de bandas por escasez queda acoplada a gobierno/tributos. Extraídos BandMigration.considerBandRelocation y considerBandComarcaMigration con contextos acotados, sin alterar motivos, memoria personal, mayoría, orden de candidatos, rutas, agua o umbrales. BandSystem mantiene foodFailureSince, el snapshot diario de bandHomes y chiefByBand; el coordinador conserva la autoridad sobre traslados geográficos.
+- Extracción mecánica independiente sobre master `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`; bloque y constantes idénticos en #104 (`121f177709881553cfaf85794b53fe89e1fb5f8f`). BandSystem 1322 → 1145 líneas; daily literalmente idéntico. Los motivos de amenaza y exilio se conservan; no se registra un switch ni se cambia el voto de supervivencia por asamblea.
+- Pruebas existentes relocation.test.ts, comarca-migration.test.ts (incluye propuesta diaria real, motivo y control de exploración, seguidores y transferencia), además de unit/build, E2E, matrices y R13 en runtime fijado pendientes. Sin RNG, estado persistido, referencias, cambios funcionales ni incremento de versión; reconciliar con #104. No se ha ejecutado localmente.
+
 ## 2026-12-02 — M16 #95 M2 — extract ordinary leadership and political succession/challenges (no gameplay change)
 
 - BandLeadership owns ordinary election and the existing standing calculation. BandPoliticalLeadership owns the existing royal-day observation, royal succession, rebellion and coup logic. Election and political challenge share the same standing callback. Preserve the incumbent term check, succession short circuit, all three leadership-map/band-field mutations, daily order, cooldown bookkeeping, exact RNG calls, chronicle/i18n/telemetry and exile/leave callbacks. BandSystem remains owner of the persisted maps; no new state, gameplay, switches, alpha version or baselines.
