@@ -106,3 +106,7 @@ creating a replacement monolith or changing baseline to hide a regression.
 
 Status at creation: implementation candidate, tests/CI pending; the user-facing
 laboratory and all other optional modules remain planned. See #95 and #93.
+
+### M2 — inventario de política en curso
+
+See [the partial inventory of political entry points](m16-band-policy-inventory.md). It distinguishes organized raids, institutional authority and diplomacy from survival logistics, shared verbs and ownership. It is an audit, not an enabled switch or a completed M0/M2 gate.

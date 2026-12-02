@@ -1,3 +1,19 @@
+## 2026-12-02 — M16 #95 M2 — consolidación de diplomacia e incursiones
+
+- #101 integrada en master `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`: [CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46885135738), 2575 pruebas aprobadas, 1 omitida, 4/4 matrices y E2E; [R13 en Node 22.23.3](https://github.com/Jonamarti/dynasty_game/actions/runs/46885135694), 3/3 referencias iguales. #98, #99 y #100 conservan su historial y figuran fusionadas.
+- #102 [CI independiente](https://github.com/Jonamarti/dynasty_game/actions/runs/46885376353) y [runtime](https://github.com/Jonamarti/dynasty_game/actions/runs/46885376456) verdes; #103 [CI independiente](https://github.com/Jonamarti/dynasty_game/actions/runs/46887514471) y [runtime](https://github.com/Jonamarti/dynasty_game/actions/runs/46887514482) verdes. Candidata conjunta sobre master actualizado: conservar sus SHA como padres, blobs de BandDiplomacy/BandOrganizedRaids e inventario sin cambios; resolver solo BandSystem/imports y changelog. BandSystem 1961 → 1322 → 749 líneas. Cuerpo daily idéntico. CI conjunto exacto pendiente; no se altera estado, RNG, baseline, versión, probabilidades ni se registra otro switch.
+
+## 2026-12-02 — M16 #95 M2 — extracción mecánica de incursiones organizadas
+
+- Problema: BandSystem mezcla incursiones por agravio/necesidad con coordinación y supervivencia. Se extrae BandOrganizedRaids con un contexto acotado y callbacks de autoridad, aptitud física y nombre. El ledger raidConsidered, chiefByBand y TERRITORY_RADIUS siguen en el propietario original; no se registra todavía un módulo ni se alteran acciones de agresión, defensa o heridas.
+- Conserva umbrales, orden diario (comparado literalmente), marcas, telemetría, selección, memoria, cola remota y comandos. Control `68c857150bce5a69eb0e499884ac671385006a39`; bloque de incursiones idéntico en #102. BandSystem 1961 → 1521 líneas; módulo de 478 líneas, sin clase nueva.
+- [Inventario parcial de política](qa/m16-band-policy-inventory.md): entradas manuales, automáticas y límites de permisos/logística; no cierra M0/M2. CI completo y paridad exacta pendientes; no ejecución local ni cambios de baselines, RNG o versión alpha. Reconciliar con #101/#102 tras su integración.
+
+## 2026-12-02 — M16 #95 M2 — extract band diplomacy and territorial opinion (no gameplay change)
+
+- Move the existing foreign-policy decisions, submission/tribute coordination and witnessed-intruder opinion effects to BandDiplomacy. Keep territorial claims, ownership and permission rules in BandSystem, and retain every call position in daily. The same relation graph, chief/member lookup, name and tribute callbacks are used; no new RNG, state, thresholds or switches. Existing `Simulation` public APIs and organized raid paths are intentionally unchanged and must be audited before a political switch is exposed.
+- Stacked mechanical slice on integration candidate #101 (`25d04dd8`); do not merge until #101 is integrated and the exact rebased candidate passes full CI and pinned checkpoints. No local execution or baseline/version changes.
+
 ## 2026-12-02 — M16 #95 M2 — extract ordinary leadership and political succession/challenges (no gameplay change)
 
 - BandLeadership owns ordinary election and the existing standing calculation. BandPoliticalLeadership owns the existing royal-day observation, royal succession, rebellion and coup logic. Election and political challenge share the same standing callback. Preserve the incumbent term check, succession short circuit, all three leadership-map/band-field mutations, daily order, cooldown bookkeeping, exact RNG calls, chronicle/i18n/telemetry and exile/leave callbacks. BandSystem remains owner of the persisted maps; no new state, gameplay, switches, alpha version or baselines.
