@@ -131,6 +131,9 @@ jobs:
           if [ -f matrix-diff.json ] && [ -f matrix-details.json ]; then
             node tools/matrix-failure-diagnostics.mjs matrix-diff.json matrix-details.json matrix-measurements.md
           fi
+      - name: Classify mechanisms and outcomes (shadow only)
+        if: always()
+        run: npm run matrix:classify -- fixtures/matrix-baseline.json matrix-shard.json matrix-details.json fixtures/matrix-check-classification.json matrix-classification.json matrix-classification.md --shard ${{ matrix.shard }}/4
       - name: Upload scenario coverage and regression evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -142,6 +145,8 @@ jobs:
             matrix-diff.json
             matrix-diff.md
             matrix-measurements.md
+            matrix-classification.json
+            matrix-classification.md
           if-no-files-found: warn
           retention-days: 14
 

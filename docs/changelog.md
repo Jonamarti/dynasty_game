@@ -6,6 +6,15 @@
 
 - Reconciliation 2026-12-01: preserve the now-integrated #89 pantry access repair (master `d2425799`). In the prior farmers paired trace, the first actor divergence at t11658 was eat versus take with hands 10/10; the interaction with #89 is a testable hypothesis, not a proven resolution. Retain the same poison capability test, verify all matrices and pinned deterministic replay on this exact new candidate, and repeat the farmers trace if it still regresses. No baseline, RNG, fertility or score adjustments. Keep draft until evidence.
 
+
+- 2026-12-02 — reconcile #87 on #92-integrated master f5f4ed4a; original runtime identical to c52b3449, strengthen direct scorer-to-ActionSystem meal and explicit consumption controls. Actual paired farmers trace 46737269515/job/142964435009: 651/700 attempts, 10/9 with shared roof, 1/0 conception; no demonstrated fertility defect. Historical CI 46732616427/job/142947824868 has two emergence failures and three lost opportunities (bodies, tending, pregnancy). Independent conception-roof, pregnancy, corpse and body capability fixtures exist and must pass on exact new candidate; review the actual measurements before acceptance under #94. No reference change, fertility, RNG, or balance changes. Full CI pending.
+
+## 2026-12-01 — M16 — clasificación diagnóstica de CI (sin cambio de gameplay)
+
+- 49 escenarios, 169 IDs y 4.354 instancias de la referencia histórica clasificados explícitamente: integridad, capacidad controlada/condicional, interacciones, emergencia y rendimiento.
+- Nuevo `matrix:classify`: valida cobertura y observaciones, separa fallos nuevos, pérdida de cobertura y fallos heredados, publica JSON/Markdown usando los resultados existentes de cada shard. No cambia el comparador, el veredicto, las baselines ni el RNG.
+- Política y cola de reparaciones: [mecánicas primero](qa/m16-mechanism-first-verification.md). Validación de herramientas pendiente de CI.
+
 ## 2026-12-01 — M16 0.16.51-alpha — preparar acceso a la despensa con manos llenas (#67)
 
 - [Reproducción](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865) sobre master 7589aa9f: NPC autónomo con hambre 80, inventario 10/10 y única despensa accesible con 12 bayas elige take, se detiene por hands_full. Tres controles pasan.
