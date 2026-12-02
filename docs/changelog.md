@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 — extract story transmission from shared social mechanics
+
+- Move the existing story budget, best-unshared selection, bidirectional loop and direct retelling into `StoryTransmission.ts`, with callbacks to the original public `SocialSystem.tellStory` guard and shared deed absorption. Preserve confidence decay/floor, event ID, iteration order, world archive lookup, duplicate/eviction handling, world-news forwarding and telemetry. Beliefs, place knowledge, loneliness, family, working together and firsthand witness absorption remain in SocialSystem. No new switch, state, RNG, behavior or alpha increment.
+- Independent preparatory extraction, not M3 acceptance: SocialSystem.ts 1021 → 954 lines. Three focused fixtures exercise current greet/chat budgets, distinct survival knowledge channels, storytelling bonus, mutation guard, faint and repeated tales; registered in fast. The current conversation catalogue gives greet one story although old comments say none; preserve actual runtime, do not fix/tune here. Full exact CI/R13 pending, no local execution.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de monarquía y fronteras institucionales
 
 - #109 integrada en `f84ef4f59bcd2e27db552be43f88f42994aa8b99`: [2583 aprobadas/1 omitida, CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923539) y [runtime fijado](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923605), 3/3 huellas exactas. #105–108 constan fusionadas. BandSystem 375 líneas.

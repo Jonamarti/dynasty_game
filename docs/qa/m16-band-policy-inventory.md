@@ -57,3 +57,7 @@ See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe40
 ## Mechanical extraction: institutional action handlers
 
 `PoliticalDuesAction.ts` executes the already-gated render transport; `JusticeActions.ts` executes complaint/parley and selects the existing grievance. Common action movement, refusal/interruption/finish, module gate and dispatch stay in ActionSystem. Direct personal make_amends, witness observation, eating, physical storage and other transfers remain separate. A future justice module must still gate its actual producers in Brain/ActionCatalog, public orders/commands, committed execution, procedure callbacks, pending verdict APIs and daily docket maintenance; extraction is not yet a switch.
+
+## Mechanical extraction: story transmission (preparation only)
+
+`StoryTransmission.ts` owns the existing story count, selection loop and shared retelling, not the general conversation. Public entry guard, witnessed deed effects, direct amends, beliefs, place memory, companionship, work and family remain outside. Raw gossip selection in Memory/Brain/ActionCatalog, directed slander/praise, news travellers and other transmission channels still need inventory before a gossip switch. Current `CONVERSATION_MODES.greet.stories` is 1 despite older prose saying zero; this slice keeps the observed code contract and does not tune it. No M3 gate completed.
