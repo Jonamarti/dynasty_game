@@ -17,11 +17,11 @@
  *    not, without either outcome being written as a rule.
  */
 import {
-  COUP_INTERVAL, COUP_QUORUM, LEVY_EVERY_DAYS, PEACE_STANDING, fightOf, loyalistsOf, TREATY_STANDING, TRIBUTE_EVERY_DAYS, TRIBUTE_SHARE, WAR_MIN_DAYS, WAR_NERVE,
-  WAR_STANDING, dueFrom, governs, heirOf, keepsAccounts, mayKeepSoldier, npcTaxRate, reignsForLife, strengthOf,
-  submits, taxResentment, throwsOff,
+  PEACE_STANDING, TREATY_STANDING, WAR_MIN_DAYS, WAR_NERVE,
+  WAR_STANDING, governs, mayKeepSoldier, strengthOf,
+  submits, throwsOff,
 } from '../social/Polity.ts';
-import { isLarder, portions, mostOf } from '../social/Feast.ts';
+import { portions } from '../social/Feast.ts';
 import { MEMBERS_PER_GUARD } from '../social/Defence.ts';
 import type { Person } from '../entities/Person.ts';
 import { averageRenown, type Household } from '../entities/Household.ts';
@@ -29,7 +29,6 @@ import type { Band } from '../core/Simulation.ts';
 import {
   isStructure, type Building,
 } from '../entities/Building.ts';
-import { earthworkWorkRefusal } from '../core/Earth.ts';
 import type { World } from '../core/World.ts';
 import { techPower } from '../knowledge/Tech.ts';
 import { JOB_IDS, type JobId } from '../entities/Job.ts';
@@ -38,7 +37,11 @@ import type { RNG } from '../core/RNG.ts';
 import type { SpatialHash } from '../core/SpatialHash.ts';
 import { telemetry } from '../core/Telemetry.ts';
 import { planBuildings } from './BandConstructionPlanner.ts';
-import { chiefHoneymoon, chiefTermDays } from '../social/Leadership.ts';
+import { directBandWork } from './BandWorkDirection.ts';
+import { fitForOrders, fitToTravel } from './BandOrderEligibility.ts';
+import { payTribute, levyTaxes } from './BandPoliticalDues.ts';
+import { selectBandChief, bandStandingScore } from './BandLeadership.ts';
+import { considerPoliticalCoup, considerPoliticalRebellion } from './BandPoliticalLeadership.ts';
 import { conspiracyAgainst, warParty } from '../social/Factions.ts';
 import type { BandRelations } from '../social/BandRelations.ts';
 import { t } from '../../i18n/i18n.ts';
@@ -229,59 +232,11 @@ function neededKinds(members: Person[]): ResourceKind[] {
   return kinds;
 }
 
-/**
- * The most aggrieved member's opinion of the chief, below which they are
- * willing to act on it.
- *
- * Deliberately read off the *worst* opinion rather than the band's average,
- * and that is a finding rather than a starting choice: `chooseChief` elects
- * whoever the band regards most and re-elects daily, so a chief's average
- * regard measured across a two-year run never once went negative — a chief
- * who lost the band's favour was simply replaced by `chooseChief` before
- * resentment could accumulate against them collectively. One person hating a
- * generally well-liked chief is common by comparison; the same measurement
- * ranged from -22.8 to comfortably positive across that run. `EXILE_QUORUM`
- * still gates the check, but on whether the measurement means anything —
- * enough of the band has to know the chief at all — not on whether everyone
- * shares the grievance.
- */
-const REBELLION_THRESHOLD = -8;
-
-/** At least this many people must hold an opinion of the chief for it to count. */
-const REBELLION_QUORUM = 3;
-
-/**
- * How much one point of renown above a household's own band average is
- * worth in `standingScore`, M11 phase 6e — the "big man" route to the
- * chiefdom, on top of the "well-liked" one `regard` already measures.
- *
- * Deliberately modest against `regard`, which sums an opinion as wide as
- * -100..100 from every other adult in the band: 0.5 means a household 40
- * renown above average — roughly one deed nobody will forget, `Authority
- * .ts`'s own `RENOWN_SPAN` — buys as much as being liked twenty points more
- * by a single bandmate, enough to tip a close election, not enough to buy
- * one outright against a widely resented candidate.
- */
-const RENOWN_CHIEF_WEIGHT = 0.5;
 
 /** Days between a band considering new construction. */
 const PLANNING_INTERVAL = 3;
 
 
-/**
- * How many people one leader puts on a site in a day, and how many the band
- * manages between them.
- *
- * The chief's two is what `directWork` always did and is left alone, so that
- * the phase-4d measurement moves one thing. A head gets one, and the band
- * ceiling of four means a camp of four houses does not put its entire adult
- * population under order every morning: being led should read as direction,
- * which is this function's own standing note, and four of a dozen adults is
- * direction where twelve of twelve is possession.
- */
-const CHIEF_DIRECTS = 2;
-const HEAD_DIRECTS = 1;
-const BAND_DIRECTS_PER_DAY = 4;
 const RELOCATION_FOOD_RADIUS = 36;
 const RELOCATION_DEPLETED_SHARE = 0.75;
 const RELOCATION_HUNGER_PRESSURE = 0.55;
@@ -656,155 +611,12 @@ export class BandSystem {
     return best ? { x: best.x, y: best.y } : null;
   }
 
-  /**
-   * At an open election, the chief is whoever the band holds in highest regard.
-   *
-   * Summed rather than averaged, so being widely known matters as much as being
-   * well liked — a saint nobody has met does not lead anyone. Children are not
-   * eligible; age and headship carry weight, because standing accrues.
-   */
   private chooseChief(band: Band, members: Person[], ctx: BandContext): void {
-    const incumbentId = this.chiefByBand.get(band.id);
-    const incumbent = incumbentId === undefined
-      ? undefined
-      : members.find(member => member.id === incumbentId);
-
-    // Regard moves every day, but leadership should not move with every small
-    // fluctuation in it. Death and departure bypass the term because there is
-    // nobody left to hold office; a successful challenge does so below.
-    //
-    // The term is the incumbent's own, not the band's: M9.5 phase 4d makes a
-    // chief who understands `chiefdom` hold the office half as long again, and
-    // a band that replaces them with somebody who does not goes back to the
-    // short term. See `chiefTermDays`.
-    // Counted before the term test, so the health report can tell a world
-    // with no king from a world whose kings never outlast a term.
-    if (incumbent && reignsForLife(incumbent)) telemetry.count('king_days');
-    if (incumbent && band.chiefSince !== null &&
-        ctx.day - band.chiefSince < chiefTermDays(incumbent)) return;
-
-    // M15 phase 38b, `kingship`. A king's term does not run out; and when a
-    // king dies or leaves, the office goes to their heir before the band has
-    // any say. Only the challenge (`considerRebellion`) can unseat one.
-    if (incumbent && reignsForLife(incumbent)) {
-      telemetry.count('king_reigns_days');
-      return;
-    }
-    if (!incumbent && incumbentId !== undefined) {
-      const late = ctx.personById(incumbentId);
-      const heir = late && reignsForLife(late) ? heirOf(late, members, ctx.householdsById) : null;
-      if (late && heir) {
-        // M15 phase 39c: a disputed succession. A faction that would move
-        // against the heir puts its own claimant up, and the band's regard
-        // settles it — the same measure an election uses.
-        const rival = conspiracyAgainst(heir.id, members.filter(m => m.captiveOf === null), ctx.relationships);
-        if (rival && rival.memberIds.length >= COUP_QUORUM) {
-          const claimant = members.find(m => m.id === rival.instigatorId);
-          telemetry.count('succession_disputed');
-          if (claimant && this.standingScore(claimant, band, members, ctx) >
-            this.standingScore(heir, band, members, ctx)) {
-            this.chiefByBand.set(band.id, claimant.id);
-            band.chiefId = claimant.id;
-            band.chiefSince = ctx.day;
-            telemetry.count('chief_chosen');
-            telemetry.count('succession_usurped');
-            const text = t('took the rule of the {band} from {name}, the heir', { band: band.name, name: heir.name });
-            claimant.chronicle.push({ tick: ctx.tick, ageDays: claimant.age, text, kind: 'milestone' });
-            heir.chronicle.push({
-              tick: ctx.tick, ageDays: heir.age,
-              text: t('was passed over for the rule by {name}', { name: claimant.name }), kind: 'suffered',
-            });
-            ctx.onInsight(claimant, text, 'gain');
-            return;
-          }
-        }
-        this.chiefByBand.set(band.id, heir.id);
-        band.chiefId = heir.id;
-        band.chiefSince = ctx.day;
-        telemetry.count('chief_chosen');
-        telemetry.count('crown_inherited');
-        heir.chronicle.push({
-          tick: ctx.tick, ageDays: heir.age,
-          text: t('inherited the rule of the {band} from {name}', { band: band.name, name: late.name }),
-          kind: 'milestone',
-        });
-        ctx.onInsight(heir, t('inherits the rule of the {band}', { band: band.name }), 'gain');
-        return;
-      }
-    }
-
-    let best: Person | null = null;
-    let bestScore = -Infinity;
-
-    for (const candidate of members) {
-      // M11 phase 15d: a captive is of the band, not one of its possible heads.
-      if (candidate.isChild || candidate.captiveOf !== null) continue;
-      const score = this.standingScore(candidate, band, members, ctx);
-      if (score > bestScore) {
-        bestScore = score;
-        best = candidate;
-      }
-    }
-
-    if (!best) return;
-    const previous = incumbentId;
-    if (previous === best.id) {
-      // Winning a new term starts its clock again. Without this, an incumbent
-      // who won once at term end would be reconsidered every day thereafter —
-      // the same noisy daily election this pass exists to remove.
-      band.chiefSince = ctx.day;
-      return;
-    }
-
-    this.chiefByBand.set(band.id, best.id);
-    band.chiefId = best.id;
-    band.chiefSince = ctx.day;
-    telemetry.count('chief_chosen');
-    best.chronicle.push({
-      tick: ctx.tick,
-      ageDays: best.age,
-      text: t('became chief of the {band}', { band: band.name }),
-      kind: 'milestone',
-    });
-    ctx.onInsight(best, t('was welcomed as chief of the {band}', { band: band.name }), 'gain');
+    selectBandChief(band, members, ctx, this.chiefByBand, candidate => this.standingScore(candidate, band, members, ctx));
   }
 
-  /**
-   * How much the band, collectively, regards `candidate`.
-   *
-   * Shared by `chooseChief`, which asks it of everyone, and
-   * `considerRebellion`'s challenge outcome, which asks it of exactly two
-   * people — a candidate for chief and the incumbent are the same
-   * measurement, and writing the sum out twice is how the two drift apart.
-   */
-  private standingScore(
-    candidate: Person, band: Band, members: Person[], ctx: BandContext
-  ): number {
-    let regard = 0;
-    for (const other of members) {
-      if (other.id === candidate.id) continue;
-      regard += ctx.relationships.opinion(other.id, candidate.id);
-    }
-    // Forty points is enough to absorb a few days of noisy encounters, not
-    // enough to save an incumbent whom the band plainly prefers to replace.
-    const welcome = candidate.id === band.chiefId
-      ? chiefHoneymoon(band, ctx.day) * 40
-      : 0;
-
-    // M11 phase 6e: the "big man" route to leadership, on top of the
-    // "well-liked" one `regard` already measures. Only the household's edge
-    // *above* its own band's average counts, the same shape `Authority.ts`'s
-    // `inequalityTerm` uses for standing over an order, and for the same
-    // reason — an egalitarian band, where every household is regarded about
-    // the same, gets nothing from this term for anybody.
-    const household = candidate.householdId === null
-      ? null
-      : ctx.householdsById.get(candidate.householdId) ?? null;
-    const renownEdge = household
-      ? Math.max(0, household.renown - averageRenown(band.id, ctx.householdsById)) * RENOWN_CHIEF_WEIGHT
-      : 0;
-
-    return regard + candidate.years * 1.5 + candidate.skills.persuade * 0.8 + welcome + renownEdge;
+  private standingScore(candidate: Person, band: Band, members: Person[], ctx: BandContext): number {
+    return bandStandingScore(candidate, band, members, ctx);
   }
 
   // -------------------------------------------------------------------------
@@ -981,369 +793,24 @@ export class BandSystem {
     }
   }
 
-  /**
-   * Every `TRIBUTE_EVERY_DAYS`, the tributary's chief sends one of its people
-   * to carry a share of what the band holds — its temple, or whatever its
-   * members carry — to the overlord's store (`render`, aimed at
-   * `renderInto`). The bearer may refuse like anybody told to do anything,
-   * and that is a tribute not paid.
-   */
   private payTribute(band: Band, chief: Person, members: Person[], overlord: number, ctx: BandContext): void {
-    const last = this.tributePaid.get(band.id);
-    if (last !== undefined && ctx.day - last < TRIBUTE_EVERY_DAYS) return;
-    const into = ctx.tributeStoreOf(overlord);
-    if (!into) return;
-    this.tributePaid.set(band.id, ctx.day);
-
-    const own = ctx.tributeStoreOf(band.id);
-    const bearers = members.filter(m => !m.isChild && !m.isPlayer && m.captiveOf === null &&
-      m.order === null && this.fitToTravel(m)).sort((a, b) => a.id - b.id);
-    if (bearers.length === 0) return;
-    let target: { buildingId?: number; itemId: string; count: number } | null = null;
-    let bearer: Person | null = null;
-    const atHome = own ? mostOf(own.store) : null;
-    if (own && atHome && own.id !== into.id) {
-      const due = Math.max(1, Math.floor(portions(own.store) * TRIBUTE_SHARE));
-      bearer = bearers[0]!;
-      target = { buildingId: own.id, itemId: atHome, count: Math.min(due, own.store.count(atHome)) };
-    } else {
-      let held = 0;
-      for (const member of bearers) {
-        const item = mostOf(member.inventory);
-        const count = item === null ? 0 : member.inventory.count(item);
-        if (item !== null && count > held) {
-          bearer = member;
-          held = count;
-          target = { itemId: item, count: Math.max(1, Math.floor(count * TRIBUTE_SHARE * 4)) };
-        }
-      }
-    }
-    if (!bearer || !target) {
-      telemetry.count('tribute_nothing_to_send');
-      return;
-    }
-    telemetry.count('tribute_ordered');
-    if (ctx.command(chief, bearer, 'render', target)) {
-      bearer.renderInto = into.id;
-      telemetry.count('tribute_sent');
-    } else {
-      telemetry.count('tribute_refused');
-    }
+    payTribute(band, chief, members, overlord, ctx, this.tributePaid, person => this.fitToTravel(person));
   }
 
-  // -------------------------------------------------------------------------
-  // Taxes
-  // -------------------------------------------------------------------------
-
-  /**
-   * The levy — M15 phase 38b, `taxation`. Once a day, a chief who knows how to
-   * tax tells the household whose turn has come, and who holds the most food,
-   * to carry its share to the temple (`render`). The household carries it
-   * itself: the dues were brought, not fetched.
-   *
-   * What a household holds is its home's store, when the home is somewhere
-   * food can be kept, and the food its members are carrying. **Measured**: the
-   * first version read the home's store alone, and on `polity` every home was a
-   * windbreak — a roof that keeps nothing — so no household ever owed anything.
-   * The bearer pays out of their own hands first, and from the home store when
-   * that is where the food is.
-   *
-   * Deterministic, as everything in this system must be (its `rng` is the
-   * forest's): who pays is chosen by turn and by holdings, never by a roll. The
-   * compliance roll is `command`'s own, against `ORDER_COST.render`. The
-   * chief's own household is not taxed — the oldest exemption there is, and
-   * the one that makes the levy widen the gap it was meant to fill.
-   *
-   * Every adult of the taxed household thinks the worse of the chief for it,
-   * by `taxResentment`: a heavy share is what feeds `considerRebellion`.
-   */
   private levyTaxes(band: Band, members: Person[], ctx: BandContext): void {
-    const chiefId = this.chiefByBand.get(band.id);
-    const chief = chiefId === undefined ? undefined : members.find(m => m.id === chiefId);
-    if (!chief || techPower(chief, 'taxation') <= 0) return;
-    if (!chief.isPlayer) band.taxRate = npcTaxRate(chief);
-    const rate = band.taxRate ?? 0;
-    const temple = ctx.templeOf(band.id);
-    if (rate <= 0 || !temple) return;
-
-    // Who may carry a household's due: never the player's character — an
-    // order from a chief is the player's to obey or not, the rule
-    // `orderAmends` keeps for the same reason.
-    const mayBear = (m: Person) => !m.isChild && !m.isPlayer && m.captiveOf === null &&
-      m.order === null && this.fitToTravel(m);
-
-    let payer: Household | null = null;
-    let most = 0;
-    for (const household of ctx.householdsById.values()) {
-      if (household.bandId !== band.id || household.extinct) continue;
-      if (household.id === chief.householdId) continue;
-      if (ctx.day - household.lastLevyDay < LEVY_EVERY_DAYS) continue;
-      const food = this.householdFood(household, members, temple, ctx);
-      if (food > most || (food === most && payer !== null && household.id < payer.id)) {
-        payer = household;
-        most = food;
-      }
-    }
-    if (!payer) return;
-
-    const givenSince = payer.contributed - payer.contributedAtLevy;
-    const due = dueFrom(most, rate, givenSince, keepsAccounts(chief));
-    payer.lastLevyDay = ctx.day;
-    payer.contributedAtLevy = payer.contributed;
-    if (due < 1) {
-      telemetry.count('levy_nothing_owed');
-      return;
-    }
-
-    // The bearer: whoever of the household carries the most of one food, or
-    // — if the home store holds more of something than anybody carries — the
-    // first fit adult, sent to fetch it from home.
-    const household = payer;
-    const bearers = members.filter(m => m.householdId === household.id && mayBear(m)).sort((a, b) => a.id - b.id);
-    let bearer: Person | null = null;
-    let dish: string | null = null;
-    let held = 0;
-    for (const member of bearers) {
-      const item = mostOf(member.inventory);
-      const count = item === null ? 0 : member.inventory.count(item);
-      if (item !== null && count > held) {
-        bearer = member;
-        dish = item;
-        held = count;
-      }
-    }
-    const home = this.larderHome(household, temple, ctx);
-    const atHome = home ? mostOf(home.store) : null;
-    const homeHeld = home && atHome ? home.store.count(atHome) : 0;
-    let target: { buildingId?: number; itemId: string; count: number } | null = null;
-    if (home && atHome && homeHeld > held && bearers.length > 0) {
-      bearer = bearers[0]!;
-      target = { buildingId: home.id, itemId: atHome, count: Math.min(due, homeHeld) };
-    } else if (bearer && dish) {
-      target = { itemId: dish, count: Math.min(due, held) };
-    }
-    if (!bearer || !target) {
-      telemetry.count('levy_nobody_to_bring_it');
-      return;
-    }
-
-    chief.noteDid('levy');
-    telemetry.count('levy_ordered');
-    for (const member of members) {
-      if (member.householdId !== household.id || member.isChild) continue;
-      ctx.relationships.addDeed(member.id, chief.id, -taxResentment(rate, member), ctx.tick);
-    }
-    if (ctx.command(chief, bearer, 'render', target)) {
-      telemetry.count('levy_obeyed');
-    } else {
-      telemetry.count('levy_refused');
-    }
-  }
-
-  /** A household's home, when it is somewhere food is kept and is not the temple itself. */
-  private larderHome(household: Household, temple: Building, ctx: BandContext): Building | null {
-    if (household.homeBuildingId === null || household.homeBuildingId === temple.id) return null;
-    const home = ctx.buildings.find(b => b.id === household.homeBuildingId);
-    return home && isLarder(home) ? home : null;
-  }
-
-  /** What a household holds for the levy: its larder at home and what its members carry. */
-  private householdFood(household: Household, members: Person[], temple: Building, ctx: BandContext): number {
-    const home = this.larderHome(household, temple, ctx);
-    let food = home ? portions(home.store) : 0;
-    for (const member of members) if (member.householdId === household.id) food += portions(member.inventory);
-    return food;
+    levyTaxes(band, members, ctx, this.chiefByBand.get(band.id), person => this.fitToTravel(person));
   }
 
   // -------------------------------------------------------------------------
   // Plots against a king
   // -------------------------------------------------------------------------
 
-  /**
-   * A conspiracy against the king — M15 phase 39c, and `conspiracyAgainst`'s
-   * second reader after exile. Every `COUP_INTERVAL` days, if a faction of at
-   * least `COUP_QUORUM` would move against a king, it moves: if the plotters'
-   * strength in a fight is greater than the king's and his loyalists'
-   * (`loyalistsOf`: his soldiers and his own house), the instigator takes the
-   * rule; if not, the plot is broken and its instigator is cast out.
-   *
-   * Only a king: a chief whose term runs out is replaced by the band's choice
-   * (`chooseChief`) and challenged by `considerRebellion`, and a plot is what
-   * a crown that does not run out invites. Deterministic — the plot and the
-   * fight are read off opinions, traits and skill, never rolled — because this
-   * system's `rng` is the forest's.
-   */
   private considerCoup(band: Band, members: Person[], ctx: BandContext): void {
-    const chiefId = this.chiefByBand.get(band.id);
-    const king = chiefId === undefined ? undefined : members.find(m => m.id === chiefId);
-    if (!king || king.isPlayer || !reignsForLife(king)) return;
-    const last = this.coupConsidered.get(band.id);
-    if (last !== undefined && ctx.day - last < COUP_INTERVAL) return;
-    this.coupConsidered.set(band.id, ctx.day);
-
-    const free = members.filter(m => m.captiveOf === null);
-    const faction = conspiracyAgainst(king.id, free, ctx.relationships);
-    if (!faction || faction.memberIds.length < COUP_QUORUM) return;
-    const plotters = members.filter(m => faction.memberIds.includes(m.id));
-    const instigator = plotters.find(m => m.id === faction.instigatorId);
-    if (!instigator || instigator.isPlayer) return;
-    telemetry.count('coup_attempted');
-    const loyal = [king, ...loyalistsOf(king, members, new Set(faction.memberIds))];
-
-    if (fightOf(plotters) > fightOf(loyal)) {
-      this.chiefByBand.set(band.id, instigator.id);
-      band.chiefId = instigator.id;
-      band.chiefSince = ctx.day;
-      telemetry.count('chief_chosen');
-      telemetry.count('coup_won');
-      const text = t('seized the rule of the {band} from {name}', { band: band.name, name: king.name });
-      instigator.chronicle.push({ tick: ctx.tick, ageDays: instigator.age, text, kind: 'milestone' });
-      king.chronicle.push({
-        tick: ctx.tick, ageDays: king.age,
-        text: t('was overthrown by {name}', { name: instigator.name }), kind: 'suffered',
-      });
-      ctx.onInsight(instigator, text, 'gain');
-    } else {
-      telemetry.count('coup_failed');
-      instigator.chronicle.push({
-        tick: ctx.tick, ageDays: instigator.age,
-        text: t('plotted against {name}, and was found out', { name: king.name }), kind: 'did',
-      });
-      ctx.onInsight(instigator, t('plotted against {name}, and was found out', { name: king.name }), 'setback');
-      ctx.onExile(instigator, band, faction.memberIds.length);
-    }
+    considerPoliticalCoup(band, members, ctx, this.chiefByBand, this.coupConsidered);
   }
 
-  // -------------------------------------------------------------------------
-  // Rebellion
-  // -------------------------------------------------------------------------
-
-  /**
-   * Whether anyone in the band resents the chief enough to act on it.
-   *
-   * Reuses `considerExile`'s shape — a quorum of people with an opinion at
-   * all, measured against a threshold — but not its statistic. Exile asks for
-   * the *average* opinion of a suspect, and that question has an answer here
-   * too, but the answer is always comfortably positive: see
-   * `REBELLION_THRESHOLD`'s comment for why a chief's average regard is the
-   * wrong thing to gate on. This asks instead whether the single most
-   * aggrieved member hates the chief enough, and even then crossing the
-   * threshold does not itself cause anything — `defiance` below is what makes
-   * this rare rather than a formality.
-   */
   private considerRebellion(band: Band, members: Person[], ctx: BandContext): void {
-    if (members.length < REBELLION_QUORUM + 1) return;
-    const chiefId = this.chiefByBand.get(band.id);
-    if (chiefId === undefined) return;
-    const chief = members.find(m => m.id === chiefId);
-    if (!chief) return;
-
-    let voices = 0;
-    let worst: Person | null = null;
-    let worstOpinion = Infinity;
-    for (const member of members) {
-      // M11 phase 15d: a captive's hatred of the chief who holds them is not
-      // a voice in the band's politics — it is what `escape` is for.
-      if (member.id === chiefId || member.isChild || member.captiveOf !== null) continue;
-      const opinion = ctx.relationships.peek(member.id, chiefId)
-        ? ctx.relationships.opinion(member.id, chiefId)
-        : null;
-      if (opinion === null) continue;
-      voices++;
-      if (opinion < worstOpinion) {
-        worstOpinion = opinion;
-        worst = member;
-      }
-    }
-    if (voices < REBELLION_QUORUM || !worst) return;
-    if (worstOpinion > REBELLION_THRESHOLD) return;
-
-    const grievance = Math.max(0, -worstOpinion) / 100;
-    const defiance = grievance * (1 - worst.traits.loyalty);
-    if (ctx.rng.next() > defiance) return;
-
-    // Three rising outcomes. Public refusal is the common, cheap one; leaving
-    // is rarer and costs the band a member; challenging for the chiefdom
-    // outright is the rarest and the only one that can actually change who
-    // leads.
-    const roll = ctx.rng.next();
-    if (roll < 0.5) this.refuseChief(worst, chief, ctx);
-    else if (roll < 0.85) this.leaveOverChief(worst, band, chief, ctx);
-    else this.challengeChief(worst, chief, band, members, ctx);
-  }
-
-  /** Public defiance: no mechanical change beyond how it sours the record. */
-  private refuseChief(rebel: Person, chief: Person, ctx: BandContext): void {
-    telemetry.count('rebellion_refused');
-    rebel.chronicle.push({
-      tick: ctx.tick,
-      ageDays: rebel.age,
-      text: t('openly refused to answer to {name} any longer', { name: chief.name }),
-      kind: 'did',
-    });
-    // Louder than an ordinary refused order: this is a stand taken in front of
-    // the whole band, not one request declined in private.
-    ctx.relationships.addDeed(rebel.id, chief.id, -6, ctx.tick);
-    ctx.onInsight(rebel, t('defied {name} openly', { name: chief.name }), 'setback');
-  }
-
-  /** Rather than go on answering to a chief they cannot stand, they leave. */
-  private leaveOverChief(rebel: Person, band: Band, chief: Person, ctx: BandContext): void {
-    telemetry.count('rebellion_left');
-    rebel.chronicle.push({
-      tick: ctx.tick,
-      ageDays: rebel.age,
-      text: t('left the {band} rather than answer to {name}', { band: band.name, name: chief.name }),
-      kind: 'did',
-    });
-    ctx.leaveBand(rebel);
-    ctx.onInsight(rebel, t('left rather than answer to {name}', { name: chief.name }), 'setback');
-  }
-
-  /**
-   * A public bid for the chiefdom, decided by the same regard `chooseChief`
-   * would use if it ran again today.
-   *
-   * Not a fight: a challenge that only ever came down to `fight` skill would
-   * make persuasion and years of standing worthless the moment somebody
-   * younger and stronger showed up, and the chief who has held a band's
-   * loyalty for a decade would lose it to whoever can hit hardest.
-   */
-  private challengeChief(
-    rebel: Person, chief: Person, band: Band, members: Person[], ctx: BandContext
-  ): void {
-    const challengerScore = this.standingScore(rebel, band, members, ctx);
-    const chiefScore = this.standingScore(chief, band, members, ctx);
-
-    if (challengerScore > chiefScore) {
-      this.chiefByBand.set(band.id, rebel.id);
-      band.chiefId = rebel.id;
-      band.chiefSince = ctx.day;
-      telemetry.count('chief_chosen');
-      telemetry.count('rebellion_challenge_won');
-      rebel.chronicle.push({
-        tick: ctx.tick, ageDays: rebel.age,
-        text: t('challenged {name} for the chiefdom and won', { name: chief.name }),
-        kind: 'milestone',
-      });
-      chief.chronicle.push({
-        tick: ctx.tick, ageDays: chief.age,
-        text: t('was deposed by {name}', { name: rebel.name }),
-        kind: 'suffered',
-      });
-      ctx.onInsight(rebel, t("became chief in {name}'s place", { name: chief.name }), 'gain');
-    } else {
-      telemetry.count('rebellion_challenge_lost');
-      rebel.chronicle.push({
-        tick: ctx.tick, ageDays: rebel.age,
-        text: t('challenged {name} for the chiefdom and lost', { name: chief.name }),
-        kind: 'did',
-      });
-      // Losing a public bid for leadership costs standing beyond an ordinary
-      // refusal: everyone just watched it happen.
-      ctx.relationships.addDeed(rebel.id, chief.id, -8, ctx.tick);
-      ctx.onInsight(rebel, t('lost a bid to replace {name}', { name: chief.name }), 'setback');
-    }
+    considerPoliticalRebellion(band, members, ctx, this.chiefByBand, candidate => this.standingScore(candidate, band, members, ctx));
   }
 
   // -------------------------------------------------------------------------
@@ -1354,122 +821,16 @@ export class BandSystem {
     planBuildings(band, members, ctx, this.chiefByBand, this.siteProgress);
   }
 
-  /**
-   * The chief puts people on the unfinished work — and, once the band has a
-   * shape, so do the heads of its houses.
-   *
-   * This is where authority stops being a number in a panel. A chief who is
-   * liked gets a hut built; one who is merely tolerated is refused to their
-   * face and has to do it themselves. Only a couple of people a day each, and
-   * only ones with nothing pressing, so being led feels like direction rather
-   * than possession.
-   *
-   * **M9.5 phase 4d: the middle rank has to have somewhere to happen.** The
-   * rank term in `standingOver` would otherwise be reachable only by the
-   * player: the chief was the one and only order-giver anywhere in the
-   * simulation, and a chief is covered by `isChief`, never by rank. A term in
-   * an authority table that no NPC can ever exercise is declared-but-inert
-   * content wearing a different hat. So a head of a house who understands
-   * `chiefdom` directs work too — fewer people than the chief, and always
-   * after the chief has had their pick, because the shape is a pyramid and not
-   * a committee.
-   */
   private directWork(band: Band, members: Person[], ctx: BandContext): void {
-    const chiefId = this.chiefByBand.get(band.id);
-    if (chiefId === undefined) return;
-    const chief = members.find(m => m.id === chiefId);
-    if (!chief) return;
-
-    const sites = ctx.buildings.filter(b => b.ownerBandId === band.id && !b.complete &&
-      (b.sponsorId === chief.id || b.backers.includes(chief.id)));
-    if (sites.length === 0) return;
-
-    let directed = this.directTo(chief, sites[0]!, members, ctx, CHIEF_DIRECTS);
-
-    // Heads take the *other* site where there is one, and only fall back to
-    // the chief's when there is not. Measured, not guessed: sending everybody
-    // to one site put `walkers-do-not-grind` on `labour` at 10.0 stuck ticks
-    // per thousand against a threshold of 5 — six people converging on one
-    // half-built hut jostle each other at the door, which reads on screen as
-    // being stuck and is precisely what that check was written to catch.
-    // `MAX_SITES` is 2, so a band with work to spare has somewhere else to
-    // send them, and a head running their own project is truer to the rank
-    // than a head fetching for the chief's.
-    let next = sites.length > 1 ? 1 : 0;
-    for (const member of members) {
-      if (directed >= BAND_DIRECTS_PER_DAY) break;
-      if (member.id === chief.id || member.isChild) continue;
-      if (techPower(member, 'chiefdom') <= 0) continue;
-      const household = member.householdId === null
-        ? undefined
-        : ctx.householdsById.get(member.householdId);
-      if (!household || household.headId !== member.id || household.bandId !== band.id) continue;
-      directed += this.directTo(member, sites[next]!, members, ctx, HEAD_DIRECTS);
-      next = (next + 1) % sites.length;
-    }
+    directBandWork(band, members, ctx, this.chiefByBand.get(band.id));
   }
 
-  /**
-   * One person putting up to `limit` idle bandmates on a site. Returns how
-   * many orders stuck.
-   *
-   * Extracted from `directWork` when phase 4d gave it a second caller, rather
-   * than copied: the four conditions below are the ones that keep an order
-   * from being a death sentence, and two copies of them would have drifted the
-   * first time one was adjusted.
-   */
-  private directTo(
-    leader: Person, site: Building, members: Person[], ctx: BandContext, limit: number
-  ): number {
-    let directed = 0;
-    for (const member of members) {
-      if (directed >= limit) break;
-      if (!this.fitForOrders(leader, member)) continue;
-
-      // Ground to be moved is worked with the earth verbs, and only by a hand
-      // that has something to move it with: an order nobody can carry out would
-      // be refused to the leader's face for no reason of the member's.
-      const dig = site.earth !== null && !site.earthDone;
-      if (dig && earthworkWorkRefusal(member, site)) continue;
-      const action = site.def.earthwork ? site.def.earthwork.kind
-        : dig ? 'dig' : site.materialsReady ? 'build' : 'haul';
-      if (ctx.command(leader, member, action, { buildingId: site.id })) directed++;
-    }
-    return directed;
-  }
-
-  /**
-   * Whether somebody is in a state to be given an order at all, before any
-   * question of whether they would obey it.
-   *
-   * These are the conditions that keep an order from being a death sentence,
-   * and they were `directTo`'s until `considerRaid` needed exactly the same
-   * four. Extracted rather than copied for the reason `AGENTS.md` gives:
-   * needing to be within earshot, not already under orders, not a child and
-   * not already in trouble are one idea, and two copies of it would drift the
-   * first time one was adjusted — which, for a raid, would mean a chief
-   * sending a thirsty man sixty tiles into a rival camp because somebody
-   * retuned the building numbers and not these.
-   */
   private fitForOrders(leader: Person, member: Person): boolean {
-    if (member.id === leader.id || member.isChild) return false;
-    if (member.order !== null) return false;
-    if (!this.fitToTravel(member)) return false;
-    return leader.distanceTo(member) <= 24;
+    return fitForOrders(leader, member);
   }
 
-  /**
-   * Nobody is sent anywhere while they are hungry, thirsty or cold; an order
-   * that would kill the person obeying it is not authority, it is a bug.
-   *
-   * Split out of `fitForOrders` because a chief sending themselves is the one
-   * caller that has to skip every *other* condition in it — they are their own
-   * leader, they are standing where they are standing — and must not skip this
-   * one. A chief who walks sixty tiles into a rival camp on an empty stomach
-   * is the same bug with a hat on.
-   */
   private fitToTravel(person: Person): boolean {
-    return person.needs.hunger <= 45 && person.needs.thirst <= 40 && person.needs.cold <= 45;
+    return fitToTravel(person);
   }
 
   // -------------------------------------------------------------------------

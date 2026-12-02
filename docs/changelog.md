@@ -1,3 +1,18 @@
+## 2026-12-02 — M16 #95 M2 — extract ordinary leadership and political succession/challenges (no gameplay change)
+
+- BandLeadership owns ordinary election and the existing standing calculation. BandPoliticalLeadership owns the existing royal-day observation, royal succession, rebellion and coup logic. Election and political challenge share the same standing callback. Preserve the incumbent term check, succession short circuit, all three leadership-map/band-field mutations, daily order, cooldown bookkeeping, exact RNG calls, chronicle/i18n/telemetry and exile/leave callbacks. BandSystem remains owner of the persisted maps; no new state, gameplay, switches, alpha version or baselines.
+- Independent mechanical slice on `3dd17dd8` (#97 integrated). Existing leadership, polity, authority, replay and full CI required; no local execution. Reconcile with #96/#98/#99 before integrating. The explicit political hook is not yet a toggle.
+
+## 2026-12-02 — M16 #95 M2 — extract band political dues (no gameplay change)
+
+- Move the existing tax levy and tributary payment rules to BandPoliticalDues, with narrow levy/tribute contexts and shared travel eligibility supplied by BandSystem. Preserve treasury and household selection, amounts, due-day bookkeeping, bearers, physical `render` orders, authority callbacks, resentment, event counters and daily call order. BandSystem remains owner of the persisted tribute-paid map; no extra state, switches, RNG, version or baseline changes.
+- Independent mechanical slice on `3dd17dd8` (construction extraction #97 integrated); revalidate exact candidate with existing polity, authority, replay and full CI. Reconcile with #96/#98 before integrating; no local execution.
+
+## 2026-12-02 — M16 #95 M2 — extract band work direction and shared order eligibility (no gameplay change)
+
+- Extract the daily construction-order policy into BandWorkDirection, using a narrow context and the existing chief ID. Keep sponsor/backer checks, household hierarchy, order limits, selection order, earthwork refusals and command callbacks unchanged. Extract the existing needs/earshot/order eligibility predicates into BandOrderEligibility; construction, tribute and raid paths keep the same checks and thresholds. No new state, RNG, switches, gameplay, version or baseline changes.
+- Independent mechanical slice on `f5f4ed4a`; verify full existing CI, including construction/authority/raid coverage and pinned full-profile checkpoints before integration. No local execution; reconcile #97/#96 against latest master.
+
 ## 2026-12-02 — M16 0.16.52-alpha — modularización: primer corte vertical de trueque local (#95)
 
 - Decisión del propietario: separar mecanismos básicos de sistemas avanzados en PR pequeñas y con paridad. Extiende D-21/R15 sin modificar la simulación por defecto ni las baselines.
