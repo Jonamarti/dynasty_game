@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — separar titularidad territorial de diplomacia
+
+- Extrae BandTerritory.markBandTerritory y TERRITORY_RADIUS; conserva el export previo de BandSystem para todos sus consumidores. Mismos adultos elegibles, conocimiento de marking, radio, celda y orden de inserción, misma propiedad band.claimedCells, telemetría y ausencia de RNG. No modifica permisos, propiedad, huellas históricas ni hostilidad diplomática.
+- Corte separado de la asignación de oficios dentro de esta candidata residual; BandSystem 1248 → 1219 líneas, método daily idéntico. Casos existentes territory.test.ts, property.test.ts, m16-outdoor-furniture-territory.test.ts y CI completo/R13 pendientes; no ejecución local ni cambios de versión, switches o baseline.
+
 ## 2026-12-02 — M16 #95 M2 — separar asignación de trabajos
 
 - Extrae BandJobAssignment.assignBandJobs y la comprobación de soldados mantenidos por templo. Conserva tecnologías, selección por menor número de empleados, orden de JOB_IDS, filtros de parcelas y guardias, límite de soldados y llamada a Simulation.assignJob (misma autoridad/RNG). No desactivar la asignación ordinaria al aislar instituciones militares.

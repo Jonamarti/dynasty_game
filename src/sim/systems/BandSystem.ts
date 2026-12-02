@@ -47,7 +47,7 @@ import { t } from '../../i18n/i18n.ts';
 import type { Sightings } from '../social/Fear.ts';
 import type { JourneyPoint } from '../world/Transport.ts';
 import { fearOf } from '../social/Fear.ts';
-import { MAP_CELL } from '../social/BandMaps.ts';
+import { TERRITORY_RADIUS, markBandTerritory } from './BandTerritory.ts';
 import { isFoodKind, RESOURCE_KINDS, type ResourceNode, type ResourceKind } from '../entities/ResourceNode.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { statusPressure } from '../ai/Status.ts';
@@ -80,15 +80,8 @@ const ADOPTION_RADIUS = 30;
 /** An outcast is refused if any member's opinion of them sits below this. */
 const ADOPTION_THRESHOLD = -10;
 
-/**
- * How far from a band's camp a foreign face counts as an intrusion, M11
- * phase 7b's territory engine.
- *
- * Wider than `ADOPTION_RADIUS`: welcoming a wandering outcast is a
- * doorstep-sized question, but a band should notice strangers camped
- * anywhere within sight of home, not only underfoot.
- */
-export const TERRITORY_RADIUS = 40;
+/** Keep the existing public radius import path for readers. */
+export { TERRITORY_RADIUS } from './BandTerritory.ts';
 
 /**
  * How much one foreign person, seen once, at maximum pantry pressure, costs
@@ -1172,30 +1165,8 @@ export class BandSystem {
   // Territory
   // -------------------------------------------------------------------------
 
-  /**
-   * Mark the cells a people can actually see and work from their camp. The
-   * old radius was only a threat heuristic; `marking` turns it into a claim
-   * that later trespass and permission checks can name. A cell is added once,
-   * in member order, so the claim is deterministic and does not consume the
-   * shared planning RNG.
-   */
   private markTerritory(band: Band, members: Person[]): void {
-    if (!members.some(member => !member.isChild && member.captiveOf === null &&
-      member.knownTech.has('marking'))) return;
-    const claimed = band.claimedCells ??= new Set<string>();
-    const points = [{ x: band.homeX, y: band.homeY }, ...members
-      .filter(member => !member.isChild && member.captiveOf === null)
-      .map(member => ({ x: member.x, y: member.y }))];
-    const radiusSq = TERRITORY_RADIUS * TERRITORY_RADIUS;
-    for (const point of points) {
-      if ((point.x - band.homeX) ** 2 + (point.y - band.homeY) ** 2 > radiusSq) continue;
-      const cx = Math.floor(point.x / MAP_CELL);
-      const cy = Math.floor(point.y / MAP_CELL);
-      const key = `${cx},${cy}`;
-      if (claimed.has(key)) continue;
-      claimed.add(key);
-      telemetry.count('territory_cell_claimed');
-    }
+    markBandTerritory(band, members);
   }
 
   /**
