@@ -57,3 +57,7 @@ See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe40
 ## Mechanical extraction: institutional action handlers
 
 `PoliticalDuesAction.ts` executes the already-gated render transport; `JusticeActions.ts` executes complaint/parley and selects the existing grievance. Common action movement, refusal/interruption/finish, module gate and dispatch stay in ActionSystem. Direct personal make_amends, witness observation, eating, physical storage and other transfers remain separate. A future justice module must still gate its actual producers in Brain/ActionCatalog, public orders/commands, committed execution, procedure callbacks, pending verdict APIs and daily docket maintenance; extraction is not yet a switch.
+
+## Mechanical extraction: institutional serf ownership and upkeep
+
+`SerfInstitution.ts` owns the post-capture institutional ownership assignment, extinct-house inheritance and trusted collective revolt. It delegates release through Simulation's existing escape path. Keep physical bind/hold/capture, ordinary captive labour, rescue/ransom, child adoption and individual escape distinct. Before any institutional coercion switch, audit the command refusal predicate, Brain's serf household delivery routing, state writers in life/estate/capture/escape and persistence, and existing law/crown dependencies; do not infer general coercion or all captivity is disabled. No new switch or M2 acceptance.

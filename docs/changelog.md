@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — extract institutional serf ownership and upkeep
+
+- Separate the existing post-capture serf ownership and daily inheritance/revolt into `SerfInstitution.ts`. Preserve the exact law/crown predicate and royalLeadership policy, household fallback, roster order, trust threshold, telemetry, chronicle and canonical escape callback. Simulation retains capture, bound state, individual escape, rescue, ransom, child adoption, ordinary captive orders and all public entry guards. No new switch, state, RNG, behavior or alpha increment.
+- Independent mechanical slice, Simulation.ts 7484 → 7443 lines. Extracted blocks identical in #117. Three focused fixtures for law/crown/child eligibility, fallback/inheritance and actual trust quorum versus ordinary captivity; registered fast. Existing captivity/polity/royal tests retained. Full exact CI/R13 pending, no local execution.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de monarquía y fronteras institucionales
 
 - #109 integrada en `f84ef4f59bcd2e27db552be43f88f42994aa8b99`: [2583 aprobadas/1 omitida, CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923539) y [runtime fijado](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923605), 3/3 huellas exactas. #105–108 constan fusionadas. BandSystem 375 líneas.
