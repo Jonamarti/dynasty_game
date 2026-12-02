@@ -37,3 +37,7 @@ Rutas: [Simulation.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150b
 - Revisar restauración de checkpoint y ledgers, transferencias, acción comprometida/preexistente y perfil raíz rechazado; no inventar campos o migraciones antiguas.
 - Definir dependencias de gobierno/diplomacia/incursión, decidir qué efectos ordinarios de standing permanecen. Registrar solo módulos con gates ejecutables completos y fixtures on/off positivos/negativos.
 - Mantener M3–M7 y las correcciones funcionales #93 independientes. No alterar probabilidades, balance, baselines, RNG ni runtime.
+
+## Mechanical extraction: institutional action handlers
+
+`PoliticalDuesAction.ts` executes the already-gated render transport; `JusticeActions.ts` executes complaint/parley and selects the existing grievance. Common action movement, refusal/interruption/finish, module gate and dispatch stay in ActionSystem. Direct personal make_amends, witness observation, eating, physical storage and other transfers remain separate. A future justice module must still gate its actual producers in Brain/ActionCatalog, public orders/commands, committed execution, procedure callbacks, pending verdict APIs and daily docket maintenance; extraction is not yet a switch.

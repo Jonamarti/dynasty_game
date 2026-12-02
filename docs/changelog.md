@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — extract institutional action handlers
+
+- Move the two-stage mandatory render action to PoliticalDuesAction.ts, and complaint/parley (including the existing grievance selection helper) to JusticeActions.ts. Re-export worstGrievance from its original ActionSystem path. The shared executor still owns module gating, dispatch, movement, timing interruptions, refusal, work/finish and all other verbs; no second executor or new state. Preserve calls, quantity/garment transfer arithmetic, testimony callbacks, telemetry, action timers, order and reasons.
+- Control `f84ef4f59bcd2e27db552be43f88f42994aa8b99`; ActionSystem blob matches #110 exactly. ActionSystem.ts 7454 → 7315 lines. Existing political-dues-modules, justice, amends and polity tests plus exact full CI/pinned references required. No local execution, new switch, RNG, baseline, threshold, behavior or version change. Reconcile with #110–112 after validation; M0/M2 remain open.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de logística, afiliación y cargas fiscales
 
 - Candidatas independientes #105, #106 y #107: 2575 pruebas aprobadas, 1 omitida, 4/4 matrices, 4/4 E2E, compilación y runtime fijado verdes; [#105](https://github.com/Jonamarti/dynasty_game/actions/runs/46894990932), [#106](https://github.com/Jonamarti/dynasty_game/actions/runs/46895219345), [#107](https://github.com/Jonamarti/dynasty_game/actions/runs/46895584509). #108: [2583 aprobadas](https://github.com/Jonamarti/dynasty_game/actions/runs/46897992346), incluidas las ocho nuevas de `politicalDues`, 1 omitida, 4/4 matrices, 4/4 E2E, build, [tres huellas iguales en Node 22.23.3](https://github.com/Jonamarti/dynasty_game/actions/runs/46897992506).

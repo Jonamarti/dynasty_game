@@ -107,9 +107,12 @@ import { fightingPower } from '../social/Vulnerability.ts';
 import { CORRECT_TICKS, CORRECTION_STEP, hadItComing } from '../social/Restraint.ts';
 import {
   incur, debtTo, settleDebt, offerFor, acceptance, OFFER_AT_LEAST, THREAT_WORTH, ASSAULT_WORTH,
-  AMENDS_TICKS, type Grievance,
+  AMENDS_TICKS,
 } from '../social/Amends.ts';
-import { COMPLAIN_TICKS, PARLEY_TICKS, type Case } from '../social/Justice.ts';
+import type { Case } from '../social/Justice.ts';
+import { executePoliticalRender } from './PoliticalDuesAction.ts';
+import { executeComplaint, executeParley, type JusticeActionServices } from './JusticeActions.ts';
+export { worstGrievance } from './JusticeActions.ts';
 import type { EventType } from '../social/Events.ts';
 import { t, aNoun, genderOfNoun } from '../../i18n/i18n.ts';
 import { noteWorkOutcome } from '../core/Mood.ts';
@@ -3873,69 +3876,13 @@ export class ActionSystem {
     else this.finish(person);
   }
 
-  /**
-   * Carrying a household's due to the temple — M15 phase 38b, `taxation`.
-   *
-   * Two legs. The first takes the due: out of the bearer's own hands when the
-   * order names no building, or out of the household's home store when it
-   * does (as much of `targetItemId` as was asked and as the hands will hold).
-   * The second walks it to the temple and puts it in. Walking only, no long
-   * work, so no interruption check beyond the walk's own; what is in hand when
-   * an interruption comes stays in hand, and is the household's again.
-   */
+  /** Mandatory dues use the same physical movement, refusal and finish paths as before. */
   private doRender(person: Person, ctx: ActionContext): void {
-    if (person.renderTo === null) {
-      // A tribute names its overlord's store; a tax goes to the band's own temple.
-      const templeId = person.renderInto ?? ctx.templeByBand?.get(person.bandId);
-      const temple = templeId === undefined ? null : ctx.buildingsById.get(templeId) ?? null;
-      if (!temple || !isLarder(temple)) {
-        this.abandon(person, 'no_temple', ctx);
-        return;
-      }
-      const itemId = person.targetItemId;
-      const wanted = person.targetItemCount ?? 1;
-      let taken = 0;
-      let garmentUnitIds: string[] | undefined;
-      if (itemId !== null && person.targetBuildingId === null) {
-        taken = Math.min(wanted, person.inventory.count(itemId));
-        if (ITEMS[itemId]?.garment) {
-          garmentUnitIds = person.inventory.garmentUnitsOf(itemId).slice(0, taken).map(unit => unit.unitId);
-        }
-      } else if (itemId !== null) {
-        const home = this.reachBuilding(person, ctx, { ok: isLarder, reason: 'nothing_to_render' });
-        if (!home) return;
-        const room = Math.max(0, itemCapacityFor(person, ctx.carry, itemId) - person.inventory.count(itemId));
-        const before = ITEMS[itemId]?.garment
-          ? new Set(person.inventory.garmentUnitsOf(itemId).map(unit => unit.unitId))
-          : null;
-        taken = home.store.transferTo(person.inventory, itemId, Math.min(wanted, room));
-        if (before) {
-          garmentUnitIds = person.inventory.garmentUnitsOf(itemId)
-            .filter(unit => !before.has(unit.unitId)).slice(0, taken).map(unit => unit.unitId);
-        }
-      }
-      if (taken <= 0 || itemId === null) {
-        this.abandon(person, 'nothing_to_render', ctx);
-        return;
-      }
-      person.renderGoods = { itemId, count: taken, ...(garmentUnitIds ? { garmentUnitIds } : {}) };
-      person.renderTo = temple.id;
-      person.targetBuildingId = temple.id;
-      return;
-    }
-    const temple = this.reachBuilding(person, ctx, { ok: isLarder, reason: 'no_temple' });
-    if (!temple) return;
-    const goods = person.renderGoods;
-    const paid = goods
-      ? temple.accept(person.inventory, goods.itemId, goods.count, goods.garmentUnitIds)
-      : 0;
-    if (paid <= 0) {
-      this.abandon(person, 'store_full', ctx);
-      return;
-    }
-    reconcileCarry(person, ctx.carry, ctx.dropAt);
-    telemetry.count(person.renderInto !== null ? 'tribute_delivered' : 'tax_collected', paid);
-    this.finish(person);
+    executePoliticalRender(person, ctx, {
+      reachBuilding: requirement => this.reachBuilding(person, ctx, requirement),
+      abandon: reason => this.abandon(person, reason, ctx),
+      finish: () => this.finish(person),
+    });
   }
 
   /**
@@ -6508,82 +6455,21 @@ export class ActionSystem {
     this.finishSocial(person, ctx.tick);
   }
 
-  /**
-   * Taking something to the chief — M12 phase 2b. Either a wrong done to this
-   * person that nobody has put right, or a demand another people's chief put
-   * to them to carry home; the demand first, since it is not theirs to sit on.
-   * Walk up, say it, and hear what the chief makes of it — the verdict is
-   * `Simulation.hearComplaint`'s, and comes back as the reason this ended.
-   */
-  private doComplain(person: Person, ctx: ActionContext): void {
-    const chief = this.approach(person, ctx);
-    if (!chief) return;
-    if (ctx.chiefByBand.get(person.bandId) !== chief.id) {
-      this.abandon(person, 'not_the_chief', ctx);
-      return;
-    }
-    const told = person.carriedDemand ?? caseOf(person, worstGrievance(person));
-    if (!told) {
-      this.abandon(person, 'nothing_to_complain_of', ctx);
-      return;
-    }
-
-    if (person.actionTimer <= 0) {
-      person.actionTimer = COMPLAIN_TICKS;
-      return;
-    }
-    person.actionTimer--;
-    if (person.actionTimer > 0) {
-      const stopped = this.interruption(person, ctx, { ignoreLaden: true });
-      if (stopped) this.stop(person, stopped, ctx, 'complaint_');
-      return;
-    }
-
-    if (person.carriedDemand) {
-      person.carriedDemand = null;
-      telemetry.count('demand_carried_heard');
-    } else {
-      const grievance = person.grievances.find(g => g.againstId === told.accusedId);
-      if (grievance) grievance.lodged = true;
-      // Keep the phase-1 check's numerator to a victim telling their own
-      // chief. A demand brought home after a parley reaches a chief too, but
-      // it is a different route and must not count as a victim complaint.
-      telemetry.count('complaint_grievance_heard');
-    }
-    const outcome = ctx.onComplaint(person, chief, told);
-    telemetry.count('complaint_heard');
-    this.stop(person, outcome, ctx, 'complaint_');
+  private justiceActionServices(person: Person, ctx: ActionContext): JusticeActionServices {
+    return {
+      approach: () => this.approach(person, ctx),
+      abandon: reason => this.abandon(person, reason, ctx),
+      interruption: () => this.interruption(person, ctx, { ignoreLaden: true }),
+      stop: (reason, prefix) => this.stop(person, reason, ctx, prefix),
+    };
   }
 
-  /**
-   * A chief putting a wrong done to their people to somebody of the people
-   * who did it — M12 phase 2b. Whoever of them is at hand: their chief if
-   * possible, and anybody else to carry it home if not.
-   */
+  private doComplain(person: Person, ctx: ActionContext): void {
+    executeComplaint(person, ctx, this.justiceActionServices(person, ctx));
+  }
+
   private doParley(person: Person, ctx: ActionContext): void {
-    const envoy = this.approach(person, ctx);
-    if (!envoy) return;
-    const index = person.docket.findIndex(c => c.accusedBandId === envoy.bandId);
-    if (index < 0) {
-      this.abandon(person, 'no_case_against_them', ctx);
-      return;
-    }
-
-    if (person.actionTimer <= 0) {
-      person.actionTimer = PARLEY_TICKS;
-      return;
-    }
-    person.actionTimer--;
-    if (person.actionTimer > 0) {
-      const stopped = this.interruption(person, ctx, { ignoreLaden: true });
-      if (stopped) this.stop(person, stopped, ctx, 'parley_');
-      return;
-    }
-
-    const [told] = person.docket.splice(index, 1);
-    const outcome = ctx.onParley(person, envoy, told!);
-    telemetry.count('parley_held');
-    this.stop(person, outcome, ctx, 'parley_');
+    executeParley(person, ctx, this.justiceActionServices(person, ctx));
   }
 
   /**
@@ -7426,28 +7312,3 @@ export class ActionSystem {
   }
 }
 
-/**
- * The grievance somebody most wants put right, M12 phase 2b: not yet taken to
- * the chief, the worst kind of wrong first and the latest of those.
- */
-export function worstGrievance(person: Person): Grievance | null {
-  const rank: Record<Grievance['kind'], number> = { theft: 1, threaten: 2, assault: 3 };
-  let best: Grievance | null = null;
-  for (const g of person.grievances) {
-    if (g.lodged) continue;
-    if (!best || rank[g.kind] > rank[best.kind] || (rank[g.kind] === rank[best.kind] && g.tick > best.tick)) {
-      best = g;
-    }
-  }
-  return best;
-}
-
-/** A grievance as a case put to a chief. */
-function caseOf(person: Person, grievance: Grievance | null): Case | null {
-  if (!grievance) return null;
-  return {
-    plaintiffId: person.id, plaintiffBandId: person.bandId,
-    accusedId: grievance.againstId, accusedBandId: grievance.againstBandId,
-    kind: grievance.kind, tick: grievance.tick,
-  };
-}
