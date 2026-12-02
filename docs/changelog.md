@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — separar asignación de trabajos
+
+- Extrae BandJobAssignment.assignBandJobs y la comprobación de soldados mantenidos por templo. Conserva tecnologías, selección por menor número de empleados, orden de JOB_IDS, filtros de parcelas y guardias, límite de soldados y llamada a Simulation.assignJob (misma autoridad/RNG). No desactivar la asignación ordinaria al aislar instituciones militares.
+- Extracción mecánica independiente sobre master `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`, bloque idéntico en #104; BandSystem 1322 → 1248 líneas. Daily idéntico; no se añade interruptor, estado, versión, probabilidades ni cambios de baseline. Cobertura existente band.test.ts (asignación), defence.test.ts y polity.test.ts (guardias/soldados); CI conjunto pendiente, sin ejecución local.
+
 ## 2026-12-02 — M16 #95 M2 — extract ordinary leadership and political succession/challenges (no gameplay change)
 
 - BandLeadership owns ordinary election and the existing standing calculation. BandPoliticalLeadership owns the existing royal-day observation, royal succession, rebellion and coup logic. Election and political challenge share the same standing callback. Preserve the incumbent term check, succession short circuit, all three leadership-map/band-field mutations, daily order, cooldown bookkeeping, exact RNG calls, chronicle/i18n/telemetry and exile/leave callbacks. BandSystem remains owner of the persisted maps; no new state, gameplay, switches, alpha version or baselines.
