@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — extract institutional justice AI scoring
+
+- Separate complain/parley scoring from Brain into InstitutionalJusticeScoring.ts, leaving interpersonal amends, child correction, personal peace offering, choice RNG, order weighting, candidate selection/tie policy and actual action execution unchanged. Use the same neighbour list and existing score/need/proximity/pickBest callbacks at the original call position, same telemetry and numeric expression order. No new gate, state, RNG, threshold, behavior, version or baseline change.
+- Independent on master `f84ef4f59bcd2e27db552be43f88f42994aa8b99`; Brain blob identical in #115. Brain.ts 5512 → 5472 lines. Two focused boundary tests for grievance age/opinion/need, lodged cases and carried demand/parley order/preference, plus existing full CI and pinned runtime required. No local execution. M0/M2 remain open.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de logística, afiliación y cargas fiscales
 
 - Candidatas independientes #105, #106 y #107: 2575 pruebas aprobadas, 1 omitida, 4/4 matrices, 4/4 E2E, compilación y runtime fijado verdes; [#105](https://github.com/Jonamarti/dynasty_game/actions/runs/46894990932), [#106](https://github.com/Jonamarti/dynasty_game/actions/runs/46895219345), [#107](https://github.com/Jonamarti/dynasty_game/actions/runs/46895584509). #108: [2583 aprobadas](https://github.com/Jonamarti/dynasty_game/actions/runs/46897992346), incluidas las ocho nuevas de `politicalDues`, 1 omitida, 4/4 matrices, 4/4 E2E, build, [tres huellas iguales en Node 22.23.3](https://github.com/Jonamarti/dynasty_game/actions/runs/46897992506).

@@ -37,3 +37,7 @@ Rutas: [Simulation.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150b
 - Revisar restauración de checkpoint y ledgers, transferencias, acción comprometida/preexistente y perfil raíz rechazado; no inventar campos o migraciones antiguas.
 - Definir dependencias de gobierno/diplomacia/incursión, decidir qué efectos ordinarios de standing permanecen. Registrar solo módulos con gates ejecutables completos y fixtures on/off positivos/negativos.
 - Mantener M3–M7 y las correcciones funcionales #93 independientes. No alterar probabilidades, balance, baselines, RNG ni runtime.
+
+## Mechanical extraction: institutional justice scoring
+
+`InstitutionalJusticeScoring.ts` owns the existing complaint/parley opportunity generation, distinct from direct amends and personal peacemaking. Brain still owns its neighbour discovery, shared weighting, deterministic candidate ranking, score ordering, choice RNG and final action dispatch. This is not a switch. Combined with JusticeProcedures and JusticeActions, the institutional justice boundaries are now visible at score, execution and effect layers; catalog/public entries, persisted dockets and daily producers still need explicit audit and positive/negative gate fixtures before registration.
