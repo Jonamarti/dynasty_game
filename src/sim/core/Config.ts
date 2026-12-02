@@ -737,8 +737,12 @@ export function makeConfig(overrides: DeepPartial<SimConfig> = {}): SimConfig {
   } as SimConfig;
 }
 
-export type DeepPartial<T> = T extends readonly (infer U)[]
+// Preserve array mutability: a normalized readonly module list must also
+// be a valid input when an existing SimConfig is reused as overrides.
+export type DeepPartial<T> = T extends (infer U)[]
   ? DeepPartial<U>[]
-  : T extends object
-    ? { [K in keyof T]?: DeepPartial<T[K]> }
-    : T;
+  : T extends readonly (infer U)[]
+    ? readonly DeepPartial<U>[]
+    : T extends object
+      ? { [K in keyof T]?: DeepPartial<T[K]> }
+      : T;
