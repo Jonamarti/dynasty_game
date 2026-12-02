@@ -57,3 +57,7 @@ See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe40
 ## Mechanical extraction: institutional action handlers
 
 `PoliticalDuesAction.ts` executes the already-gated render transport; `JusticeActions.ts` executes complaint/parley and selects the existing grievance. Common action movement, refusal/interruption/finish, module gate and dispatch stay in ActionSystem. Direct personal make_amends, witness observation, eating, physical storage and other transfers remain separate. A future justice module must still gate its actual producers in Brain/ActionCatalog, public orders/commands, committed execution, procedure callbacks, pending verdict APIs and daily docket maintenance; extraction is not yet a switch.
+
+## Mechanical extraction: research lifecycle (preparation only)
+
+`ResearchLifecycle.ts` owns the existing conception, practice settlement, abandoned ideas, trials/proof and refinement. KnowledgeSystem retains daily ordering, situated notice/eligible route readers, observation and teaching, acquisition from records, hearth/conversation lessons and the public advance facade. Person remains the owner of ideas/tech levels. Proof still generates existing food beliefs; do not treat them as optional food access. Before a research ablation, audit ActionSystem ponder/discuss/prototype, Brain/catalog, Person.noteDid practice, record reminders, research effects on techPower, current checkpoints and basic skill/technology learning. No new switch or M4 gate.

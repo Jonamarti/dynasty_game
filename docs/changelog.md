@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 — extract research lifecycle from shared knowledge mechanics
+
+- Move the existing conception, practice settlement, stale idea retirement, prototype trials/proof and refinement to `ResearchLifecycle.ts`. Shared localized technology descriptions move to KnowledgeText. KnowledgeSystem retains its public situated notice/route readers and advance facade, daily per-person order, observation, teaching, record learning, hearth and conversation lessons. The research functions use a bounded clock/RNG/config/insight context; conception calls the same lazy route reader only after the capacity check. Preserve all probabilities, draws, arithmetic, mutation and announcement order, food evidence from proven recipes and existing Person state. No new switch or version increment.
+- Independent preparatory slice, not M4 acceptance: KnowledgeSystem.ts 1029 → 619 lines. Three focused fixtures for practice-before-abandonment, full slots/no route query or RNG, and actual seeded cooking proof including exact draw count and food beliefs. Registered fast. Existing research, synthesis, teaching and knowledge tests remain. Full exact CI/R13 pending, no local execution.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de monarquía y fronteras institucionales
 
 - #109 integrada en `f84ef4f59bcd2e27db552be43f88f42994aa8b99`: [2583 aprobadas/1 omitida, CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923539) y [runtime fijado](https://github.com/Jonamarti/dynasty_game/actions/runs/46901923605), 3/3 huellas exactas. #105–108 constan fusionadas. BandSystem 375 líneas.
