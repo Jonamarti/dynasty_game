@@ -28,7 +28,7 @@ import { SpatialHash } from './SpatialHash.ts';
 import { telemetry } from './Telemetry.ts';
 import { BODY_PARTS, partWord, poisonDaily, wound, woundsDaily } from '../entities/Body.ts';
 import { makeConfig, type SimConfig, type DeepPartial } from './Config.ts';
-import { actionEnabled, requireFullWorldProfile } from './SimulationModules.ts';
+import { actionEnabled, moduleEnabled, requireFullWorldProfile } from './SimulationModules.ts';
 import { ADULT_YEARS, Person } from '../entities/Person.ts';
 import { IdSpace, type IdSpaceSnapshot } from './IdSpace.ts';
 import { ITEMS, Inventory, type GarmentUnit } from '../entities/Item.ts';
@@ -3461,6 +3461,10 @@ export class Simulation {
   setTaxRate(chief: Person, rate: number): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
+    if (!moduleEnabled('politicalDues', this.config.disabledModules)) {
+      this.lastRefusal = t('This action belongs to a disabled simulation module');
+      return false;
+    }
     const band = this.bands.find(b => b.id === chief.bandId);
     if (!band || this.bandSystem.chiefByBand.get(band.id) !== chief.id) {
       this.lastRefusal = t('only the chief can set the levy');
@@ -3551,6 +3555,10 @@ export class Simulation {
   submit(chief: Person, overlordBandId: number): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
+    if (!moduleEnabled('politicalDues', this.config.disabledModules)) {
+      this.lastRefusal = t('This action belongs to a disabled simulation module');
+      return false;
+    }
     const band = this.bands.find(b => b.id === chief.bandId);
     const overlord = this.bands.find(b => b.id === overlordBandId);
     if (!band || this.bandSystem.chiefByBand.get(band.id) !== chief.id) {
@@ -6344,6 +6352,7 @@ export class Simulation {
       }
 
       this.bandSystem.daily(this.bands, this.people, {
+        disabledModules: this.config.disabledModules,
         relationships: this.relationships,
         authority: (leader, listener, action) => this.standing(leader, listener, action).chance,
         rng: this.forestRng,
