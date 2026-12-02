@@ -37,3 +37,9 @@ Rutas: [Simulation.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150b
 - Revisar restauración de checkpoint y ledgers, transferencias, acción comprometida/preexistente y perfil raíz rechazado; no inventar campos o migraciones antiguas.
 - Definir dependencias de gobierno/diplomacia/incursión, decidir qué efectos ordinarios de standing permanecen. Registrar solo módulos con gates ejecutables completos y fixtures on/off positivos/negativos.
 - Mantener M3–M7 y las correcciones funcionales #93 independientes. No alterar probabilidades, balance, baselines, RNG ni runtime.
+
+## Follow-up 2026-12-02: royal policy candidate (depends on #109)
+
+- `BandLeadership.selectBandChief` calls royal observation and succession at the existing term seam; `BandPoliticalLeadership.considerPoliticalCoup` reads the same royal predicate before cooldown/plot/leadership mutation. Ordinary chief election and ordinary rebellion remain separate.
+- Crown-dependent readers identified directly: `Polity.reignsForLife/governs/civilisationLacks`, `Authority.standingOver`, `BandDiplomacy` stance and submission, `Simulation.takeCaptive/declare/submit/civilisationLacks/authorityContext`, `Hud.foreignRows`. Pass the startup config through those existing contexts rather than deleting technology knowledge. Law-derived government/ownership still active; this is not a switch for law, soldiers, inequality, chiefdom or all authority.
+- GitHub code search returned zero results for known definitions. Direct review of the above and Brain, ActionSystem, SocialSystem, main, WorldState, CompactPerson, CompactAuthority, Hud and selected UI files did not establish exhaustive repo coverage. Remaining audit: all readers/writers outside those inspected, especially compact/offmap, research/tech prerequisites, public entry points for institutional justice, persisted pre-existing state and root profiles. Do not mark M0/M2 complete.

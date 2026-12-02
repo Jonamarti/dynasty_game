@@ -2159,6 +2159,7 @@ export class Simulation {
 
   private authorityContext(): AuthorityContext {
     return {
+      disabledModules: this.config.disabledModules,
       relationships: this.relationships,
       householdsById: this.householdsById,
       buildingsById: this.buildingsById,
@@ -2582,7 +2583,7 @@ export class Simulation {
     // is not merely held but owned — the serf of the household of whoever
     // tied them, or of the chief's if the binder has none.
     const captorChief = captors.chiefId === null ? null : this.peopleById.get(captors.chiefId) ?? null;
-    if (!person.isChild && governs(captorChief)) {
+    if (!person.isChild && governs(captorChief, this.config.disabledModules)) {
       person.serfOf = binder.householdId ?? captorChief?.householdId ?? null;
       if (person.serfOf !== null) {
         telemetry.count('serf_taken');
@@ -3491,7 +3492,7 @@ export class Simulation {
     const under = new Set([bandId, ...this.bandRelations.tributariesOf(bandId)]);
     const adults = this.people.filter(p => p.alive && !p.isChild && under.has(p.bandId));
     const chiefId = this.bandSystem.chiefByBand.get(bandId);
-    return civilisationLacks(adults, chiefId === undefined ? null : this.peopleById.get(chiefId));
+    return civilisationLacks(adults, chiefId === undefined ? null : this.peopleById.get(chiefId), this.config.disabledModules);
   }
 
   /** Whether a band is a civilisation today. See `civilisationLacks`. */
@@ -3519,7 +3520,7 @@ export class Simulation {
       this.lastRefusal = t('only the chief can speak for the band');
       return false;
     }
-    if (!governs(chief)) {
+    if (!governs(chief, this.config.disabledModules)) {
       this.lastRefusal = t('nobody here has a law or a crown that could bind the band to a war or a peace');
       return false;
     }
@@ -3529,7 +3530,7 @@ export class Simulation {
     if (kind === 'peace') {
       const theirChiefId = this.bandSystem.chiefByBand.get(other.id);
       const theirChief = theirChiefId === undefined ? null : this.peopleById.get(theirChiefId) ?? null;
-      if (theirChief && governs(theirChief) && !acceptsPeace(theirChief,
+      if (theirChief && governs(theirChief, this.config.disabledModules) && !acceptsPeace(theirChief,
         this.bandRelations.standing(band.id, other.id))) {
         this.lastRefusal = t('the {band} will not hear of peace', { band: other.name });
         telemetry.count('peace_refused');
@@ -3570,7 +3571,7 @@ export class Simulation {
       return false;
     }
     const theirChiefId = this.bandSystem.chiefByBand.get(overlord.id);
-    if (!governs(theirChiefId === undefined ? null : this.peopleById.get(theirChiefId))) {
+    if (!governs(theirChiefId === undefined ? null : this.peopleById.get(theirChiefId), this.config.disabledModules)) {
       this.lastRefusal = t('the {band} have no government to take a tribute', { band: overlord.name });
       return false;
     }

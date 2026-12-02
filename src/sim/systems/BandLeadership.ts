@@ -9,7 +9,7 @@ import { t } from '../../i18n/i18n.ts';
 import { observeRoyalIncumbent, resolveRoyalSuccession } from './BandPoliticalLeadership.ts';
 
 type StandingContext = Pick<BandContext, 'day' | 'relationships' | 'householdsById'>;
-type LeadershipContext = StandingContext & Pick<BandContext, 'tick' | 'personById' | 'onInsight'>;
+type LeadershipContext = StandingContext & Pick<BandContext, 'disabledModules' | 'tick' | 'personById' | 'onInsight'>;
 
 /**
  * How much one point of renown above a household's own band average is
@@ -49,7 +49,7 @@ export function selectBandChief(band: Band, members: Person[], ctx: LeadershipCo
   // short term. See `chiefTermDays`.
   // Counted before the term test, so the health report can tell a world
   // with no king from a world whose kings never outlast a term.
-  observeRoyalIncumbent(incumbent);
+  observeRoyalIncumbent(incumbent, ctx.disabledModules);
   if (incumbent && band.chiefSince !== null &&
       ctx.day - band.chiefSince < chiefTermDays(incumbent)) return;
 

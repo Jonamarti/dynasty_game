@@ -21,9 +21,11 @@ import type { RelationshipGraph } from './Relationships.ts';
 import { chiefHoneymoon } from './Leadership.ts';
 import { techPower } from '../knowledge/Tech.ts';
 import { OVERLORD_AUTHORITY, reignsForLife } from './Polity.ts';
+import type { ModuleId } from '../core/SimulationModules.ts';
 import { t } from '../../i18n/i18n.ts';
 
 export interface AuthorityContext {
+  disabledModules?: readonly ModuleId[];
   relationships: RelationshipGraph;
   householdsById: Map<number, Household>;
   /** For `inequalityTerm`'s reading of a household's stored wealth. */
@@ -316,7 +318,7 @@ export function standingOver(
   }
 
   // M15 phase 39d: a king over the people of a band that pays him tribute.
-  if (!isChief && ctx.overlordOf && reignsForLife(leader) &&
+  if (!isChief && ctx.overlordOf && reignsForLife(leader, ctx.disabledModules) &&
     ctx.chiefByBand.get(leader.bandId) === leader.id &&
     ctx.overlordOf(subordinate.bandId) === leader.bandId) {
     authority += OVERLORD_AUTHORITY;

@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 0.16.54-alpha — M2 royal leadership candidate (#95)
+
+- Candidate on #109: `royalLeadership` startup policy disables lifetime reign, royal inheritance, royal coup and the crown-derived government/overlord/serf/civilisation effects via shared predicates and existing contexts. Ordinary elections, logistics, familial authority and law-based government remain; no new state, action, RNG, probabilities, baseline, public UI switch or world-root support.
+- Nine on/off focused tests registered in fast suite, real opportunities for royal term/heir/coup, diplomatic API and automatic stance, standing, capture, derived civilisation and checkpoint. Full CI and historical parity pending; no local tests. Alpha version increment for this functional opt-in. Code search yielded no hits on known terms; direct reviewed files documented in QA, exhaustive M0 pending.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de logística, afiliación y cargas fiscales
 
 - Candidatas independientes #105, #106 y #107: 2575 pruebas aprobadas, 1 omitida, 4/4 matrices, 4/4 E2E, compilación y runtime fijado verdes; [#105](https://github.com/Jonamarti/dynasty_game/actions/runs/46894990932), [#106](https://github.com/Jonamarti/dynasty_game/actions/runs/46895219345), [#107](https://github.com/Jonamarti/dynasty_game/actions/runs/46895584509). #108: [2583 aprobadas](https://github.com/Jonamarti/dynasty_game/actions/runs/46897992346), incluidas las ocho nuevas de `politicalDues`, 1 omitida, 4/4 matrices, 4/4 E2E, build, [tres huellas iguales en Node 22.23.3](https://github.com/Jonamarti/dynasty_game/actions/runs/46897992506).
