@@ -24,6 +24,7 @@ export default defineConfig({
       'src/sim/__tests__/compact-night-shelter.test.ts',
       'src/sim/__tests__/matrix-diagnostics.test.ts',
       'src/sim/__tests__/matrix-classification.test.ts',
+      'src/sim/__tests__/simulation-modules.test.ts',
       'src/sim/__tests__/scenario-selection.test.ts',
       'src/render/__tests__/pixel-cache.test.ts',
     ],

@@ -1,3 +1,10 @@
+## 2026-12-02 — M16 0.16.52-alpha — modularización: primer corte vertical de trueque local (#95)
+
+- Decisión del propietario: separar mecanismos básicos de sistemas avanzados en PR pequeñas y con paridad. Extiende D-21/R15 sin modificar la simulación por defecto ni las baselines.
+- Contrato `SimulationModules`, configuración canónica opt-in de laboratorio, validación de módulos y dependencias, gates de puntuación/órdenes/ejecución y motivos localizados. Extraído `LocalBarter.exchangeLocalFood` sin cambiar reglas de precio, cantidades ni transferencias.
+- `disabledModules: ['localBarter']` solo en motor detallado autónomo; conserva comida, entrega, crianza y agresión. El trueque no es todo el comercio. WorldState y generación geográfica rechazan el perfil todavía no soportado. Ocho pruebas de contrato registradas, CI y paridad pendientes; ningún interruptor ficticio de política/cotilleo ni panel nuevo.
+- Diseño y fases: [modularización de laboratorio](qa/m16-modular-simulation.md).
+
 ## 2026-12-01 — M16 — clasificación diagnóstica de CI (sin cambio de gameplay)
 
 - 49 escenarios, 169 IDs y 4.354 instancias de la referencia histórica clasificados explícitamente: integridad, capacidad controlada/condicional, interacciones, emergencia y rendimiento.

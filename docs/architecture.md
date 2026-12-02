@@ -27,6 +27,15 @@ tools/          simcheck (library) + headless / scenarios / seeds / why (CLIs);
 e2e/            Playwright smoke tests and screenshot tour
 ```
 
+## Modular simulation laboratory — 2026-12-02
+
+Owner decision #95: separate core mechanics from advanced institutions and
+social systems without changing the shipped default. See [module contract and
+migration order](qa/m16-modular-simulation.md). The first vertical slice is
+local barter, with typed startup configuration, scoring/entry/execution gates
+and isolated exchange logic; world-root and compact profiles are not yet
+ported. Keep shared physical rules and single-owner execution authority.
+
 ## Current integration boundary — 2026-10-16
 
 The active map runs detailed people, including other bands; only their polling

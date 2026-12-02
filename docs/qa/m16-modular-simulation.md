@@ -1,0 +1,108 @@
+# M16 modular simulation laboratory (#95)
+
+Owner direction, 2026-12-02. Reference master `f5f4ed4a3d9917b833879b1e2d352abfb0c6f413`. Repair core mechanics first; invest in modularity and clean boundaries now, while in alpha. The plan in issue #95 is coordinated with #93, not a replacement for independently tracked defects. No balancing, new decision randomness, or new features of government during this work.
+
+## Design boundary
+
+```text
+World, clock, IDs, seeded RNG, ownership/authority, checkpoints
+                       |
+  physical mechanics: needs, movement, ecology, inventory/production
+                       |
+  life and cooperation: family, food sharing, shelter, knowledge, care
+                       |
+  optional modules: exchange, rumor, research, institutions, organized war
+````
+
+Arrows indicate build-up of capabilities, not class inheritance or proposed
+runtime call order. A module depends only on capabilities it declares; core
+mechanics do not depend on advanced institutions to exist. Separate direct
+aggression/defense from organized military decisions. Keep basic permission and
+resource transfer rules even when political/legal institutions are disabled.
+Keep learning from witnessed food and water distinct from spreading stories
+about third parties; removing politics is not removing companionship or family.
+
+## Current coupling inventory (initial, not yet exhaustive)
+
+| Owner / entry point | Shared or advanced responsibilities | Extraction or gate |
+| --- | --- | --- |
+| `Simulation.step` | Physical, daily and social passes share one ordered clock and RNG streams | Preserve order; use narrow contexts; dispatch to cohesive services at existing seams |
+| `Brain.score/setup/think` | One action utility table mixes needs, social, trade, research, violence and politics | Register action ownership; gate before expensive target search and before selection; keep ordinary utility behavior for enabled actions |
+| `Simulation.order/command`, `ActionSystem.execute` | Explicit, commanded, autonomous, timed and previously committed actions can bypass a UI or scorer | Same policy before RNG/side effects, real refusal and interruption; no second action executor |
+| `BandSystem.daily` | Chief/job/raid/coup/tribute/relocation, construction planning, direct work, ownership | Extract logistics and membership/permission from political institutions; preserve order and shares; never turn off the whole class |
+| `SocialSystem`, `Conversation`, `Memory` | Working alongside trains skills and eases loneliness; emit records actual events, witness knowledge, relationships; talk can propagate rumors | Retain real observation, care and cooperation. Separate story selection/transmission and advanced prestige effects |
+| `KnowledgeSystem.daily` | Research trials, discovery and skill/technology transmission | Separate discovery from applying known technologies, observed survival knowledge, basic recipes and learning |
+| `LifeSystem`, `NeedsSystem` | Pregnancy, death, wounds, hunger, thirst and exposure | Core, no advanced-module dependency; prove capabilities without demography target tuning |
+| `WorldState`, `ComarcaOffmapRuntime`, compact runtime | Ownership transfer, caravans, off-map stocks, different update paths | Explicitly out of scope in first slice; reject lab profile in world root; port all paths before public full-world toggle |
+| checkpoint and UI | Strict config schema and owner restoration; localized reasons; radial/menu, settings | Persist startup policy, reject unknowns, no default schema drift; expose only real supported switches after root support |
+
+## M1 candidate: one real vertical slice
+
+The only registered module in this delivery is `localBarter`: the existing
+person-to-person **trade action**, not all debt, merchant, caravan, gift,
+resource transfer or research mechanics. Do not create checkboxes for planned
+modules until their execution paths are actually separated and tested.
+
+```ts
+const normal = new Simulation({ seed: 'alpha' });
+const lab = new Simulation({ seed: 'alpha', disabledModules: ['localBarter'] });
+```
+
+- `SimulationModules.ts` owns the typed ID, action ownership, dependency
+  validation and canonical startup configuration. Empty list means absent
+  field, preserving the existing full-profile checkpoint shape. Unknown,
+  duplicate, malformed and noncanonical persisted lists are rejected. No
+  mutable global policy or new RNG stream; read the simulation's configuration.
+- The real scorer filters the action and skips the partner query. Commands and
+  orders refuse before authority RNG or side effects. The executor checks before
+  action ticks or timers, and stops a disabled already-committed action with a
+  translated reason, using the existing stop path. This is not a hot-toggle API.
+- The actual old exchange arithmetic moved verbatim (with a null result for
+  refusal) into `LocalBarter.exchangeLocalFood`; ActionSystem owns timing, target
+  arrival, and the real social event on a successful exchange. Existing valuation,
+  capacity behavior, cooldown, and quantity rules are intentionally unchanged.
+  Any defects in those rules deserve independent red/green repairs, not stealth
+  fixes during extraction. `give/feed/nurse`, storage, physical food consumption
+  and other core actions remain enabled. The scope does not prevent learning
+  the trade technology yet; research is a separate module.
+- Standalone detailed laboratory only; no geographic/off-map/WorldState support,
+  no public settings or menu switch. World root rejects disabled active,
+  parked, in-transit and caravan party profiles on supported construction/restore
+  paths. Current detailed checkpoint retains the disabled list and must restore
+  and continue identically in this build. Alpha save migration is not extended.
+
+## Acceptance and evidence
+
+1. Existing trade tests plus eight new tests: policy validation; positive and
+   negative real scorer with the same supplied trade and sharing opportunity;
+   explicit order/command denial before RNG and continued meal; committed action
+   rejection with no transfer or trade event; actual enabled exchange; default
+   versus explicit all-enabled complete checkpoint; reduced checkpoint restore
+   and continuation; unsupported world-root rejection.
+2. Run fast, unit/build, E2E, full 4 matrix shards, all pinned deterministic
+   references. Full default must match existing fingerprints, no changes to
+   baseline or RNG. Compare same-build and pre/post full-profile checkpoints;
+   if parity fails, fix the extraction rather than redefining the reference.
+3. Do not infer the basic profile is done from this slice. Later module-specific
+   positive controls must actually exercise the feature. Both on and off doing
+   nothing is not evidence. Pair same seeds/configurations, record opportunities,
+   events, physical stocks and flow, reasons and deaths by cause. Different
+   reduced-profile trajectories are intentional; do not compare them to the full
+   matrix as if they were the same configuration. Add reduced profile contracts
+   in separate tests with clear expected opportunities and reference scope.
+
+## Next slices
+
+M2: split BandSystem daily work without reordering; separate institutional
+chores from survival logistics, building placement, family/territorial access.
+M3: conversations, direct witness knowledge and gossip separate; keep learning
+and care intact. M4: barter/merchant/debt and research separated from production.
+M5: organized raiding/diplomacy from interpersonal conflict/defense. M6: only
+once enough true switches exist, real survival/family/collective profiles,
+headless reproducible commands and eventually a checkbox laboratory. M7: port
+compact/offmap, current save/restore and world-root policy; only then expose
+supported public profiles. Every slice is a separate reviewable PR; avoid
+creating a replacement monolith or changing baseline to hide a regression.
+
+Status at creation: implementation candidate, tests/CI pending; the user-facing
+laboratory and all other optional modules remain planned. See #95 and #93.

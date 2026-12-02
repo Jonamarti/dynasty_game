@@ -5,6 +5,8 @@
  * "harsh winter" or "crowded camp" a data change rather than a code change.
  */
 
+import { normalizeDisabledModules, type ModuleId } from './SimulationModules.ts';
+
 export interface WorldConfig {
   width: number;
   height: number;
@@ -479,6 +481,8 @@ export interface ChildhoodConfig {
 }
 
 export interface SimConfig {
+  /** Explicit startup-only laboratory ablations; absent means the full game. */
+  readonly disabledModules?: readonly ModuleId[];
   seed: number | string;
   world: WorldConfig;
   time: TimeConfig;
@@ -701,9 +705,12 @@ export const DEFAULT_CONFIG: SimConfig = {
 
 /** Deep-ish merge of a partial override onto the defaults. */
 export function makeConfig(overrides: DeepPartial<SimConfig> = {}): SimConfig {
+  const { disabledModules: requestedModules, ...rest } = overrides;
+  const disabledModules = normalizeDisabledModules(requestedModules);
   return {
     ...DEFAULT_CONFIG,
-    ...overrides,
+    ...rest,
+    ...(disabledModules ? { disabledModules } : {}),
     world: { ...DEFAULT_CONFIG.world, ...overrides.world },
     time: { ...DEFAULT_CONFIG.time, ...overrides.time },
     needs: {
