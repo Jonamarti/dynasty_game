@@ -1,0 +1,39 @@
+# M16 #95 — inventario parcial de entradas políticas (M0/M2)
+
+Revisión estática 2026-12-02, control `68c857150bce5a69eb0e499884ac671385006a39`; bloque de incursiones contrastado literalmente con la candidata dependiente #102 `de704fdf87cff60c085c354534f967dabd0aff63`. No es una certificación de aislamiento ni una nueva política. No marcar M0 ni M2 completados. R13/R21 y CI vigente siguen obligatorios. Las tarjetas 5.0, 5.7, 7.1, 7.7 y 6.3 describen mecanismos y dependencias futuras, no autorizan iniciar asamblea/rivalidad ni re-pin.
+
+## Fronteras que preservar
+
+| Entrada / responsabilidad | Mantener en supervivencia y coordinación | Separar antes de activar un interruptor |
+| --- | --- | --- |
+| BandSystem.daily | Orden de llamadas y cache de miembros, elección ordinaria para coordinar, planBuildings/directWork, territorios, reubicación y adopción | Sucesión real, golpes, rebelión, tributos, decisiones de guerra, incursiones, efectos institucionales de la jefatura. No saltar la clase entera. |
+| considerRelocation / bestKnownFoodPlace | Escasez, hambre, seguridad, memoria personal, agua, mayoría y destino real; ledger foodFailureSince | No confundir voto de supervivencia con asamblea avanzada. Conservar umbrales y orden. |
+| considerComarcaMigration | Agua, hambre, capacidad, conocimiento y seguidores; transferencia por coordinador | Hostile_stronger_neighbour y exile son motivos adicionales; auditar M7 sin borrar huida por necesidad. |
+| considerExile / considerAdoption / Simulation.removeBandMembership | Integridad persona-hogar-banda y regreso de cautivos; adopción y pertenencia tienen consecuencias de permisos | Separar decisión punitiva por facción/tribunal de mutaciones canónicas. No bloquear reasignación de afiliación ni aplicar un perdón automático. |
+| markTerritory / territoryOwnerAt | Titularidad, acceso, límites espaciales y permisos de construcción/almacén | considerTerritory/considerTerritorialRelations modifica opinión entre bandas, no propiedad; auditar lectores de standing antes de apagarlo. |
+| assignJobs / assignJob | Oficios, recolección, producción, coordinación ordinaria, guardia si se permite defensa | Soldado remunerado por templo, rango avanzado, coerción y servidumbre: no apagar toda asignación de trabajos. |
+| BandOrganizedRaids | Reutiliza órdenes, aptitud física, memoria, conocimiento, caminos y propiedad | Solo planificación por agravio o necesidad, grupos, marcas raidingBandId/raidingUntil, cola remota y cooldown; no desactivar gather/take/attack/sabotage por nombre de forma indiscriminada. |
+
+## Entradas verificadas estáticamente
+
+Rutas: [Simulation.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150bce5a69eb0e499884ac671385006a39/src/sim/core/Simulation.ts), [Authority.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150bce5a69eb0e499884ac671385006a39/src/sim/social/Authority.ts), [SocialSystem.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150bce5a69eb0e499884ac671385006a39/src/sim/social/SocialSystem.ts), [Brain.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150bce5a69eb0e499884ac671385006a39/src/sim/ai/Brain.ts), [ActionSystem.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150bce5a69eb0e499884ac671385006a39/src/sim/systems/ActionSystem.ts), [WorldRaids.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150bce5a69eb0e499884ac671385006a39/src/sim/world/WorldRaids.ts).
+
+| Entrada | Mutación / riesgo observado | Prueba de oportunidad necesaria antes de registrar módulo |
+| --- | --- | --- |
+| Simulation.setTaxRate (3461) | Escribe band.taxRate; hoy comprueba jefatura, tecnología y valor, no política modular. | Jefe autorizado, tasa válida; off rechazo localizado sin mutar; on tasa y tributo/impuesto efectivo en casos separados. |
+| Simulation.declare (3509), submit (3551) | setStance, telemetría y crónica; usadas por callbacks de daily y órdenes públicas. | Dos bandas y jefes elegibles: guerra/paz y sumisión con precondiciones reales, off sin stance ni eventos. |
+| SocialSystem.emit (450–470) → Simulation.breakPeace (3599) | Acuerdo roto por daño, clearStance, standing, opinión de testigos, crónica; emit también registra testigos y defensa. | Deed físico real: daño/testigo y respuesta permanecen; off no mutación diplomática; no desactivar emit entero. |
+| Simulation.command (2324) | Gate actionEnabled antes del RNG; luego consentimiento, captivos/serf, standing, commandRng y preside. consentOnly también lo recorre. | Orden logística propia/ajena, parentesco/jefatura, caso de rango y sobreseñor; off conserva cooperación y permisos, evita autoridad institucional y efectos no permitidos. |
+| Simulation.order (4409), Brain.score (1092), ActionSystem.execute (775) | Gates existentes de localBarter por verbo; las incursiones usan take/gather/attack, también verbos de supervivencia. Reanudación de orden (3999+) y compromisos (6861+) requieren cobertura. | Diferenciar origen/intención de la orden, compromiso previo y reanudación; negativa con razón antes de RNG/efectos, positivo de comida, defensa y construcción. No asumir suficiente ocultación de UI. |
+| Authority.standingOver (264+) | Autoridad de cabeza de hogar, jefe ordinario y parentesco mezclada con overlord, chiefdom y desigualdad; Simulation.accrueRenown (2142). | Control de cooperación sin rango avanzado; mantener relación y parentesco. Separar prestigio avanzado de autoridad básica, sin cambiar perfil completo. |
+| Simulation.assignJob (2860), BandSystem.assignJobs | Puertas de tecnología y trabajo, soldier/templo, compliance draw separado. | Trabajo de comida/construcción y guardia viable, soldado opcional off sin draw ni cargo. |
+| Simulation.resolveVerdict (5477), hearComplaint, putToEnvoy, orderAmends, shame, keepDockets (3820–3940) | Juicio, parley, demandas, crónicas, renown y expulsión pueden eludir el gate diario. | Diferenciar reparación personal/grievances de ley, juicio y diplomacia. Revisar acciones complain/parley/make_amends y story. |
+| Simulation.step (6346–6383) | daily comparte forestRng, callbacks, refreshTemples. BandSystem conserva mapas persistidos. | Mismo orden y streams en full; off no actualizar impuestos, golpes o guerras, pero sí reubicación, obras y comida. |
+| Brain (2762–2790), WorldRaids.orderArrivingRaid (25+) | Captura a partir de marcas de incursión; llegada remota vuelve a escribir marcas y ordena verbos compartidos. WorldRaids.resolveCaravanInterception también transfiere bienes. | Off no generar captura organizada ni despachar, conservar restrain defensivo, heridas y propiedad. M7 requiere auditar coordinador, caravanas y compact/offmap antes de habilitar perfil raíz. |
+
+## Pendiente antes de cerrar M0/M2
+
+- Completar búsqueda de escritores/lectores de bandRelations, chiefId/chiefSince, taxRate, temple, renown, captiveOf, raidingBandId/raidingUntil, dockets, tecnología de instituciones, autoridad y acciones interrumpidas; clasificar productores frente a lectores y UI.
+- Revisar restauración de checkpoint y ledgers, transferencias, acción comprometida/preexistente y perfil raíz rechazado; no inventar campos o migraciones antiguas.
+- Definir dependencias de gobierno/diplomacia/incursión, decidir qué efectos ordinarios de standing permanecen. Registrar solo módulos con gates ejecutables completos y fixtures on/off positivos/negativos.
+- Mantener M3–M7 y las correcciones funcionales #93 independientes. No alterar probabilidades, balance, baselines, RNG ni runtime.

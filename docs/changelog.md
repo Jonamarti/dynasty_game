@@ -1,3 +1,9 @@
+## 2026-12-02 — M16 #95 M2 — extracción mecánica de incursiones organizadas
+
+- Problema: BandSystem mezcla incursiones por agravio/necesidad con coordinación y supervivencia. Se extrae BandOrganizedRaids con un contexto acotado y callbacks de autoridad, aptitud física y nombre. El ledger raidConsidered, chiefByBand y TERRITORY_RADIUS siguen en el propietario original; no se registra todavía un módulo ni se alteran acciones de agresión, defensa o heridas.
+- Conserva umbrales, orden diario (comparado literalmente), marcas, telemetría, selección, memoria, cola remota y comandos. Control `68c857150bce5a69eb0e499884ac671385006a39`; bloque de incursiones idéntico en #102. BandSystem 1961 → 1521 líneas; módulo de 478 líneas, sin clase nueva.
+- [Inventario parcial de política](qa/m16-band-policy-inventory.md): entradas manuales, automáticas y límites de permisos/logística; no cierra M0/M2. CI completo y paridad exacta pendientes; no ejecución local ni cambios de baselines, RNG o versión alpha. Reconciliar con #101/#102 tras su integración.
+
 ## 2026-12-02 — M16 0.16.52-alpha — modularización: primer corte vertical de trueque local (#95)
 
 - Decisión del propietario: separar mecanismos básicos de sistemas avanzados en PR pequeñas y con paridad. Extiende D-21/R15 sin modificar la simulación por defecto ni las baselines.
