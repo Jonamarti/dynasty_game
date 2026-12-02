@@ -69,3 +69,7 @@ See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe40
 ## Mechanical extraction: research lifecycle (preparation only)
 
 `ResearchLifecycle.ts` owns the existing conception, practice settlement, abandoned ideas, trials/proof and refinement. KnowledgeSystem retains daily ordering, situated notice/eligible route readers, observation and teaching, acquisition from records, hearth/conversation lessons and the public advance facade. Person remains the owner of ideas/tech levels. Proof still generates existing food beliefs; do not treat them as optional food access. Before a research ablation, audit ActionSystem ponder/discuss/prototype, Brain/catalog, Person.noteDid practice, record reminders, research effects on techPower, current checkpoints and basic skill/technology learning. No new switch or M4 gate.
+
+## Mechanical extraction: organized raid scoring (preparation only)
+
+RaidCaptureScoring.ts owns the existing raid-specific capture opportunity; independent defence and restraint, physical holding, capture and escape remain shared. Raid producers, committed orders, other scoring paths, execution and persistence require a complete audit before an organized warfare switch. No M5 acceptance.

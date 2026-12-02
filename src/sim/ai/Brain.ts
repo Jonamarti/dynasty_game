@@ -83,7 +83,6 @@ import { canTake } from '../core/Carry.ts';
 import { planPantryUnload } from './PantryAccess.ts';
 import {
   isCaptive, isEscapee, captorWatching, ESCAPE, ESCAPE_HOME, HOME_REACHED, CAPTURE_OVER_PREDATION,
-  RAID_CAPTURE,
 } from '../social/Captivity.ts';
 import { TERRITORY_RADIUS } from '../systems/BandSystem.ts';
 import {
@@ -94,6 +93,7 @@ import {
 import { recordUnderAttackDecision } from '../social/ViolenceDiagnostics.ts';
 import { offerFor, OFFER_AT_LEAST, REFUSAL_COOLDOWN, AMENDS } from '../social/Amends.ts';
 import { scoreInstitutionalJustice } from './InstitutionalJusticeScoring.ts';
+import { scoreRaidCapture } from './RaidCaptureScoring.ts';
 import {
   ownPeopleLicence, tailLicence, conscienceBrake, strangerBrake, mischiefChild, CORRECT,
 } from '../social/Restraint.ts';
@@ -2712,35 +2712,11 @@ export class Brain {
         }
       }
     }
-    // The second, the raid's: a raider on the people they came for takes
-    // whoever the party can overpower between them — see `RAID_CAPTURE`. The same nerve test as
-    // holding one's own, counting the raiders standing by. **No rope of
-    // their own needed**: whoever can, holds, and whichever of the party has
-    // a rope ties (the bind rung above). Measured: gated on the holder's own
-    // rope like the other two routes, `lean`'s twelve raids offered it not
-    // once.
-    if (!person.isChild && person.captiveOf === null && person.raidingBandId !== null &&
-      ctx.time.tick < person.raidingUntil && !pressedByNeed(person, ctx.needs.workLimits)) {
-      const tick = ctx.time.tick;
-      const raided = person.raidingBandId;
-      const target = this.pickBest(neighbours.filter(other =>
-        other.bandId === raided && !isHeld(other, tick) &&
-        ctx.relationships.kinship(person.id, other.id) === 0
-      ), other => -person.distanceTo(other));
-      if (target) {
-        const raiders = neighbours.filter(other =>
-          other.raidingBandId === raided && tick < other.raidingUntil &&
-          other.distanceTo(target) <= 6).length;
-        if (fightingPower(person) * (1 + raiders * 0.5) >= fightingPower(target) * RESTRAIN_NERVE) {
-          const score = RAID_CAPTURE * this.proximityBonus(person, target, ctx.sightRadius);
-          if (score > restrainScore) {
-            restrainScore = score;
-            restrainee = target;
-            telemetry.count('raid_capture_offered');
-          }
-        }
-      }
-    }
+    ({ restrainScore, restrainee } = scoreRaidCapture(person, neighbours, ctx, restrainScore, restrainee, {
+      pressedByNeed: () => pressedByNeed(person, ctx.needs.workLimits),
+      pickBest: (candidates, score) => this.pickBest(candidates, score),
+      proximityBonus: target => this.proximityBonus(person, target, ctx.sightRadius),
+    }));
     if (restrainScore > 0) add('restrain', restrainScore);
 
     // --- Patrol ------------------------------------------------------------------
