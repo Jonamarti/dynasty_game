@@ -14,7 +14,6 @@ import { pickGaussianTile } from '../world/GaussianPlacement.ts';
  *     reads this; this never reaches back. That is what lets the headless
  *     harness run exactly the code the browser runs.
  */
-import { trustEachOther } from '../social/Factions.ts';
 import { PLACE_CELL_SIZE } from '../social/PlaceMemory.ts';
 import { advanceGrass, grassBuried, CUT_ABOVE } from './Grass.ts';
 import { canDigBankMud, DIG_TO, PILE_TO, digTool, digToolFailure, earthworkWorkRefusal } from './Earth.ts';
@@ -128,11 +127,12 @@ import { feastVenue } from '../social/Feast.ts';
 import { declareBandStance, submitBandTribute, breakBandPeace, type DiplomaticContext } from '../social/DiplomaticProcedures.ts';
 import { setBandTaxRate, selectTributeStore } from '../systems/BandPoliticalDues.ts';
 import {
-  SERF_REVOLT_QUORUM, serfRefuses,
+  serfRefuses,
   civilisationLacks, governs,
   templeOf,
 } from '../social/Polity.ts';
 import { CAPTIVE_ADOPTION_DAYS, CAPTIVE_DAILY_MOOD_LOSS, isCaptive } from '../social/Captivity.ts';
+import { assignSerfOwnership, settleSerfInstitution } from '../social/SerfInstitution.ts';
 import { fromCheckpointRecord as hydrateCheckpointRecord, toCheckpointRecord, type CheckpointState } from '../persistence/CheckpointRecords.ts';
 import type { ExecutionStreamPath } from '../persistence/ExecutionRecords.ts';
 import { ParkedSimulation, assertExecutionOwner, parkExecutionOwner, registerExecutionOwner,
@@ -2580,21 +2580,10 @@ export class Simulation {
     person.resume = null;
     person.forgetPlans();
     telemetry.count('taken_captive');
-    // M15 phase 39b: among a people with a law or a crown, an adult captive
-    // is not merely held but owned — the serf of the household of whoever
-    // tied them, or of the chief's if the binder has none.
-    const captorChief = captors.chiefId === null ? null : this.peopleById.get(captors.chiefId) ?? null;
-    if (!person.isChild && governs(captorChief, this.config.disabledModules)) {
-      person.serfOf = binder.householdId ?? captorChief?.householdId ?? null;
-      if (person.serfOf !== null) {
-        telemetry.count('serf_taken');
-        const master = this.householdsById.get(person.serfOf);
-        person.chronicle.push({
-          tick: this.time.tick, ageDays: person.age,
-          text: t('was made a serf of the {household}', { household: master?.name ?? '' }), kind: 'suffered',
-        });
-      }
-    }
+    assignSerfOwnership(person, binder, captors, {
+      peopleById: this.peopleById, householdsById: this.householdsById,
+      tick: this.time.tick, disabledModules: this.config.disabledModules,
+    });
     person.chronicle.push({
       tick: this.time.tick, ageDays: person.age,
       text: t('was taken captive by the {band}', { band: captors.name }), kind: 'suffered',
@@ -2743,43 +2732,13 @@ export class Simulation {
     return true;
   }
 
-  /**
-   * Daily, M15 phase 39b. Serfdom is heritable: a serf whose household has
-   * died out passes to the household of the captors' chief, as goods do to
-   * the crown. And serfs rise: when at least `SERF_REVOLT_QUORUM` serfs of
-   * one band trust one another (`trustEachOther`, the plot's own test), they
-   * all slip away together, whoever is watching. Deterministic.
-   */
+  /** Daily institutional upkeep, after ordinary captive settlement. */
   private settleSerfs(): void {
-    const byBand = new Map<number, Person[]>();
-    for (const serf of this.people) {
-      if (!serf.alive || serf.serfOf === null || !isCaptive(serf)) continue;
-      telemetry.count('serf_days');
-      const master = this.householdsById.get(serf.serfOf);
-      if (!master || master.extinct) {
-        const band = this.bands.find(b => b.id === serf.captiveOf);
-        const chief = band?.chiefId == null ? null : this.peopleById.get(band.chiefId) ?? null;
-        serf.serfOf = chief?.householdId ?? null;
-        if (serf.serfOf !== null) telemetry.count('serf_inherited');
-      }
-      const list = byBand.get(serf.bandId) ?? [];
-      list.push(serf);
-      byBand.set(serf.bandId, list);
-    }
-    for (const serfs of byBand.values()) {
-      if (serfs.length < SERF_REVOLT_QUORUM) continue;
-      const rising = serfs.filter(a => serfs.filter(b => b !== a && trustEachOther(a.id, b.id, this.relationships)).length >=
-        SERF_REVOLT_QUORUM - 1);
-      if (rising.length < SERF_REVOLT_QUORUM) continue;
-      telemetry.count('serf_revolt');
-      for (const serf of rising) {
-        serf.chronicle.push({
-          tick: this.time.tick, ageDays: serf.age,
-          text: t('rose with the other serfs and broke free'), kind: 'milestone',
-        });
-        this.escape(serf);
-      }
-    }
+    settleSerfInstitution({
+      people: this.people, bands: this.bands, peopleById: this.peopleById,
+      householdsById: this.householdsById, relationships: this.relationships,
+      tick: this.time.tick, escape: serf => this.escape(serf),
+    });
   }
 
   /** Once per day, children who have lived long enough among their captors are
