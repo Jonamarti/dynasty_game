@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — extract ordinary leadership and political succession/challenges (no gameplay change)
+
+- BandLeadership owns ordinary election and the existing standing calculation. BandPoliticalLeadership owns the existing royal-day observation, royal succession, rebellion and coup logic. Election and political challenge share the same standing callback. Preserve the incumbent term check, succession short circuit, all three leadership-map/band-field mutations, daily order, cooldown bookkeeping, exact RNG calls, chronicle/i18n/telemetry and exile/leave callbacks. BandSystem remains owner of the persisted maps; no new state, gameplay, switches, alpha version or baselines.
+- Independent mechanical slice on `3dd17dd8` (#97 integrated). Existing leadership, polity, authority, replay and full CI required; no local execution. Reconcile with #96/#98/#99 before integrating. The explicit political hook is not yet a toggle.
+
 ## 2026-12-02 — M16 #95 M2 — extract band construction planning (no gameplay change)
 
 - Move the existing construction proposal, sponsor ranking, stale-site bookkeeping and siting algorithms (including defensive ditch and canal) from BandSystem into BandConstructionPlanner. Keep the daily call order, exact planning interval, RNG instance/draw order, thresholds, placement callbacks and telemetry unchanged. The chief and site-progress maps remain owned by BandSystem; the planner receives explicit narrow inputs. No new persisted state or module switch. Defensive and chief dependencies remain explicit until later slices.

@@ -17,8 +17,8 @@
  *    not, without either outcome being written as a rule.
  */
 import {
-  COUP_INTERVAL, COUP_QUORUM, LEVY_EVERY_DAYS, PEACE_STANDING, fightOf, loyalistsOf, TREATY_STANDING, TRIBUTE_EVERY_DAYS, TRIBUTE_SHARE, WAR_MIN_DAYS, WAR_NERVE,
-  WAR_STANDING, dueFrom, governs, heirOf, keepsAccounts, mayKeepSoldier, npcTaxRate, reignsForLife, strengthOf,
+  LEVY_EVERY_DAYS, PEACE_STANDING, TREATY_STANDING, TRIBUTE_EVERY_DAYS, TRIBUTE_SHARE, WAR_MIN_DAYS, WAR_NERVE,
+  WAR_STANDING, dueFrom, governs, keepsAccounts, mayKeepSoldier, npcTaxRate, strengthOf,
   submits, taxResentment, throwsOff,
 } from '../social/Polity.ts';
 import { isLarder, portions, mostOf } from '../social/Feast.ts';
@@ -38,7 +38,8 @@ import type { RNG } from '../core/RNG.ts';
 import type { SpatialHash } from '../core/SpatialHash.ts';
 import { telemetry } from '../core/Telemetry.ts';
 import { planBuildings } from './BandConstructionPlanner.ts';
-import { chiefHoneymoon, chiefTermDays } from '../social/Leadership.ts';
+import { selectBandChief, bandStandingScore } from './BandLeadership.ts';
+import { considerPoliticalCoup, considerPoliticalRebellion } from './BandPoliticalLeadership.ts';
 import { conspiracyAgainst, warParty } from '../social/Factions.ts';
 import type { BandRelations } from '../social/BandRelations.ts';
 import { t } from '../../i18n/i18n.ts';
@@ -229,40 +230,6 @@ function neededKinds(members: Person[]): ResourceKind[] {
   return kinds;
 }
 
-/**
- * The most aggrieved member's opinion of the chief, below which they are
- * willing to act on it.
- *
- * Deliberately read off the *worst* opinion rather than the band's average,
- * and that is a finding rather than a starting choice: `chooseChief` elects
- * whoever the band regards most and re-elects daily, so a chief's average
- * regard measured across a two-year run never once went negative — a chief
- * who lost the band's favour was simply replaced by `chooseChief` before
- * resentment could accumulate against them collectively. One person hating a
- * generally well-liked chief is common by comparison; the same measurement
- * ranged from -22.8 to comfortably positive across that run. `EXILE_QUORUM`
- * still gates the check, but on whether the measurement means anything —
- * enough of the band has to know the chief at all — not on whether everyone
- * shares the grievance.
- */
-const REBELLION_THRESHOLD = -8;
-
-/** At least this many people must hold an opinion of the chief for it to count. */
-const REBELLION_QUORUM = 3;
-
-/**
- * How much one point of renown above a household's own band average is
- * worth in `standingScore`, M11 phase 6e — the "big man" route to the
- * chiefdom, on top of the "well-liked" one `regard` already measures.
- *
- * Deliberately modest against `regard`, which sums an opinion as wide as
- * -100..100 from every other adult in the band: 0.5 means a household 40
- * renown above average — roughly one deed nobody will forget, `Authority
- * .ts`'s own `RENOWN_SPAN` — buys as much as being liked twenty points more
- * by a single bandmate, enough to tip a close election, not enough to buy
- * one outright against a widely resented candidate.
- */
-const RENOWN_CHIEF_WEIGHT = 0.5;
 
 /** Days between a band considering new construction. */
 const PLANNING_INTERVAL = 3;
@@ -656,155 +623,12 @@ export class BandSystem {
     return best ? { x: best.x, y: best.y } : null;
   }
 
-  /**
-   * At an open election, the chief is whoever the band holds in highest regard.
-   *
-   * Summed rather than averaged, so being widely known matters as much as being
-   * well liked — a saint nobody has met does not lead anyone. Children are not
-   * eligible; age and headship carry weight, because standing accrues.
-   */
   private chooseChief(band: Band, members: Person[], ctx: BandContext): void {
-    const incumbentId = this.chiefByBand.get(band.id);
-    const incumbent = incumbentId === undefined
-      ? undefined
-      : members.find(member => member.id === incumbentId);
-
-    // Regard moves every day, but leadership should not move with every small
-    // fluctuation in it. Death and departure bypass the term because there is
-    // nobody left to hold office; a successful challenge does so below.
-    //
-    // The term is the incumbent's own, not the band's: M9.5 phase 4d makes a
-    // chief who understands `chiefdom` hold the office half as long again, and
-    // a band that replaces them with somebody who does not goes back to the
-    // short term. See `chiefTermDays`.
-    // Counted before the term test, so the health report can tell a world
-    // with no king from a world whose kings never outlast a term.
-    if (incumbent && reignsForLife(incumbent)) telemetry.count('king_days');
-    if (incumbent && band.chiefSince !== null &&
-        ctx.day - band.chiefSince < chiefTermDays(incumbent)) return;
-
-    // M15 phase 38b, `kingship`. A king's term does not run out; and when a
-    // king dies or leaves, the office goes to their heir before the band has
-    // any say. Only the challenge (`considerRebellion`) can unseat one.
-    if (incumbent && reignsForLife(incumbent)) {
-      telemetry.count('king_reigns_days');
-      return;
-    }
-    if (!incumbent && incumbentId !== undefined) {
-      const late = ctx.personById(incumbentId);
-      const heir = late && reignsForLife(late) ? heirOf(late, members, ctx.householdsById) : null;
-      if (late && heir) {
-        // M15 phase 39c: a disputed succession. A faction that would move
-        // against the heir puts its own claimant up, and the band's regard
-        // settles it — the same measure an election uses.
-        const rival = conspiracyAgainst(heir.id, members.filter(m => m.captiveOf === null), ctx.relationships);
-        if (rival && rival.memberIds.length >= COUP_QUORUM) {
-          const claimant = members.find(m => m.id === rival.instigatorId);
-          telemetry.count('succession_disputed');
-          if (claimant && this.standingScore(claimant, band, members, ctx) >
-            this.standingScore(heir, band, members, ctx)) {
-            this.chiefByBand.set(band.id, claimant.id);
-            band.chiefId = claimant.id;
-            band.chiefSince = ctx.day;
-            telemetry.count('chief_chosen');
-            telemetry.count('succession_usurped');
-            const text = t('took the rule of the {band} from {name}, the heir', { band: band.name, name: heir.name });
-            claimant.chronicle.push({ tick: ctx.tick, ageDays: claimant.age, text, kind: 'milestone' });
-            heir.chronicle.push({
-              tick: ctx.tick, ageDays: heir.age,
-              text: t('was passed over for the rule by {name}', { name: claimant.name }), kind: 'suffered',
-            });
-            ctx.onInsight(claimant, text, 'gain');
-            return;
-          }
-        }
-        this.chiefByBand.set(band.id, heir.id);
-        band.chiefId = heir.id;
-        band.chiefSince = ctx.day;
-        telemetry.count('chief_chosen');
-        telemetry.count('crown_inherited');
-        heir.chronicle.push({
-          tick: ctx.tick, ageDays: heir.age,
-          text: t('inherited the rule of the {band} from {name}', { band: band.name, name: late.name }),
-          kind: 'milestone',
-        });
-        ctx.onInsight(heir, t('inherits the rule of the {band}', { band: band.name }), 'gain');
-        return;
-      }
-    }
-
-    let best: Person | null = null;
-    let bestScore = -Infinity;
-
-    for (const candidate of members) {
-      // M11 phase 15d: a captive is of the band, not one of its possible heads.
-      if (candidate.isChild || candidate.captiveOf !== null) continue;
-      const score = this.standingScore(candidate, band, members, ctx);
-      if (score > bestScore) {
-        bestScore = score;
-        best = candidate;
-      }
-    }
-
-    if (!best) return;
-    const previous = incumbentId;
-    if (previous === best.id) {
-      // Winning a new term starts its clock again. Without this, an incumbent
-      // who won once at term end would be reconsidered every day thereafter —
-      // the same noisy daily election this pass exists to remove.
-      band.chiefSince = ctx.day;
-      return;
-    }
-
-    this.chiefByBand.set(band.id, best.id);
-    band.chiefId = best.id;
-    band.chiefSince = ctx.day;
-    telemetry.count('chief_chosen');
-    best.chronicle.push({
-      tick: ctx.tick,
-      ageDays: best.age,
-      text: t('became chief of the {band}', { band: band.name }),
-      kind: 'milestone',
-    });
-    ctx.onInsight(best, t('was welcomed as chief of the {band}', { band: band.name }), 'gain');
+    selectBandChief(band, members, ctx, this.chiefByBand, candidate => this.standingScore(candidate, band, members, ctx));
   }
 
-  /**
-   * How much the band, collectively, regards `candidate`.
-   *
-   * Shared by `chooseChief`, which asks it of everyone, and
-   * `considerRebellion`'s challenge outcome, which asks it of exactly two
-   * people — a candidate for chief and the incumbent are the same
-   * measurement, and writing the sum out twice is how the two drift apart.
-   */
-  private standingScore(
-    candidate: Person, band: Band, members: Person[], ctx: BandContext
-  ): number {
-    let regard = 0;
-    for (const other of members) {
-      if (other.id === candidate.id) continue;
-      regard += ctx.relationships.opinion(other.id, candidate.id);
-    }
-    // Forty points is enough to absorb a few days of noisy encounters, not
-    // enough to save an incumbent whom the band plainly prefers to replace.
-    const welcome = candidate.id === band.chiefId
-      ? chiefHoneymoon(band, ctx.day) * 40
-      : 0;
-
-    // M11 phase 6e: the "big man" route to leadership, on top of the
-    // "well-liked" one `regard` already measures. Only the household's edge
-    // *above* its own band's average counts, the same shape `Authority.ts`'s
-    // `inequalityTerm` uses for standing over an order, and for the same
-    // reason — an egalitarian band, where every household is regarded about
-    // the same, gets nothing from this term for anybody.
-    const household = candidate.householdId === null
-      ? null
-      : ctx.householdsById.get(candidate.householdId) ?? null;
-    const renownEdge = household
-      ? Math.max(0, household.renown - averageRenown(band.id, ctx.householdsById)) * RENOWN_CHIEF_WEIGHT
-      : 0;
-
-    return regard + candidate.years * 1.5 + candidate.skills.persuade * 0.8 + welcome + renownEdge;
+  private standingScore(candidate: Person, band: Band, members: Person[], ctx: BandContext): number {
+    return bandStandingScore(candidate, band, members, ctx);
   }
 
   // -------------------------------------------------------------------------
@@ -1159,191 +983,12 @@ export class BandSystem {
   // Plots against a king
   // -------------------------------------------------------------------------
 
-  /**
-   * A conspiracy against the king — M15 phase 39c, and `conspiracyAgainst`'s
-   * second reader after exile. Every `COUP_INTERVAL` days, if a faction of at
-   * least `COUP_QUORUM` would move against a king, it moves: if the plotters'
-   * strength in a fight is greater than the king's and his loyalists'
-   * (`loyalistsOf`: his soldiers and his own house), the instigator takes the
-   * rule; if not, the plot is broken and its instigator is cast out.
-   *
-   * Only a king: a chief whose term runs out is replaced by the band's choice
-   * (`chooseChief`) and challenged by `considerRebellion`, and a plot is what
-   * a crown that does not run out invites. Deterministic — the plot and the
-   * fight are read off opinions, traits and skill, never rolled — because this
-   * system's `rng` is the forest's.
-   */
   private considerCoup(band: Band, members: Person[], ctx: BandContext): void {
-    const chiefId = this.chiefByBand.get(band.id);
-    const king = chiefId === undefined ? undefined : members.find(m => m.id === chiefId);
-    if (!king || king.isPlayer || !reignsForLife(king)) return;
-    const last = this.coupConsidered.get(band.id);
-    if (last !== undefined && ctx.day - last < COUP_INTERVAL) return;
-    this.coupConsidered.set(band.id, ctx.day);
-
-    const free = members.filter(m => m.captiveOf === null);
-    const faction = conspiracyAgainst(king.id, free, ctx.relationships);
-    if (!faction || faction.memberIds.length < COUP_QUORUM) return;
-    const plotters = members.filter(m => faction.memberIds.includes(m.id));
-    const instigator = plotters.find(m => m.id === faction.instigatorId);
-    if (!instigator || instigator.isPlayer) return;
-    telemetry.count('coup_attempted');
-    const loyal = [king, ...loyalistsOf(king, members, new Set(faction.memberIds))];
-
-    if (fightOf(plotters) > fightOf(loyal)) {
-      this.chiefByBand.set(band.id, instigator.id);
-      band.chiefId = instigator.id;
-      band.chiefSince = ctx.day;
-      telemetry.count('chief_chosen');
-      telemetry.count('coup_won');
-      const text = t('seized the rule of the {band} from {name}', { band: band.name, name: king.name });
-      instigator.chronicle.push({ tick: ctx.tick, ageDays: instigator.age, text, kind: 'milestone' });
-      king.chronicle.push({
-        tick: ctx.tick, ageDays: king.age,
-        text: t('was overthrown by {name}', { name: instigator.name }), kind: 'suffered',
-      });
-      ctx.onInsight(instigator, text, 'gain');
-    } else {
-      telemetry.count('coup_failed');
-      instigator.chronicle.push({
-        tick: ctx.tick, ageDays: instigator.age,
-        text: t('plotted against {name}, and was found out', { name: king.name }), kind: 'did',
-      });
-      ctx.onInsight(instigator, t('plotted against {name}, and was found out', { name: king.name }), 'setback');
-      ctx.onExile(instigator, band, faction.memberIds.length);
-    }
+    considerPoliticalCoup(band, members, ctx, this.chiefByBand, this.coupConsidered);
   }
 
-  // -------------------------------------------------------------------------
-  // Rebellion
-  // -------------------------------------------------------------------------
-
-  /**
-   * Whether anyone in the band resents the chief enough to act on it.
-   *
-   * Reuses `considerExile`'s shape — a quorum of people with an opinion at
-   * all, measured against a threshold — but not its statistic. Exile asks for
-   * the *average* opinion of a suspect, and that question has an answer here
-   * too, but the answer is always comfortably positive: see
-   * `REBELLION_THRESHOLD`'s comment for why a chief's average regard is the
-   * wrong thing to gate on. This asks instead whether the single most
-   * aggrieved member hates the chief enough, and even then crossing the
-   * threshold does not itself cause anything — `defiance` below is what makes
-   * this rare rather than a formality.
-   */
   private considerRebellion(band: Band, members: Person[], ctx: BandContext): void {
-    if (members.length < REBELLION_QUORUM + 1) return;
-    const chiefId = this.chiefByBand.get(band.id);
-    if (chiefId === undefined) return;
-    const chief = members.find(m => m.id === chiefId);
-    if (!chief) return;
-
-    let voices = 0;
-    let worst: Person | null = null;
-    let worstOpinion = Infinity;
-    for (const member of members) {
-      // M11 phase 15d: a captive's hatred of the chief who holds them is not
-      // a voice in the band's politics — it is what `escape` is for.
-      if (member.id === chiefId || member.isChild || member.captiveOf !== null) continue;
-      const opinion = ctx.relationships.peek(member.id, chiefId)
-        ? ctx.relationships.opinion(member.id, chiefId)
-        : null;
-      if (opinion === null) continue;
-      voices++;
-      if (opinion < worstOpinion) {
-        worstOpinion = opinion;
-        worst = member;
-      }
-    }
-    if (voices < REBELLION_QUORUM || !worst) return;
-    if (worstOpinion > REBELLION_THRESHOLD) return;
-
-    const grievance = Math.max(0, -worstOpinion) / 100;
-    const defiance = grievance * (1 - worst.traits.loyalty);
-    if (ctx.rng.next() > defiance) return;
-
-    // Three rising outcomes. Public refusal is the common, cheap one; leaving
-    // is rarer and costs the band a member; challenging for the chiefdom
-    // outright is the rarest and the only one that can actually change who
-    // leads.
-    const roll = ctx.rng.next();
-    if (roll < 0.5) this.refuseChief(worst, chief, ctx);
-    else if (roll < 0.85) this.leaveOverChief(worst, band, chief, ctx);
-    else this.challengeChief(worst, chief, band, members, ctx);
-  }
-
-  /** Public defiance: no mechanical change beyond how it sours the record. */
-  private refuseChief(rebel: Person, chief: Person, ctx: BandContext): void {
-    telemetry.count('rebellion_refused');
-    rebel.chronicle.push({
-      tick: ctx.tick,
-      ageDays: rebel.age,
-      text: t('openly refused to answer to {name} any longer', { name: chief.name }),
-      kind: 'did',
-    });
-    // Louder than an ordinary refused order: this is a stand taken in front of
-    // the whole band, not one request declined in private.
-    ctx.relationships.addDeed(rebel.id, chief.id, -6, ctx.tick);
-    ctx.onInsight(rebel, t('defied {name} openly', { name: chief.name }), 'setback');
-  }
-
-  /** Rather than go on answering to a chief they cannot stand, they leave. */
-  private leaveOverChief(rebel: Person, band: Band, chief: Person, ctx: BandContext): void {
-    telemetry.count('rebellion_left');
-    rebel.chronicle.push({
-      tick: ctx.tick,
-      ageDays: rebel.age,
-      text: t('left the {band} rather than answer to {name}', { band: band.name, name: chief.name }),
-      kind: 'did',
-    });
-    ctx.leaveBand(rebel);
-    ctx.onInsight(rebel, t('left rather than answer to {name}', { name: chief.name }), 'setback');
-  }
-
-  /**
-   * A public bid for the chiefdom, decided by the same regard `chooseChief`
-   * would use if it ran again today.
-   *
-   * Not a fight: a challenge that only ever came down to `fight` skill would
-   * make persuasion and years of standing worthless the moment somebody
-   * younger and stronger showed up, and the chief who has held a band's
-   * loyalty for a decade would lose it to whoever can hit hardest.
-   */
-  private challengeChief(
-    rebel: Person, chief: Person, band: Band, members: Person[], ctx: BandContext
-  ): void {
-    const challengerScore = this.standingScore(rebel, band, members, ctx);
-    const chiefScore = this.standingScore(chief, band, members, ctx);
-
-    if (challengerScore > chiefScore) {
-      this.chiefByBand.set(band.id, rebel.id);
-      band.chiefId = rebel.id;
-      band.chiefSince = ctx.day;
-      telemetry.count('chief_chosen');
-      telemetry.count('rebellion_challenge_won');
-      rebel.chronicle.push({
-        tick: ctx.tick, ageDays: rebel.age,
-        text: t('challenged {name} for the chiefdom and won', { name: chief.name }),
-        kind: 'milestone',
-      });
-      chief.chronicle.push({
-        tick: ctx.tick, ageDays: chief.age,
-        text: t('was deposed by {name}', { name: rebel.name }),
-        kind: 'suffered',
-      });
-      ctx.onInsight(rebel, t("became chief in {name}'s place", { name: chief.name }), 'gain');
-    } else {
-      telemetry.count('rebellion_challenge_lost');
-      rebel.chronicle.push({
-        tick: ctx.tick, ageDays: rebel.age,
-        text: t('challenged {name} for the chiefdom and lost', { name: chief.name }),
-        kind: 'did',
-      });
-      // Losing a public bid for leadership costs standing beyond an ordinary
-      // refusal: everyone just watched it happen.
-      ctx.relationships.addDeed(rebel.id, chief.id, -8, ctx.tick);
-      ctx.onInsight(rebel, t('lost a bid to replace {name}', { name: chief.name }), 'setback');
-    }
+    considerPoliticalRebellion(band, members, ctx, this.chiefByBand, candidate => this.standingScore(candidate, band, members, ctx));
   }
 
   // -------------------------------------------------------------------------
