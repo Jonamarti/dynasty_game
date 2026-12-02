@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — separate organized raid capture scoring
+
+- Extract the existing organized raid scoring branch to RaidCaptureScoring.ts. Individual capture and defensive restraint, final candidate competition and physical execution remain in their current paths. Preserve existing guard order, target selection, score comparison, telemetry and RNG behavior. Two focused tests exercise the active raid and needs gates, kinship and held-target exclusion, and retention of higher or equal prior scores. Registered in fast. Brain.ts 5472 → 5448 lines. No switch, new state, gameplay or alpha version change; exact CI and pinned runtime required. No local execution.
+
 ## 2026-12-02 — M16 #95 — repair research extraction regression fixtures (#119)
 
 - Full CI on `ce677a8d` failed two legacy tests that accessed removed private KnowledgeSystem methods through unsafe casts ([CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46925802030)); matrices, E2E and pinned runtime passed. Exercise the exported lifecycle instead: broth proof through a controlled successful prototype trial, retaining known-tech and food-belief assertions; craft difficulty through tryConceive with the same situated lazy route reader as daily, retaining the probability ratio assertion. No production code, expectations, RNG stream, baseline or version changes. Revalidate exact repaired head; not yet verified locally.
