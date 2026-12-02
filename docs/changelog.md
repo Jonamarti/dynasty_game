@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — extract band work direction and shared order eligibility (no gameplay change)
+
+- Extract the daily construction-order policy into BandWorkDirection, using a narrow context and the existing chief ID. Keep sponsor/backer checks, household hierarchy, order limits, selection order, earthwork refusals and command callbacks unchanged. Extract the existing needs/earshot/order eligibility predicates into BandOrderEligibility; construction, tribute and raid paths keep the same checks and thresholds. No new state, RNG, switches, gameplay, version or baseline changes.
+- Independent mechanical slice on `f5f4ed4a`; verify full existing CI, including construction/authority/raid coverage and pinned full-profile checkpoints before integration. No local execution; reconcile #97/#96 against latest master.
+
 ## 2026-12-01 — M16 — clasificación diagnóstica de CI (sin cambio de gameplay)
 
 - 49 escenarios, 169 IDs y 4.354 instancias de la referencia histórica clasificados explícitamente: integridad, capacidad controlada/condicional, interacciones, emergencia y rendimiento.
