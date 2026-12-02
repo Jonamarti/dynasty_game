@@ -128,7 +128,7 @@ import { declareBandStance, submitBandTribute, breakBandPeace, type DiplomaticCo
 import { setBandTaxRate, selectTributeStore } from '../systems/BandPoliticalDues.ts';
 import {
   serfRefuses,
-  civilisationLacks, governs,
+  civilisationLacks,
   templeOf,
 } from '../social/Polity.ts';
 import { CAPTIVE_ADOPTION_DAYS, CAPTIVE_DAILY_MOOD_LOSS, isCaptive } from '../social/Captivity.ts';

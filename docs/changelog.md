@@ -1,3 +1,7 @@
+## 2026-12-02 — M16 #95 — fix combined candidate typecheck (#121)
+
+- The combined branch exposed an unused `governs` import in Simulation.ts: the prior diplomatic extraction and the serf extraction together remove its last caller. Remove only the unused import; no runtime behavior or tests changed. [Failed typecheck](https://github.com/Jonamarti/dynasty_game/actions/runs/46989488256/job/143852239226). Revalidate the exact head; do not merge on a partial CI result.
+
 ## 2026-12-02 — M16 #95 — reconcile verified story and serf institution extractions
 
 - Preserve the original #118 and #120 commits and module/test blobs. Both original candidates passed full CI, all guards and pinned runtime. Apply the exact #120 Simulation transformation to master after verifying it reconstructs the original branch; retain #117 diplomatic procedures. Merge the documentation and register both fixture files in the fast suite. Combined exact CI and deterministic runtime required before integration. No production behavior, probabilities, switches, baselines, RNG or alpha increment; no local execution.
