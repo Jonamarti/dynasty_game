@@ -73,6 +73,8 @@ import {
 } from '../entities/Inscription.ts';
 import type { CarryConfig, ChildhoodConfig, MotivationConfig, NeedsConfig } from '../core/Config.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { actionEnabled, type ModuleId } from '../core/SimulationModules.ts';
+import { exchangeLocalFood } from '../social/LocalBarter.ts';
 import { recordBlowVictimState } from '../social/ViolenceDiagnostics.ts';
 import { bestFoodFor, consumeFood, consumeFoodAtSource, knowsPoisonous } from '../core/Macros.ts';
 import { expectedFood } from '../ai/Beliefs.ts';
@@ -121,6 +123,7 @@ import { igniteTorch, TORCH_IGNITION_TICKS } from '../core/Torch.ts';
 import { transferBetweenPeople } from '../core/PersonTransfer.ts';
 
 export interface ActionContext {
+  disabledModules?: readonly ModuleId[];
   fineWorkPace?: (person: Person) => number;
   huntLightFactor?: (person: Person) => number;
   /** A completed, unruined hearth within lighting reach. */
@@ -767,6 +770,12 @@ const SPREAD_COMMIT = 6;
 export class ActionSystem {
   execute(person: Person, ctx: ActionContext): void {
     if (!person.alive) return;
+    // Also cover a restored or otherwise already committed action, before
+    // movement, timers, transfers, or event emission can run the module.
+    if (!actionEnabled(person.action, ctx.disabledModules)) {
+      this.abandon(person, 'module_disabled', ctx);
+      return;
+    }
     if (person.action !== 'idle') {
       person.actionTicks++;
       person.lastActionTick = ctx.tick;
@@ -6276,43 +6285,11 @@ export class ActionSystem {
       return;
     }
 
-    const myFood = person.inventory.bestFood();
-    const theirFood = other.inventory.bestFood();
-    if (!myFood || !theirFood) {
+    const value = exchangeLocalFood(person, other);
+    if (value === null) {
       this.abandon(person, 'nothing_to_trade', ctx);
       return;
     }
-    const myUnits = Math.max(1, Math.min(2, Math.floor(person.inventory.count(myFood) / 3)));
-    // M15 phase 36 (fase 18b): without `trade`, nobody is weighing the two
-    // sides against each other — the old behaviour, two counts picked
-    // independently of what either heap is worth. Knowing it balances the
-    // swap by `ItemDef.baseValue` instead, which is the whole effect the
-    // node declares.
-    let theirUnits: number;
-    if (techPower(person, 'trade') > 0) {
-      const theirCap = Math.max(1, Math.floor(other.inventory.count(theirFood) / 3));
-      const myValue = myUnits * (ITEMS[myFood]?.baseValue ?? 1);
-      const theirValuePerUnit = ITEMS[theirFood]?.baseValue ?? 1;
-      const fairUnits = Math.max(1, Math.round(myValue / theirValuePerUnit));
-      theirUnits = Math.min(theirCap, fairUnits);
-    } else {
-      theirUnits = Math.max(1, Math.min(2, Math.floor(other.inventory.count(theirFood) / 3)));
-    }
-    const givenByMe = person.inventory.remove(myFood, myUnits);
-    const givenByThem = other.inventory.remove(theirFood, theirUnits);
-    if (givenByMe === 0 || givenByThem === 0) {
-      // Put back whatever the failing side already gave, so a trade that
-      // cannot complete on both legs leaves neither party out of pocket.
-      if (givenByMe > 0) person.inventory.add(myFood, givenByMe);
-      if (givenByThem > 0) other.inventory.add(theirFood, givenByThem);
-      this.abandon(person, 'nothing_to_trade', ctx);
-      return;
-    }
-    other.inventory.add(myFood, givenByMe);
-    person.inventory.add(theirFood, givenByThem);
-
-    const value =
-      (ITEMS[myFood]?.nutrition ?? 0) * givenByMe + (ITEMS[theirFood]?.nutrition ?? 0) * givenByThem;
     ctx.social.emit(
       'trade', person, other,
       Math.min(1, value / 100),

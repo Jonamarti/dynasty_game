@@ -28,6 +28,7 @@ import { SpatialHash } from './SpatialHash.ts';
 import { telemetry } from './Telemetry.ts';
 import { BODY_PARTS, partWord, poisonDaily, wound, woundsDaily } from '../entities/Body.ts';
 import { makeConfig, type SimConfig, type DeepPartial } from './Config.ts';
+import { actionEnabled, requireFullWorldProfile } from './SimulationModules.ts';
 import { ADULT_YEARS, Person } from '../entities/Person.ts';
 import { IdSpace, type IdSpaceSnapshot } from './IdSpace.ts';
 import { ITEMS, Inventory, type GarmentUnit } from '../entities/Item.ts';
@@ -735,6 +736,7 @@ export class Simulation {
     }
     this.ids = ids;
     this.config = makeConfig(overrides);
+    if (geographicStart) requireFullWorldProfile(this.config.disabledModules);
     this.geographicStart = geographicStart ?? null;
     const localGeography = geographicStart ? this.makeLocalGeography(geographicStart) : undefined;
     this.localGeography = localGeography ?? null;
@@ -2330,6 +2332,10 @@ export class Simulation {
     this.assertCanonical(this.peopleById, leader, 'person');
     this.assertCanonical(this.peopleById, subordinate, 'person');
     if (!leader.alive || !subordinate.alive) return false;
+    if (!actionEnabled(action, this.config.disabledModules)) {
+      this.lastRefusal = t('This action belongs to a disabled simulation module');
+      return false;
+    }
     if (leader.id === subordinate.id) return this.order(leader, action, target);
 
     // M12 phase 4c: a captive has no standing to refuse a direct order from
@@ -4456,6 +4462,10 @@ export class Simulation {
       if (action.startsWith('equip_') || action.startsWith('unequip_')) this.lastRefusal = t('That owner is no longer alive');
       return false;
     }
+    if (!actionEnabled(action, this.config.disabledModules)) {
+      this.lastRefusal = t('This action belongs to a disabled simulation module');
+      return false;
+    }
     if (!canWalk(person, this.config.childhood)) {
       this.lastRefusal = t('babies cannot act on their own');
       return false;
@@ -6453,6 +6463,7 @@ export class Simulation {
     stepMark?.('daily (all blocks)');
 
     const brainCtx = {
+      disabledModules: this.config.disabledModules,
       observerSight: (person: Person) => this.sightOf(person),
       world: this.world,
       drownAt: this.config.world.drownAt,
@@ -6527,6 +6538,7 @@ export class Simulation {
       homes: this.bandHomes(),
     };
     const actionCtx = {
+      disabledModules: this.config.disabledModules,
       fineWorkPace: (person: Person) => this.config.light.enabled
         ? lightFactor(this.lightAt(person.x, person.y), this.config.light.fineWorkDark) : 1,
       huntLightFactor: (person: Person) => this.config.light.enabled

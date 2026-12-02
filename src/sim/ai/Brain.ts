@@ -65,6 +65,7 @@ import { INSCRIPTIONS, type Inscription } from '../entities/Inscription.ts';
 import { pressedByNeed, EARSHOT } from '../systems/ActionSystem.ts';
 import type { NeedsConfig } from '../core/Config.ts';
 import { DEFAULT_CONFIG } from '../core/Config.ts';
+import { actionEnabled, type ModuleId } from '../core/SimulationModules.ts';
 import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
 import { JOBS, WORK_ACTIONS } from '../entities/Job.ts';
 import { chooseAmongBest } from '../core/Choice.ts';
@@ -114,6 +115,7 @@ import { handsEmptyForSwimming } from '../core/Swimming.ts';
 import { findDraftPen, claimDraftTeam, hasSeedContainer } from '../systems/Draft.ts';
 
 export interface BrainContext {
+  disabledModules?: readonly ModuleId[];
   observerSight?: (person: Person) => number;
   world: World;
   /** Cold/fatigue limit for the estimated swimming route. */
@@ -1087,6 +1089,7 @@ export class Brain {
     const rationed = rationTemple !== undefined &&
       (ctx.buildingsById.get(rationTemple)?.store.bestFood() ?? null) !== null;
     const add = (id: string, score: number) => {
+      if (!actionEnabled(id, ctx.disabledModules)) return;
       const appetite = WORK_ACTIONS.has(id) ? industriousAppetite : IDLE_ACTIONS.has(id) ? idle : 1;
       const jobBias = job && WORK_ACTIONS.has(id)
         ? (job.actions.includes(id) ? JOB_BIAS_UP : JOB_BIAS_DOWN)
@@ -2122,7 +2125,7 @@ export class Brain {
       // person's own surplus too, read directly off their carried food
       // rather than guessed at, so nobody is scored toward a partner with
       // nothing to trade back.
-      if (spareFood > 0) {
+      if (spareFood > 0 && actionEnabled('trade', ctx.disabledModules)) {
         const partners = neighbours.filter(other =>
           other.bandId !== person.bandId ||
           (other.householdId !== person.householdId && person.job !== null &&

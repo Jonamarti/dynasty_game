@@ -1,3 +1,10 @@
+## 2026-12-02 — M16 0.16.52-alpha — modularización: primer corte vertical de trueque local (#95)
+
+- Decisión del propietario: separar mecanismos básicos de sistemas avanzados en PR pequeñas y con paridad. Extiende D-21/R15 sin modificar la simulación por defecto ni las baselines.
+- Contrato `SimulationModules`, configuración canónica opt-in de laboratorio, validación de módulos y dependencias, gates de puntuación/órdenes/ejecución y motivos localizados. Extraído `LocalBarter.exchangeLocalFood` sin cambiar reglas de precio, cantidades ni transferencias.
+- `disabledModules: ['localBarter']` solo en motor detallado autónomo; conserva comida, entrega, crianza y agresión. El trueque no es todo el comercio. WorldState y generación geográfica rechazan el perfil todavía no soportado. Ocho pruebas de contrato registradas, CI y paridad pendientes; ningún interruptor ficticio de política/cotilleo ni panel nuevo.
+- Diseño y fases: [modularización de laboratorio](qa/m16-modular-simulation.md).
+
 ## 2026-12-02 — M16 #95 M2 — extract band construction planning (no gameplay change)
 
 - Move the existing construction proposal, sponsor ranking, stale-site bookkeeping and siting algorithms (including defensive ditch and canal) from BandSystem into BandConstructionPlanner. Keep the daily call order, exact planning interval, RNG instance/draw order, thresholds, placement callbacks and telemetry unchanged. The chief and site-progress maps remain owned by BandSystem; the planner receives explicit narrow inputs. No new persisted state or module switch. Defensive and chief dependencies remain explicit until later slices.

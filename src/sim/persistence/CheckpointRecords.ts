@@ -3,6 +3,7 @@
  * normal Simulation constructor cannot do that without generating another seed. */
 import type { Simulation } from '../core/Simulation.ts';
 import { DEFAULT_CONFIG, type SimConfig } from '../core/Config.ts';
+import { normalizeDisabledModules, type ModuleId } from '../core/SimulationModules.ts';
 import { IdSpace, type IdSpaceSnapshot, type IdKind } from '../core/IdSpace.ts';
 import { TECH } from '../knowledge/Tech.ts';
 import { toRosterRecord, fromRosterRecord, type RosterRecord, type RosterState } from './RosterRecords.ts';
@@ -128,7 +129,18 @@ function copyConfig(input: unknown): SimConfig {
       Object.keys(input.light).sort().join(',') === 'enabled,fineWorkDark,huntDark,nightFloor') {
     input = { ...input, light: { ...DEFAULT_CONFIG.light, ...input.light } };
   }
-  const config = visit(input, DEFAULT_CONFIG, 'config') as SimConfig;
+  // The full profile is represented by absence; disabled profiles carry an
+  // explicit canonical list. Keep strict validation of every other field.
+  let disabledModules: readonly ModuleId[] | undefined;
+  if (object(input) && Object.hasOwn(input, 'disabledModules')) {
+    const { disabledModules: requested, ...rest } = input;
+    try { disabledModules = normalizeDisabledModules(requested); }
+    catch (error) { invalid(String(error)); }
+    if (!disabledModules || JSON.stringify(requested) !== JSON.stringify(disabledModules)) invalid('noncanonical disabled modules');
+    input = rest;
+  }
+  const core = visit(input, DEFAULT_CONFIG, 'config') as SimConfig;
+  const config: SimConfig = disabledModules ? { ...core, disabledModules } : core;
   for (const value of [config.light.nightFloor, config.light.fineWorkDark, config.light.huntDark]) {
     if (value > 1) invalid('light factors must be between zero and one');
   }
