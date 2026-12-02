@@ -29,6 +29,7 @@ export default defineConfig({
       'src/sim/__tests__/royal-leadership-modules.test.ts',
       'src/sim/__tests__/institutional-justice-scoring.test.ts',
       'src/sim/__tests__/research-lifecycle.test.ts',
+      'src/sim/__tests__/institutional-storage-scoring.test.ts',
       'src/sim/__tests__/scenario-selection.test.ts',
       'src/render/__tests__/pixel-cache.test.ts',
     ],

@@ -38,7 +38,8 @@ import { hasFellingAxe } from '../knowledge/Felling.ts';
 import { averageRenown, type Household } from '../entities/Household.ts';
 import { statusPressure } from './Status.ts';
 import { ATTEND, FEAST, FEAST_MIN_GUESTS, FEAST_RADIUS, feastVenue, mayHostFeast } from '../social/Feast.ts';
-import { SOLDIER_DRILL, SOLDIER_FORAGE, SOLDIER_RATION_PULL, templePull } from '../social/Polity.ts';
+import { SOLDIER_DRILL, SOLDIER_FORAGE, SOLDIER_RATION_PULL } from '../social/Polity.ts';
+import { storageHouseholdId, surplusTemplePreference, hasTempleRations, institutionalLarderPreference } from './InstitutionalStorageScoring.ts';
 import { curiosityNeed } from './Temperament.ts';
 import { possessionPressure } from './Possession.ts';
 import type { BandRelations } from '../social/BandRelations.ts';
@@ -1085,9 +1086,7 @@ export class Brain {
     // does not go looking for their own. Measured: with the job bias alone a
     // soldier on `polity` spent a quarter of their samples foraging and
     // carried food three samples in four, so never once went to the temple.
-    const rationTemple = person.job === 'soldier' ? ctx.templeByBand?.get(person.bandId) : undefined;
-    const rationed = rationTemple !== undefined &&
-      (ctx.buildingsById.get(rationTemple)?.store.bestFood() ?? null) !== null;
+    const rationed = hasTempleRations(person, ctx);
     const add = (id: string, score: number) => {
       if (!actionEnabled(id, ctx.disabledModules)) return;
       const appetite = WORK_ACTIONS.has(id) ? industriousAppetite : IDLE_ACTIONS.has(id) ? idle : 1;
@@ -3373,7 +3372,7 @@ export class Brain {
         // person can be pulled toward it below. Null for anyone whose
         // household has never slept under a roof yet.
         // M15 phase 39b: a serf's work goes to the household that owns them.
-        const keeper = person.serfOf ?? person.householdId;
+        const keeper = storageHouseholdId(person);
         const home = keeper === null
           ? null
           : ctx.householdsById.get(keeper)?.homeBuildingId ?? null;
@@ -3385,11 +3384,7 @@ export class Brain {
         // M15 phase 38b: the temple pulls too, against the pull of home.
         // Only surplus food is the temple's business — a load of sticks is
         // put down wherever is nearest, as it always was.
-        const templeId = foodToStore !== null && unloadItem === null
-          ? ctx.templeByBand?.get(person.bandId) : undefined;
-        const chiefId = ctx.chiefByBand.get(person.bandId);
-        const chief = chiefId === undefined ? null : ctx.peopleById?.get(chiefId) ?? null;
-        const toTemple = templeId !== undefined && chief ? templePull(person, chief) : 0;
+        const { templeId, toTemple } = surplusTemplePreference(person, ctx, foodToStore !== null && unloadItem === null);
         const store = this.pickBest(
           stores.filter(b => b.storageFree > 0 && this.canUse(person, b, ctx) &&
             !isTrap(b.def) && !isHerd(b.def) && !isHeap(b.def)),
@@ -3453,15 +3448,7 @@ export class Brain {
       //    traps in them at all. Traps get walked to by the separate route
       //    below rather than by bending this one.
       if (carried < person.needs.hunger && person.needs.hunger > 25) {
-        const household = person.householdId === null
-          ? null : ctx.householdsById.get(person.householdId) ?? null;
-        const chiefId = ctx.chiefByBand.get(person.bandId);
-        const chief = chiefId === undefined ? null : ctx.peopleById?.get(chiefId) ?? null;
-        const elite = household !== null && chief !== null &&
-          (household.headId === chief.id ||
-            ctx.relationships.opinion(person.id, chief.id) >= 25);
-        // M15 phase 38b: a soldier eats from the temple that keeps them.
-        const ration = person.job === 'soldier' ? ctx.templeByBand?.get(person.bandId) : undefined;
+        const { elite, ration } = institutionalLarderPreference(person, ctx);
         const larder = this.pickBest(
           stores.filter(b => this.canUse(person, b, ctx) && b.store.bestFood() !== null),
           b => -person.distanceTo({ x: b.centerX, y: b.centerY }) + (elite ? 12 : 0) +

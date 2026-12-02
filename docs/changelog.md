@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — separate institutional storage preferences from shared food decisions
+
+- Extract existing serf destination, surplus temple pull, soldier ration availability and elite larder predicate to InstitutionalStorageScoring.ts. Keep normal household lookup, storage permission, trap/pen exclusion, physical capacity, hunger, item selection, score arithmetic and telemetry in Brain. The existing elite offset is intentionally unchanged (applies equally to all eligible larders); do not claim a new larder preference or repair it within this mechanical slice. Three focused fixtures registered fast. No new switch, state, RNG, baseline, probabilities or version change. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-02 — M16 #95 — repair research extraction regression fixtures (#119)
 
 - Full CI on `ce677a8d` failed two legacy tests that accessed removed private KnowledgeSystem methods through unsafe casts ([CI](https://github.com/Jonamarti/dynasty_game/actions/runs/46925802030)); matrices, E2E and pinned runtime passed. Exercise the exported lifecycle instead: broth proof through a controlled successful prototype trial, retaining known-tech and food-belief assertions; craft difficulty through tryConceive with the same situated lazy route reader as daily, retaining the probability ratio assertion. No production code, expectations, RNG stream, baseline or version changes. Revalidate exact repaired head; not yet verified locally.
