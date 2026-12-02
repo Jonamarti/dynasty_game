@@ -57,3 +57,11 @@ See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe40
 ## Mechanical extraction: institutional action handlers
 
 `PoliticalDuesAction.ts` executes the already-gated render transport; `JusticeActions.ts` executes complaint/parley and selects the existing grievance. Common action movement, refusal/interruption/finish, module gate and dispatch stay in ActionSystem. Direct personal make_amends, witness observation, eating, physical storage and other transfers remain separate. A future justice module must still gate its actual producers in Brain/ActionCatalog, public orders/commands, committed execution, procedure callbacks, pending verdict APIs and daily docket maintenance; extraction is not yet a switch.
+
+## Mechanical extraction: public diplomatic and fiscal procedures
+
+`DiplomaticProcedures.ts` owns the existing government declaration, tributary submission and treaty-break effects. Simulation retains canonical authorization, public APIs and the witnessed deed callback. `BandPoliticalDues.ts` additionally owns setBandTaxRate and the deterministic tribute store selection. This is not a new switch. Daily policy, public API, treaty-break and raw stance writers/readers must be audited together before a diplomacy ablation. Do not disable SocialSystem.emit, territorial ownership, ordinary permission, temple sharing, physical capture/defense or food logistics by disabling treaties. No additional gating or policy change in this extraction.
+
+## Mechanical extraction: institutional justice scoring
+
+`InstitutionalJusticeScoring.ts` owns the existing complaint/parley opportunity generation, distinct from direct amends and personal peacemaking. Brain still owns its neighbour discovery, shared weighting, deterministic candidate ranking, score ordering, choice RNG and final action dispatch. This is not a switch. Combined with JusticeProcedures and JusticeActions, the institutional justice boundaries are now visible at score, execution and effect layers; catalog/public entries, persisted dockets and daily producers still need explicit audit and positive/negative gate fixtures before registration.
