@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — separate rank and prestige from basic authority
+
+- Extract AuthorityRank (shared house-head/rank eligibility and amount) and AuthorityPrestige (existing relative wealth/renown authority). Rank.ts now reads the same middle-rank predicate as standingOver; keep headsAHouseIn's old export path. Headship, ordinary chieftainship, kinship, fear, order costs and property permission remain in their current paths. Numeric additions remain in their original order in standingOver, not regrouped; no thresholds, new RNG, persisted state, switch or gameplay change.
+- Control `b74543cfe4090bf008f2a39f0374e94e4117e401`; extracted blocks match #110 literally. Authority.ts 469 → 364 lines. Existing authority/rank/polity/band tests plus full CI and pinned runtime required; no execution local. Chiefdom's term extension, work direction and practice, and prestige's election/renown producers remain separate audit targets, so no additional module is registered. Reconcile with #110 after green, not a phase closure.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de diplomacia e incursiones
 
 - #101 integrada en master `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`: [CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46885135738), 2575 pruebas aprobadas, 1 omitida, 4/4 matrices y E2E; [R13 en Node 22.23.3](https://github.com/Jonamarti/dynasty_game/actions/runs/46885135694), 3/3 referencias iguales. #98, #99 y #100 conservan su historial y figuran fusionadas.

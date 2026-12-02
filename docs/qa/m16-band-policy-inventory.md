@@ -37,3 +37,7 @@ Rutas: [Simulation.ts](https://github.com/Jonamarti/dynasty_game/blob/68c857150b
 - Revisar restauración de checkpoint y ledgers, transferencias, acción comprometida/preexistente y perfil raíz rechazado; no inventar campos o migraciones antiguas.
 - Definir dependencias de gobierno/diplomacia/incursión, decidir qué efectos ordinarios de standing permanecen. Registrar solo módulos con gates ejecutables completos y fixtures on/off positivos/negativos.
 - Mantener M3–M7 y las correcciones funcionales #93 independientes. No alterar probabilidades, balance, baselines, RNG ni runtime.
+
+## Mechanical extraction: rank and prestige authority
+
+`AuthorityRank.ts` owns the shared middle-rank predicate used by compliance and `Rank.ts`, plus the unchanged rank contribution. `AuthorityPrestige.ts` owns the relative household wealth/renown contribution. The existing accumulator in `standingOver` adds them separately at the same slots (no floating-point regrouping). Future isolation must cover `chiefTermDays`, `BandWorkDirection` head-directed work, the `command`/ `assignJob` rank practice paths and the visible rank model; distinguish elective coordination and household headship. Prestige isolation additionally needs `BandLeadership` election renown, `accrueRenown`, voluntary contribution and other renown writers, not erasure of physical household wealth. Neither optional system is registered by this mechanical slice.
