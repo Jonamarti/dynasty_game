@@ -1,3 +1,8 @@
+## 2026-12-02 — M16 #95 M2 — extract band diplomacy and territorial opinion (no gameplay change)
+
+- Move the existing foreign-policy decisions, submission/tribute coordination and witnessed-intruder opinion effects to BandDiplomacy. Keep territorial claims, ownership and permission rules in BandSystem, and retain every call position in daily. The same relation graph, chief/member lookup, name and tribute callbacks are used; no new RNG, state, thresholds or switches. Existing `Simulation` public APIs and organized raid paths are intentionally unchanged and must be audited before a political switch is exposed.
+- Stacked mechanical slice on integration candidate #101 (`25d04dd8`); do not merge until #101 is integrated and the exact rebased candidate passes full CI and pinned checkpoints. No local execution or baseline/version changes.
+
 ## 2026-12-02 — M16 #95 M2 — extract ordinary leadership and political succession/challenges (no gameplay change)
 
 - BandLeadership owns ordinary election and the existing standing calculation. BandPoliticalLeadership owns the existing royal-day observation, royal succession, rebellion and coup logic. Election and political challenge share the same standing callback. Preserve the incumbent term check, succession short circuit, all three leadership-map/band-field mutations, daily order, cooldown bookkeeping, exact RNG calls, chronicle/i18n/telemetry and exile/leave callbacks. BandSystem remains owner of the persisted maps; no new state, gameplay, switches, alpha version or baselines.
