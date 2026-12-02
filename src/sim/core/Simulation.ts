@@ -28,7 +28,7 @@ import { SpatialHash } from './SpatialHash.ts';
 import { telemetry } from './Telemetry.ts';
 import { BODY_PARTS, partWord, poisonDaily, wound, woundsDaily } from '../entities/Body.ts';
 import { makeConfig, type SimConfig, type DeepPartial } from './Config.ts';
-import { actionEnabled, moduleEnabled, requireFullWorldProfile } from './SimulationModules.ts';
+import { actionEnabled, requireFullWorldProfile } from './SimulationModules.ts';
 import { ADULT_YEARS, Person } from '../entities/Person.ts';
 import { IdSpace, type IdSpaceSnapshot } from './IdSpace.ts';
 import { ITEMS, Inventory, type GarmentUnit } from '../entities/Item.ts';
@@ -124,10 +124,12 @@ import { handsEmptyForSwimming, swimRefusal, swimRouteRefusal, swimRefusalText }
 import { claimTransportAnimal, refreshTransportLease, transportOf, releaseTransportAnimal } from './TransportAnimals.ts';
 import { sightIntruders, SIGHTING_EVERY, type Sightings, type Territory } from '../social/Fear.ts';
 import { MAP_CELL } from '../social/BandMaps.ts';
-import { feastVenue, isLarder } from '../social/Feast.ts';
+import { feastVenue } from '../social/Feast.ts';
+import { declareBandStance, submitBandTribute, breakBandPeace, type DiplomaticContext } from '../social/DiplomaticProcedures.ts';
+import { setBandTaxRate, selectTributeStore } from '../systems/BandPoliticalDues.ts';
 import {
   SERF_REVOLT_QUORUM, serfRefuses,
-  PEACE_BROKEN_REGARD, PEACE_BROKEN_STANDING, TAX_RATES, acceptsPeace, civilisationLacks, governs,
+  civilisationLacks, governs,
   templeOf,
 } from '../social/Polity.ts';
 import { CAPTIVE_ADOPTION_DAYS, CAPTIVE_DAILY_MOOD_LOSS, isCaptive } from '../social/Captivity.ts';
@@ -3453,30 +3455,15 @@ export class Simulation {
     return temple && temple.complete && !temple.ruined ? temple : null;
   }
 
-  /**
-   * The player's government sets the levy — M15 phase 38b. Refused, with the
-   * reason in `lastRefusal`, unless `chief` leads their band and knows how to
-   * tax; and only to one of `TAX_RATES`.
-   */
+  /** Set the levy through the same public authority boundary as before. */
   setTaxRate(chief: Person, rate: number): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
-    if (!moduleEnabled('politicalDues', this.config.disabledModules)) {
-      this.lastRefusal = t('This action belongs to a disabled simulation module');
-      return false;
-    }
-    const band = this.bands.find(b => b.id === chief.bandId);
-    if (!band || this.bandSystem.chiefByBand.get(band.id) !== chief.id) {
-      this.lastRefusal = t('only the chief can set the levy');
-      return false;
-    }
-    if (techPower(chief, 'taxation') <= 0) {
-      this.lastRefusal = t('nobody here knows how to levy a tax');
-      return false;
-    }
-    if (!(TAX_RATES as readonly number[]).includes(rate)) return false;
-    band.taxRate = rate;
-    return true;
+    return setBandTaxRate(chief, rate, {
+      disabledModules: this.config.disabledModules, bands: this.bands,
+      chiefByBand: this.bandSystem.chiefByBand,
+      setRefusal: text => { this.lastRefusal = text; },
+    });
   }
 
   /**
@@ -3500,125 +3487,40 @@ export class Simulation {
     return !!band && !band.outcast && this.civilisationLacks(bandId).length === 0;
   }
 
-  /**
-   * A government declares a war or a peace — M15 phase 39a. The player's
-   * chief through the Government section; NPC governments through
-   * `BandSystem.considerStance`, which calls this too, so both are refused for
-   * the same reasons. Refused, with the reason in `lastRefusal`, unless
-   * `chief` leads their band and governs (`Polity.governs`). Peace with a
-   * people that is itself a government needs its chief to accept; a people
-   * with no government takes a peace offered, having no way to refuse it in
-   * form. Declaring the stance two bands already have is a no-op.
-   */
+  private diplomaticContext(): DiplomaticContext {
+    return {
+      disabledModules: this.config.disabledModules, bands: this.bands,
+      chiefByBand: this.bandSystem.chiefByBand, peopleById: this.peopleById,
+      bandRelations: this.bandRelations, day: this.time.day, tick: this.time.tick,
+      setRefusal: text => { this.lastRefusal = text; },
+      noteInsight: (person, text, kind) => this.noteInsight(person, text, kind),
+    };
+  }
+
+  /** Declare a stance via the canonical public API; NPCs use this as well. */
   declare(chief: Person, otherBandId: number, kind: 'war' | 'peace'): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
-    const band = this.bands.find(b => b.id === chief.bandId);
-    const other = this.bands.find(b => b.id === otherBandId);
-    if (!band || this.bandSystem.chiefByBand.get(band.id) !== chief.id) {
-      this.lastRefusal = t('only the chief can speak for the band');
-      return false;
-    }
-    if (!governs(chief, this.config.disabledModules)) {
-      this.lastRefusal = t('nobody here has a law or a crown that could bind the band to a war or a peace');
-      return false;
-    }
-    if (!other || other.outcast || other.id === band.id) return false;
-    const current = this.bandRelations.stance(band.id, other.id);
-    if (current === kind) return true;
-    if (kind === 'peace') {
-      const theirChiefId = this.bandSystem.chiefByBand.get(other.id);
-      const theirChief = theirChiefId === undefined ? null : this.peopleById.get(theirChiefId) ?? null;
-      if (theirChief && governs(theirChief, this.config.disabledModules) && !acceptsPeace(theirChief,
-        this.bandRelations.standing(band.id, other.id))) {
-        this.lastRefusal = t('the {band} will not hear of peace', { band: other.name });
-        telemetry.count('peace_refused');
-        return false;
-      }
-    }
-    this.bandRelations.setStance(band.id, other.id, kind, this.time.day);
-    telemetry.count(kind === 'war' ? 'war_declared' : 'peace_made');
-    const text = kind === 'war'
-      ? t('declared war on the {band}', { band: other.name })
-      : t('made peace with the {band}', { band: other.name });
-    chief.chronicle.push({ tick: this.time.tick, ageDays: chief.age, text, kind: 'milestone' });
-    this.noteInsight(chief, text, kind === 'war' ? 'setback' : 'gain');
-    return true;
+    return declareBandStance(chief, otherBandId, kind, this.diplomaticContext());
   }
 
-  /**
-   * A chief submits their band to an enemy as its tributary — M15 phase 39d.
-   * Any chief may, government or none: being beaten needs no law. Only to a
-   * band this one is at war with, and only to a government, which is what
-   * can hold a tributary. The player's chief through the Government section.
-   */
+  /** Offer tribute to a government, through the same public authority boundary. */
   submit(chief: Person, overlordBandId: number): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
-    if (!moduleEnabled('politicalDues', this.config.disabledModules)) {
-      this.lastRefusal = t('This action belongs to a disabled simulation module');
-      return false;
-    }
-    const band = this.bands.find(b => b.id === chief.bandId);
-    const overlord = this.bands.find(b => b.id === overlordBandId);
-    if (!band || this.bandSystem.chiefByBand.get(band.id) !== chief.id) {
-      this.lastRefusal = t('only the chief can speak for the band');
-      return false;
-    }
-    if (!overlord || overlord.outcast || this.bandRelations.stance(band.id, overlord.id) !== 'war') {
-      this.lastRefusal = t('tribute is offered to a people you are at war with');
-      return false;
-    }
-    const theirChiefId = this.bandSystem.chiefByBand.get(overlord.id);
-    if (!governs(theirChiefId === undefined ? null : this.peopleById.get(theirChiefId), this.config.disabledModules)) {
-      this.lastRefusal = t('the {band} have no government to take a tribute', { band: overlord.name });
-      return false;
-    }
-    this.bandRelations.setStance(band.id, overlord.id, 'tributary', this.time.day, overlord.id);
-    telemetry.count('tribute_submitted');
-    const text = t('submitted to the {band}, and will pay them tribute', { band: overlord.name });
-    chief.chronicle.push({ tick: this.time.tick, ageDays: chief.age, text, kind: 'milestone' });
-    this.noteInsight(chief, text, 'setback');
-    return true;
+    return submitBandTribute(chief, overlordBandId, this.diplomaticContext());
   }
 
-  /**
-   * Where tribute to `bandId` is carried: its temple, or else its largest
-   * larder, ties by id. Null if it has nowhere to keep anything.
-   */
+  /** The existing tribute destination rule, not a general storage policy. */
   tributeStoreOf(bandId: number): Building | null {
-    const temple = this.templeOf(bandId);
-    if (temple) return temple;
-    let best: Building | null = null;
-    for (const building of this.buildings) {
-      if (building.ownerBandId !== bandId || !isLarder(building)) continue;
-      if (!best || building.def.storage > best.def.storage ||
-        (building.def.storage === best.def.storage && building.id < best.id)) best = building;
-    }
-    return best;
+    return selectTributeStore(bandId, this.templeOf(bandId), this.buildings);
   }
 
-  /**
-   * A sworn peace broken by `actor`'s deed against `victimBandId` — M15 phase
-   * 39a. The peace ends; the two peoples' standing pays once; and everybody
-   * who saw it thinks the less of the breaker's chief, who swore it. Nobody
-   * else learns of it except by being told.
-   */
+  /** Apply only the treaty consequences of a deed; the deed itself is handled by SocialSystem. */
   private breakPeace(actor: Person, victimBandId: number, witnesses: Person[]): void {
-    this.bandRelations.clearStance(actor.bandId, victimBandId);
-    this.bandRelations.add(actor.bandId, victimBandId, -PEACE_BROKEN_STANDING);
-    telemetry.count('peace_broken');
-    const chiefId = this.bandSystem.chiefByBand.get(actor.bandId);
-    if (chiefId !== undefined) {
-      for (const witness of witnesses) {
-        if (witness.id === chiefId) continue;
-        this.relationships.addDeed(witness.id, chiefId, -PEACE_BROKEN_REGARD, this.time.tick);
-      }
-    }
-    const victims = this.bands.find(b => b.id === victimBandId)?.name ?? '';
-    actor.chronicle.push({
-      tick: this.time.tick, ageDays: actor.age,
-      text: t('broke the peace with the {band}', { band: victims }), kind: 'did',
+    breakBandPeace(actor, victimBandId, witnesses, {
+      bands: this.bands, chiefByBand: this.bandSystem.chiefByBand, tick: this.time.tick,
+      bandRelations: this.bandRelations, relationships: this.relationships,
     });
   }
 
