@@ -31,6 +31,7 @@ import type { RNG } from '../core/RNG.ts';
 import type { SpatialHash } from '../core/SpatialHash.ts';
 import { telemetry } from '../core/Telemetry.ts';
 import { planBuildings } from './BandConstructionPlanner.ts';
+import type { ModuleId } from '../core/SimulationModules.ts';
 import { considerOrganizedRaid } from './BandOrganizedRaids.ts';
 import { directBandWork } from './BandWorkDirection.ts';
 import { fitForOrders, fitToTravel } from './BandOrderEligibility.ts';
@@ -92,6 +93,8 @@ const RELOCATION_SUPPORT_WITH_REGARD = 0.14;
 const RELOCATION_SUPPORT_REGARD = 12;
 
 export interface BandContext {
+  /** Startup-only laboratory policy; absence preserves the full profile. */
+  disabledModules?: readonly ModuleId[];
   relationships: RelationshipGraph;
   /** Priced authority, shared with ordinary orders, for chief assent. */
   authority: (leader: Person, listener: Person, action: string) => number;

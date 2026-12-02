@@ -4,10 +4,11 @@ import type { Person } from '../entities/Person.ts';
 import type { BandContext } from './BandSystem.ts';
 import { PEACE_STANDING, TREATY_STANDING, WAR_MIN_DAYS, WAR_NERVE, WAR_STANDING, governs, strengthOf, submits, throwsOff } from '../social/Polity.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { moduleEnabled } from '../core/SimulationModules.ts';
 import { t } from '../../i18n/i18n.ts';
 
 type StanceContext = Pick<BandContext, 'day' | 'bandRelations' | 'personById' | 'declare'>;
-type SubmissionContext = Pick<BandContext, 'day' | 'tick' | 'bandRelations' | 'personById' | 'submit' | 'onInsight'>;
+type SubmissionContext = Pick<BandContext, 'disabledModules' | 'day' | 'tick' | 'bandRelations' | 'personById' | 'submit' | 'onInsight'>;
 type TerritoryRelationsContext = Pick<BandContext, 'sightings' | 'bandRelations'>;
 
 /**
@@ -85,6 +86,7 @@ export function considerDiplomaticStance(band: Band, members: Person[], bands: B
 export function considerDiplomaticSubmission(band: Band, chief: Person, members: Person[], ctx: SubmissionContext,
   chiefByBand: ReadonlyMap<number, number>, membersOf: (bandId: number) => Person[],
   bandName: (bandId: number) => string, payTribute: (overlord: number) => void): void {
+  if (!moduleEnabled('politicalDues', ctx.disabledModules)) return;
   const ours = strengthOf(members.filter(m => !m.isChild && m.captiveOf === null));
   const strengthOfBand = (bandId: number) => strengthOf(
     membersOf(bandId).filter(m => !m.isChild && m.captiveOf === null));

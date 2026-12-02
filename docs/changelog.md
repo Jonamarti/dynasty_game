@@ -1,3 +1,9 @@
+## 2026-12-02 — M16 0.16.53-alpha — M2 mandatory dues isolation candidate (#95)
+
+- #104 integrated at `b74543cfe4090bf008f2a39f0374e94e4117e401` ([CI exact](https://github.com/Jonamarti/dynasty_game/actions/runs/46894741328), [runtime](https://github.com/Jonamarti/dynasty_game/actions/runs/46894741260)); source #102/#103 commits preserved, BandSystem 749 lines.
+- New standalone-only `politicalDues` startup policy owns compulsory render, levy, tribute and tributary submission; gates before side effects/RNG, including daily fiscal and submission policies and public APIs. Already committed disabled render stops without transfer or recording practice. No ordinary food, store, give, building, basic authority, defense, or permission gates changed. Not a switch for all government, war, research, temples, or prestige.
+- Eight new focused tests registered in fast suite with real supplied on/off opportunities and checkpoint continuation. Default unchanged by design; complete CI and historical 3/3 parity pending. No local execution, new RNG, threshold, baseline, hot-toggle or world-root support. Retain alpha.
+
 ## 2026-12-02 — M16 #95 M2 — consolidación de diplomacia e incursiones
 
 - #101 integrada en master `c053068b3df534c6ca3f00c2c5cdfb293dd05da8`: [CI exacto](https://github.com/Jonamarti/dynasty_game/actions/runs/46885135738), 2575 pruebas aprobadas, 1 omitida, 4/4 matrices y E2E; [R13 en Node 22.23.3](https://github.com/Jonamarti/dynasty_game/actions/runs/46885135694), 3/3 referencias iguales. #98, #99 y #100 conservan su historial y figuran fusionadas.

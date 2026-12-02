@@ -71,6 +71,15 @@ const lab = new Simulation({ seed: 'alpha', disabledModules: ['localBarter'] });
   paths. Current detailed checkpoint retains the disabled list and must restore
   and continue identically in this build. Alpha save migration is not extended.
 
+## M2 candidate: mandatory political dues, not all government
+
+Control: `b74543cfe4090bf008f2a39f0374e94e4117e401` (#104 integrated). The next registered vertical slice in this candidate is `politicalDues` for the standalone detailed motor. The full profile remains the default; no UI checkbox or hot-toggle. This module owns only mandatory `render` (tax/tribute delivery) and the creation and daily maintenance of tributary obligations, not ordinary leadership, government as a whole, personal conflict, treaty/war declarations, resource exchange or redistributive gifts.
+
+- The existing startup policy now also gates non-action entry points via `moduleEnabled`. `Simulation.setTaxRate` and `Simulation.submit` refuse before changes or RNG. Daily `BandPoliticalDues.levyTaxes/payTribute` and `BandDiplomacy.considerDiplomaticSubmission` return before rate, ledger, cooldown, resentment, levy practice, submission/throw-off, or dispatch. The ordinary diplomacy and other daily slots are untouched.
+- The existing action policy owns `render` in the order, command, resumed order and execution paths; a committed disabled render stops before either leg moves any goods. A disabled action refusal is not practice of that action. The existing `module_disabled` explanation is reused.
+- No new state or dependency in this narrow module: `localBarter` can be off independently. Ordinary `store/take/give/feed/nurse`, building, physical food, voluntary temple contributions, guard/defense, ownership and permission rules stay enabled. War/peace, succession, soldiers, temples, accounting, justice, research, prestige and knowledge of tax technology remain as before; they are not claimed isolated yet. The raw `BandRelations.setStance` data-layer method remains available for fixtures/restore; this is startup-only, not an API to convert arbitrary full-game political state into a reduced profile. WorldState/compact/geographic profiles remain unsupported.
+- Eight new focused tests with supplied actual opportunities: canonical independent configuration, public APIs and pre-command RNG, daily levy and submission and tribute bookkeeping, physical two-stage delivery on and ordinary storage/food both arms, committed first and second leg refusal without transfer/practice, and checkpoint continuation with both modules off/root rejection. Existing tests and fast gate plus full CI and pinned runtime still required; no tests executed locally. Do not mark the module validated until the exact SHA is green. No changes to baseline or RNG streams. Alpha version increment for this functional opt-in slice.
+
 ## Acceptance and evidence
 
 1. Existing trade tests plus eight new tests: policy validation; positive and

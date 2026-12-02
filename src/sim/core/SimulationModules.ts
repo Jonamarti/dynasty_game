@@ -3,11 +3,13 @@
  * Register a module only when its real mutation paths are gated.
  * Core survival/physical rules are not optional modules.
  */
-export const MODULE_IDS = ['localBarter'] as const;
+export const MODULE_IDS = ['localBarter', 'politicalDues'] as const;
 export type ModuleId = (typeof MODULE_IDS)[number];
 type ModuleDefinition = { readonly actions: readonly string[]; readonly requires: readonly ModuleId[] };
 const MODULES: Readonly<Record<ModuleId, ModuleDefinition>> = {
   localBarter: { actions: ['trade'], requires: [] },
+  // Render carries mandatory tax or tribute, never ordinary sharing or storage.
+  politicalDues: { actions: ['render'], requires: [] },
 };
 
 /** Absence is the canonical full-game profile: keep its checkpoint shape. */
@@ -30,6 +32,11 @@ export function normalizeDisabledModules(input: unknown): readonly ModuleId[] | 
     }
   }
   return disabled.size ? Object.freeze(MODULE_IDS.filter(id => disabled.has(id))) : undefined;
+}
+
+/** Non-action entry points and daily policies use the same startup profile. */
+export function moduleEnabled(id: ModuleId, disabled: readonly ModuleId[] | undefined): boolean {
+  return !disabled?.includes(id);
 }
 
 /** One action ownership contract for scoring, entry and execution. */
