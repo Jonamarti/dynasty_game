@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — isolate family death-notification effect
+
+- Extract the existing knowledge-based widowhood consequence after accepted memory into DeathNotification.ts. Preserve death identity, firsthand/hearsay telemetry and the separate killer-knows-own-deed path. Three focused fast fixtures cover real multi-hop ordinary conversation, unrelated death, murder victim identity, firsthand finding, weak report and duplicate old news. No change to memory selection, confidence, transmission, family rules, state, RNG, baseline or alpha increment. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — separate directed gossip scoring from ordinary conversation
 
 - Extract existing slander and praise scoring to DirectedGossipScoring.ts. Preserve signed memory selection, salience/identity/known-event guards, same spatial query and privacy arithmetic, score order, proximity and status coefficient. Brain retains companion selection, cooldown, ordinary conversation, practical knowledge and target setup. Two focused fixtures cover independent signed stories, privacy and exclusions; registered fast. No new switch, state, RNG, baseline, probabilities or alpha increment. Full CI and pinned runtime required; no local execution.

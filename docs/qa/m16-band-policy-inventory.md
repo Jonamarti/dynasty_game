@@ -98,3 +98,7 @@ DirectedGossipAction.ts owns praise/slander timing and story/deed dispatch. Shar
 ## Mechanical extraction: directed gossip scoring (preparation only)
 
 DirectedGossipScoring.ts isolates the existing slander/praise candidate generation while Brain retains companion selection and ordinary news-based conversation. The latter remains a separate audit target alongside explicit action entry and committed orders, story transmission and regional news before a gossip ablation. No M3 closure.
+
+## Mechanical extraction: family death-notification effect (preparation only)
+
+DeathNotification.ts names the deceased from body_found/murder and preserves widowhood only after a newly accepted memory. The killer's direct knowledge path remains in emit. Ordinary conversations must still transmit death facts via intermediaries: filtering only for the current listener's spouse would cut the relay before it reaches that spouse. Future reduced profile needs an explicit death-report opportunity in story selection and matching incentives, without granting omniscience, dropping confidence floors, changing memory capacity or inventing a second family-state authority. Murder reports also retain existing witnessed/hearsay reputation and fear effects until a separately reviewed boundary is defined. No current selection gate or M3 closure.

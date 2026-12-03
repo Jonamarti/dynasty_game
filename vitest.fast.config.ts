@@ -36,6 +36,7 @@ export default defineConfig({
       'src/sim/__tests__/institutional-food-accounting.test.ts',
       'src/sim/__tests__/directed-gossip-action.test.ts',
       'src/sim/__tests__/directed-gossip-scoring.test.ts',
+      'src/sim/__tests__/death-notification.test.ts',
       'src/sim/__tests__/scenario-selection.test.ts',
       'src/render/__tests__/pixel-cache.test.ts',
     ],
