@@ -8,14 +8,15 @@ A world that follows different actions after a legitimate fix is not automatical
 nondeterministic or broken. Future decision variability, if requested, must use
 seeded, persisted RNG streams and reproducible configuration; do not add it now.
 
-Current release stays alpha. No changes to gameplay, coefficients, RNG, historical
-fixtures, or acceptance thresholds in this tooling phase. The existing R13/R21/R22,
-full verification verdict and matrix comparator remain operative. The report below
-is a **shadow diagnostic**, not permission to merge a red PR.
+Current release stays alpha. No changes to gameplay, coefficients, RNG or
+acceptance thresholds in this tooling phase. The existing R13/R21/R22, full
+verification verdict and matrix comparator remain operative. The classification
+is diagnostic; the separately reviewed reference-advance contract below is the
+only additional path to accept a deliberately changed matrix history.
 
 ## Audit of the current registered matrix
 
-Reference master: `d2425799484ccd7fd79c5ff9317bdd89ad569736`. `fixtures/matrix-baseline.json` contains 49 scenarios,
+Reference master: `d2425799484ccd7fd79c5ff9317bdd89ad569736`. The original matrix is preserved byte for byte as `fixtures/matrix-historical-m16.json` (Git blob `1fe6884aa3ad890e98564be0a6bec20995b0b61f`). It contains 49 scenarios,
 169 distinct check IDs and 4,354 registered scenario/check instances:
 1,872 historical passes, 151 failures and 2,331 N/A. These are counts of the
 frozen reference, not a new simulation run or the present game's health.
@@ -66,10 +67,12 @@ separate trajectory observations only in reviewed subsequent changes.
 3. **Lost coverage:** N/A, absent supplied opportunities, missing observations,
    crashes, missing shards or missing checks cannot count as success.
 
-## Proposed acceptance policy after shadow validation
+## Mechanism-first acceptance policy
 
-The following is a proposal for a separate, reviewed CI policy change, **not an
-active change of merge rules**.
+Keep the original history immutable and the active reference separately reviewed.
+No automatic approvals based on classification. Each new reference must pass the
+structural contract below and be explicitly reviewed by the maintainer before
+integration. The validator cannot assess the truth of a causal explanation.
 
 - Strict: typecheck/build, relevant unit and real capability fixtures, current
   save/load, same-build deterministic replay, disabled-switch compatibility,
@@ -101,7 +104,7 @@ active change of merge rules**.
 Run on existing matrix outputs (no extra scenario execution):
 
 ```sh
-npm run matrix:classify -- fixtures/matrix-baseline.json matrix-shard.json matrix-details.json fixtures/matrix-check-classification.json matrix-classification.json matrix-classification.md --shard 1/4
+npm run matrix:classify -- fixtures/matrix-historical-m16.json matrix-shard.json matrix-details.json fixtures/matrix-check-classification.json matrix-classification.json matrix-classification.md --shard 1/4
 ```
 
 Without `--shard`, supply all 49 scenarios. The tool validates the full catalog,
@@ -110,8 +113,57 @@ measured details. It distinguishes new failure from lost coverage, inherited
 failure and recovery. The JSON retains all observations; Markdown lists changes
 and inherited failures. CI uploads both next to existing matrix artifacts.
 Valid classification exits zero even with adverse outcomes; invalid/missing
-evidence exits two. **The existing baseline:diff still governs the matrix job.**
+evidence exits two. **The existing baseline:diff still governs the matrix job against the active reference.**
 A valid diagnostic does not establish that the simulation passed.
+
+## Review a deliberate matrix change (R21)
+
+- Run the complete CI on a candidate descended from the exact current control.
+  Keep all four raw matrix shard artifacts, details, diff, and independent
+  mechanism red/green, unit/E2E, same-build deterministic and causal evidence.
+  The original matrix comparison may be red; a missing, crashed or incomplete
+  run is not usable. Do not repair a failure by altering an expected result.
+- Generate the *proposed* active matrix from the four artifacts of that one run
+  with the existing `baseline:matrix-pin` tool; do not transcribe annotations.
+  Retain `matrix-historical-m16.json` unchanged. The proposal must match all
+  statuses observed on the next exact-code CI run, including improvements.
+- Append one review to `fixtures/matrix-reference-reviews.json`:
+  `controlCommit` (actual base SHA), `sourceCommit` (tested candidate SHA),
+  `controlRun` and `sourceRun` (decimal GitHub Actions run IDs as strings),
+  SHA-256 of exact before/after active matrix bytes (`beforeSha256`,
+  `afterSha256`), and `entries`. For every individual worsening transition
+  include `scenario`, `check`, `from`, `to`, exact measured `detail`,
+  written `explanation`, `capabilityEvidence` and `causalEvidence` (links
+  to exact repository runs, commits or comments). For lost coverage include
+  `replacementCoverage` identifying an independently exercised controlled
+  test, not a claim that N/A is success. Record improvements as actual matrix
+  statuses, never edit history. A transition that stays failing is inherited
+  reference debt, not approval of any new violation.
+- Commit only the proposed active matrix, appended review and documentation
+  after the tested candidate; a different base, source, code, tests, workflow,
+  classification or fixture invalidates the pending review. CI checks the
+  actual Git ancestry, matrix byte digests, frozen historical blob, append-only
+  ledger, full inventory/order, and exact replayed statuses/measurements.
+  It rejects unreviewed/duplicate/extra rows, integrity, controlled capability
+  and performance regressions, and actual conditional-rule failures. Conditional
+  coverage loss needs independent replacement evidence. It does not interpret
+  the meaning of arbitrary links or prove causal truth; human review must do
+  so before merge. If a reviewed interaction reveals a real invariant violation,
+  do not accept it under an interaction label.
+- Existing raw comparator still governs against the active reference; frozen
+  historical report remains visible after an accepted advance. Full job proof,
+  existing pinned fingerprints (R13), tests and E2E remain mandatory. No
+  references are advanced by adding this contract. For a deliberate change
+  affecting R13 fingerprints, use its separately reviewed procedure; this
+  matrix review cannot authorize a deterministic reference change.
+- New scenario/check inventory or classification migration must be a separate
+  deliberate policy change; missing scenarios cannot pass by calling them
+  emergent. Unrelated docs may be updated without changing accepted references.
+
+The review step runs with the existing shard outputs, not another simulation
+suite. A submitted review is a proposal until a maintainer verifies the cited
+evidence and the complete CI succeeds. After integration its active matrix is
+the next comparison reference; the original history and prior reviews remain.
 
 ## Next repair queue (mechanics first)
 

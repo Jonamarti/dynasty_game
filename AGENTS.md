@@ -272,10 +272,12 @@ string to express that opinion yourself.
 **Mechanics first (owner direction, 2026-12-01).** Preserve reproducible seeded
 simulation; do not add decision randomness during the basic-mechanics repair.
 See [M16 mechanism-first verification](docs/qa/m16-mechanism-first-verification.md)
-for the complete matrix classification and shadow diagnostics. A changed history
-is not by itself a functional bug, nor is N/A a pass. Existing strict CI,
-reference policy and integration requirements remain active until a separately
-reviewed policy change; never use the classification to waive a failed gate.
+for classification and reviewed matrix-reference advancement. A changed history
+is not by itself a functional bug, nor is N/A a pass. Preserve the frozen
+historical reference and all strict capability, deterministic and CI gates.
+Advance the accepted matrix only from a complete exact-SHA run with individually
+reviewed evidence and the reference-advance contract. Human evidence review is
+required; a green structural validator is not an approval.
 
 **Commit every functional change separately.** Use an `m16:` prefix for M16 work,
 and keep each commit focused on one feature, instrument or measured fix. After
