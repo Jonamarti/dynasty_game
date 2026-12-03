@@ -93,3 +93,8 @@ InstitutionalFoodAccounting.ts isolates temple-specific telemetry and ledger cre
 ## Mechanical extraction: directed gossip execution (preparation only)
 
 DirectedGossipAction.ts owns praise/slander timing and story/deed dispatch. Shared approach, interruption, refusal, completion, witness effects and actual tellStory stay with their existing owners. Audit explicit commands, autonomous scoring, committed orders, ordinary conversation story selection and cross-comarca news before a gossip switch; do not disable practical knowledge, family or firsthand observation.
+
+
+## Mechanical extraction: directed gossip scoring (preparation only)
+
+DirectedGossipScoring.ts isolates the existing slander/praise candidate generation while Brain retains companion selection and ordinary news-based conversation. The latter remains a separate audit target alongside explicit action entry and committed orders, story transmission and regional news before a gossip ablation. No M3 closure.
