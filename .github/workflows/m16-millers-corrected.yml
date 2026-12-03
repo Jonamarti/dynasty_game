@@ -1,0 +1,80 @@
+name: M16 millers corrected observer comparison
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-millers-corrected-*.ts'
+      - 'tools/m16-millers-corrected-*.mjs'
+      - '.github/workflows/m16-millers-corrected.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.arm == 'control' && '50d16b8dc43fd1f2087fbb1c3928c2e872055ab4' || '32edd1ddd7cd09f5e1d3280d7691fc387b41ebd5' }}
+          path: arm
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f44364bee0975ffc0951ea10d70e167e045664fa
+          path: observer
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify and install exact revision
+        env:
+          EXPECTED: ${{ matrix.arm == 'control' && '50d16b8dc43fd1f2087fbb1c3928c2e872055ab4' || '32edd1ddd7cd09f5e1d3280d7691fc387b41ebd5' }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "$EXPECTED"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Capture the historical shard using identical corrected observers
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          test "$(git -C observer rev-parse HEAD)" = "f44364bee0975ffc0951ea10d70e167e045664fa"
+          test "$(git -C arm hash-object tools/simcheck.ts)" = "6ff82ffd20b19d1580bb25d4a644c14946f20beb"
+          cp observer/tools/simcheck.ts observer/tools/discovery-evidence.ts observer/tools/person-action-observer.ts arm/tools/
+          cp tools/m16-millers-corrected-report.ts arm/tools/
+          cd arm
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-millers-corrected-report.ts | tee millers.log
+          git diff --exit-code -- src package.json package-lock.json .nvmrc
+          cmp tools/simcheck.ts ../observer/tools/simcheck.ts
+          cmp tools/discovery-evidence.ts ../observer/tools/discovery-evidence.ts
+          cmp tools/person-action-observer.ts ../observer/tools/person-action-observer.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}
+          path: |
+            arm/millers-evidence.json
+            arm/millers-report.json
+            arm/millers.log
+          if-no-files-found: warn
+  compare:
+    needs: evidence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-millers-corrected-compare.mjs
