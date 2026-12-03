@@ -89,3 +89,7 @@ InstitutionalStorageScoring.ts isolates destination preference for serf-owned wo
 ## Mechanical extraction: institutional food accounting (preparation only)
 
 InstitutionalFoodAccounting.ts isolates temple-specific telemetry and ledger credit after actual same-band food transfer. Shared food_stored_own, owner/capacity checks, physical movement, refusal and finish remain in ActionSystem. Audit other temple feast/ledger and job paths before enabling switches. No M2 closure.
+
+## Mechanical extraction: directed gossip scoring (preparation only)
+
+DirectedGossipScoring.ts isolates the existing slander/praise candidate generation while Brain retains companion selection and ordinary news-based conversation. The latter remains a separate audit target alongside explicit action entry and committed orders, story transmission and regional news before a gossip ablation. No M3 closure.

@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — separate directed gossip scoring from ordinary conversation
+
+- Extract existing slander and praise scoring to DirectedGossipScoring.ts. Preserve signed memory selection, salience/identity/known-event guards, same spatial query and privacy arithmetic, score order, proximity and status coefficient. Brain retains companion selection, cooldown, ordinary conversation, practical knowledge and target setup. Two focused fixtures cover independent signed stories, privacy and exclusions; registered fast. No new switch, state, RNG, baseline, probabilities or alpha increment. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — reconcile verified institutional food accounting with integrated storage scoring
 
 - #124 passed exact full CI and pinned runtime independently; #125 integrated in master `8b8e3563` with no tree changes relative to the verified head. Reconcile documentation and fast registrations, retain all three exact #124 source/test blobs and its original parent. Require exact combined CI and runtime. No changes to behavior, switches, RNG, baseline or alpha version; no local execution.
