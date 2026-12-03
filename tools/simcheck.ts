@@ -56,6 +56,7 @@ import { setupNights, observeNights, nightsMeasurements } from './nightsFixture.
 import { createFrontier, setupFrontier, observeFrontier, createFrontierCohort, observeFrontierCohort } from './frontierFixture.ts';
 import { applyHouseWalls, houseDoor, houseInteriorTiles } from '../src/sim/world/HouseInterior.ts';
 import { MAP_CELL } from '../src/sim/social/BandMaps.ts';
+import { discoveryRouteEvidence } from './discovery-evidence.ts';
 
 /**
  * The outer band of a fire's circle that `fire-keeps-wolves-off` does not count.
@@ -2819,9 +2820,10 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
     .filter(([k]) => k.startsWith(prefix))
     .reduce((total, [, v]) => total + v, 0);
 
-  const conceived = sum('conceived_');
+  const discovery = discoveryRouteEvidence(tel);
+  const conceived = discovery.conceived;
   const proven = sum('proven_');
-  const sparkRoutes = Object.keys(tel).filter(k => k.startsWith('spark_'));
+  const sparkRoutes = discovery.routeKeys;
 
   // Which technologies were ever thought of at all, and which of them were
   // anything more than a starting point.
@@ -3665,15 +3667,17 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
   // a correlation, because a two-year run has too few discoveries in it for a
   // correlation to mean anything — a check that looks reassuring and detects
   // nothing is worse than no check.
-  if (sparkRoutes.length === 0) {
+  if (!discovery.hasEvidence) {
     skip('discovery-is-situated', 'no idea was conceived in this run');
   } else {
     const cold = sparkRoutes.filter(k => k.startsWith('spark_clothing_') ||
       k.startsWith('spark_firemaking_')).length;
-    add('discovery-is-situated',
-      conceived === sparkRoutes.reduce((total, k) => total + tel[k]!, 0),
-      'every one of ' + conceived + ' ideas came by a named route; ' + cold +
-        ' of them into the technologies cold suggests');
+    add('discovery-is-situated', discovery.consistent,
+      conceived + ' conceptions, ' + discovery.named + ' named-route events, ' +
+      discovery.wanting + ' wanting-tagged events (subset); ' + cold +
+      ' distinct clothing/firemaking routes' +
+      (discovery.invalidWantingKeys.length > 0
+        ? '; inconsistent wanting tags: ' + discovery.invalidWantingKeys.join(', ') : ''));
   }
 
   add(
