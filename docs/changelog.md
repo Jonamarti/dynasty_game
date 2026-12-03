@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — separate news incentives from ordinary conversation
+
+- Extract existing one-scan listener-blind news snapshot and its unchanged pull/urge coefficients to ConversationNewsScoring.ts. Keep the existing per-listener O(1) known-event check, no fallback to weaker stories, no new salience floor, exact arithmetic and evaluation slots. Brain retains relationship, family, fear, reachability, cooldown, loneliness, conversation mode and ordinary social scoring. Two focused fixtures cover a single scan, known events, empty memory, snapshot salience and coefficients; registered fast. No change to transmission, practical beliefs, places, RNG, baseline, switches or alpha version. Exact CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — reconcile verified institutional food accounting with integrated storage scoring
 
 - #124 passed exact full CI and pinned runtime independently; #125 integrated in master `8b8e3563` with no tree changes relative to the verified head. Reconcile documentation and fast registrations, retain all three exact #124 source/test blobs and its original parent. Require exact combined CI and runtime. No changes to behavior, switches, RNG, baseline or alpha version; no local execution.

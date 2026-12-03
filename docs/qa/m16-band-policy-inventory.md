@@ -89,3 +89,7 @@ InstitutionalStorageScoring.ts isolates destination preference for serf-owned wo
 ## Mechanical extraction: institutional food accounting (preparation only)
 
 InstitutionalFoodAccounting.ts isolates temple-specific telemetry and ledger credit after actual same-band food transfer. Shared food_stored_own, owner/capacity checks, physical movement, refusal and finish remain in ActionSystem. Audit other temple feast/ledger and job paths before enabling switches. No M2 closure.
+
+## Mechanical extraction: ordinary conversation news incentive (preparation only)
+
+ConversationNewsScoring.ts owns the listener-blind strongest-story snapshot and known-event weight, with the original NEWS_PULL and NEWS_URGE coefficients. Brain keeps the ordinary social score, candidate ranking and family/need terms. No per-listener fallback, floor or RNG changes. This is a preparatory boundary, not a gossip switch: audit explicit and committed actions, SocialSystem story budget and public tellStory, cross-comarca news/captive/spouse callers, existing memory and persistence. SocialSystem.converse must continue settling relationships and sharing beliefs and useful places even in a future no-rumor profile.
