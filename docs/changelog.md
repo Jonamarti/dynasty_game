@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — separate directed gossip scoring from ordinary conversation
+
+- Extract existing slander and praise scoring to DirectedGossipScoring.ts. Preserve signed memory selection, salience/identity/known-event guards, same spatial query and privacy arithmetic, score order, proximity and status coefficient. Brain retains companion selection, cooldown, ordinary conversation, practical knowledge and target setup. Two focused fixtures cover independent signed stories, privacy and exclusions; registered fast. No new switch, state, RNG, baseline, probabilities or alpha increment. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — reconcile verified directed gossip with food accounting
 
 - #126 passed full exact CI, pinned runtime and all guards on its original head. Reproduce the exact ActionSystem transformation on its original base and apply it to master after #124; retain both independent action boundaries, source/test blobs, original parent and merged fast registrations. ActionSystem 7308 → 7259 lines. Exact combined CI and runtime required. No local execution, new state, switch, RNG, baseline or alpha increment.
