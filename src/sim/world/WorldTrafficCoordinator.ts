@@ -8,10 +8,9 @@ import { Simulation, worldFrameOf } from '../core/Simulation.ts';
 import { IdSpace } from '../core/IdSpace.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { fromCheckpointRecord, toCheckpointRecord, type CheckpointRecord } from '../persistence/CheckpointRecords.ts';
-import { fromPersonRecord, toPersonRecord } from '../persistence/EntityRecords.ts';
 import { TileLedger, comarcaIdentityAt, type ComarcaIdentity, type TileLedgerEntry } from '../persistence/TileLedger.ts';
 import { knowledgeOfWorld } from '../social/Knowledge.ts';
-import type { MemoryEntry } from '../social/Memory.ts';
+import { relayTraderTheft } from './TraderNewsRelay.ts';
 import { techPower } from '../knowledge/Tech.ts';
 import { ComarcaOffmapRuntime } from './ComarcaOffmapRuntime.ts';
 import { comarcaRoute, journeyTransport, type JourneyPoint } from './Transport.ts';
@@ -254,20 +253,10 @@ export class WorldTrafficCoordinator {
    let result:{offeredValue:number;receivedValue:number;standingDelta:number};
    try{result=exchangeCaravanGoods(actor.inventory,other.inventory,[offer],[request]);}catch{continue;}
    owner.social.emit('trade',actor,other,Math.min(1,result.receivedValue/100),tick,owner.peopleHash,owner.config.sightRadius);
-   this.tellSelectedTheft(owner,actor,other,tick);
-   this.tellSelectedTheft(owner,other,actor,tick);
+   relayTraderTheft(owner,actor,other,tick);
+   relayTraderTheft(owner,other,actor,tick);
    return;
   }
- }
- private tellSelectedTheft(owner:Simulation,teller:import('../entities/Person.ts').Person,listener:import('../entities/Person.ts').Person,tick:number):void {
-  const story:MemoryEntry|null=teller.memory.bestGossipOfType('theft',listener.memory);
-  if(!story)return;
-  // `tellStory` uses a distinct map handle to recognize archive subjects as
-  // read-only. Passing the root's canonical Person directly makes that object
-  // look locally mutable to the destination Simulation's authority guard.
-  const peopleById=new Map(owner.peopleById),subject=owner.social.worldPersonById?.(story.actorId);
-  if(subject&&!peopleById.has(subject.id))peopleById.set(subject.id,fromPersonRecord(toPersonRecord(subject,tick)));
-  owner.social.tellStory(teller,listener,story,peopleById,tick,'trader');
  }
  /** Issue a real trade order at an active destination. The spatial hash chooses only visible local counterparts. */
  orderCampTrade(state:TrafficWorld,caravanId:number):boolean {

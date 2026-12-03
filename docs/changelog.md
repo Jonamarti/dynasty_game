@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — isolate parked trader news relay
+
+- Move selected theft retelling from WorldTrafficCoordinator to TraderNewsRelay.ts without changing the order or authority of physical exchange, trade deed emission or reciprocal story selection. Retain the archive subject copy and existing shared tellStory effects; no fallback story, cargo mutation or new contact. Two focused fast fixtures cover one selected theft, archive guard, regional channel, duplicate/unknown story and cargo non-mutation; the existing world-traffic integration still requires a real parked barter. No new module, state, RNG, baseline, behavior or alpha increment. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — separate directed gossip scoring from ordinary conversation
 
 - Extract existing slander and praise scoring to DirectedGossipScoring.ts. Preserve signed memory selection, salience/identity/known-event guards, same spatial query and privacy arithmetic, score order, proximity and status coefficient. Brain retains companion selection, cooldown, ordinary conversation, practical knowledge and target setup. Two focused fixtures cover independent signed stories, privacy and exclusions; registered fast. No new switch, state, RNG, baseline, probabilities or alpha increment. Full CI and pinned runtime required; no local execution.

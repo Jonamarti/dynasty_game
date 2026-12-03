@@ -98,3 +98,7 @@ DirectedGossipAction.ts owns praise/slander timing and story/deed dispatch. Shar
 ## Mechanical extraction: directed gossip scoring (preparation only)
 
 DirectedGossipScoring.ts isolates the existing slander/praise candidate generation while Brain retains companion selection and ordinary news-based conversation. The latter remains a separate audit target alongside explicit action entry and committed orders, story transmission and regional news before a gossip ablation. No M3 closure.
+
+## Mechanical extraction: parked trader news relay (preparation only)
+
+TraderNewsRelay.ts selects the same single unshared theft after successful parked-camp exchange and retains the distinct read-only archive subject handle. WorldTrafficCoordinator still owns physical trade, its deed and two directional calls. Existing world-traffic test proves no news on failed barter and real cargo exchange on success. A future module must not disable actual trade or globally gate tellStory: SocialSystem.absorb also makes a spouse widowed only upon learning of their partner's death (body_found/murder), with consequences for family formation. Classify death notification, defensive testimony, firsthand knowledge and practical resource learning before any optional gossip policy. No M3 closure or support for reduced world-root/compact profiles.
