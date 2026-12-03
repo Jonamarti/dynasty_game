@@ -85,3 +85,7 @@ RaidCaptureScoring.ts owns the existing raid-specific capture opportunity; indep
 ## Mechanical extraction: institutional storage preference (preparation only)
 
 InstitutionalStorageScoring.ts isolates destination preference for serf-owned work, surplus temple deposits, soldier rations and elite status. Brain keeps ordinary home lookup, food/item capacity, property permission, larder ranking, scoring and telemetry. Audit temple/serf state producers, physical transfer and refusal paths, and soldier job/food biases before switches. Existing elite offset is uniform across eligible stores; investigate separately, do not tune in a parity extraction.
+
+## Mechanical extraction: institutional food accounting (preparation only)
+
+InstitutionalFoodAccounting.ts isolates temple-specific telemetry and ledger credit after actual same-band food transfer. Shared food_stored_own, owner/capacity checks, physical movement, refusal and finish remain in ActionSystem. Audit other temple feast/ledger and job paths before enabling switches. No M2 closure.

@@ -1,3 +1,11 @@
+## 2026-12-03 — M16 #95 — reconcile verified institutional food accounting with integrated storage scoring
+
+- #124 passed exact full CI and pinned runtime independently; #125 integrated in master `8b8e3563` with no tree changes relative to the verified head. Reconcile documentation and fast registrations, retain all three exact #124 source/test blobs and its original parent. Require exact combined CI and runtime. No changes to behavior, switches, RNG, baseline or alpha version; no local execution.
+
+## 2026-12-03 — M16 #95 — separate institutional food accounting from physical storage
+
+- Extract temple delivery telemetry and ledger credit to InstitutionalFoodAccounting.ts. Preserve same-band guard and shared food_stored_own in ActionSystem, the exact explicit/whole-pack transfer and completion order, existing accounting technology predicate and renown math. Two focused fixtures cover ordinary storage, temple delivery with/without accounting, household absence and no extra physical transfer; registered fast. No new switch, state, RNG, baseline, probabilities or version change. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — consolidate verified institutional storage, stories and serf ownership
 
 - #121 and #123 each passed full CI, pinned runtime and all guards on their exact heads. Reconcile on master `054eeffc` (raid capture #122), retaining both parents, all independent source/test blobs, and the exact #123 Brain transformation after proving it reproduces the original candidate. Brain 5448 → 5435 lines. Preserve documentation and fast registrations. Combined exact full CI and pinned runtime required; no new state, switch, gameplay, RNG, baseline or alpha increment. No local execution.
