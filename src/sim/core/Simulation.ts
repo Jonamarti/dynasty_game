@@ -759,7 +759,7 @@ export class Simulation {
     this.movementSystem = new MovementSystem(this.world, moveRng, this.pathfinder,
       this.config.motivation.infantsStill, this.config.carry.sledgeSpeed, this.config.childhood);
     this.social = new SocialSystem(
-      this.relationships, this.normsByBand, this.bandRelations, this.strangerRegardByBand, this.ids);
+      this.relationships, this.normsByBand, this.bandRelations, this.strangerRegardByBand, this.ids, this.config.disabledModules);
     this.bindSocialCallbacks(this.social);
     this.actionRng = this.rng.fork();
     this.lifeRng = this.rng.fork();
@@ -1130,7 +1130,7 @@ export class Simulation {
     const normsByBand = ledgers.normsByBand;
     const strangerRegardByBand = ledgers.strangerRegardByBand;
     const social = new SocialSystem(roster.relationships, normsByBand, roster.bandRelations,
-      strangerRegardByBand, state.ids);
+      strangerRegardByBand, state.ids, state.config.disabledModules);
 
     Object.assign(this, {
       ids: state.ids, config: state.config, rng: stream('simulation.rng'), world, time: execution.time,

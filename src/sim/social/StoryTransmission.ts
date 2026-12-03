@@ -6,7 +6,7 @@ import { techPower } from '../knowledge/Tech.ts';
 import { telemetry } from '../core/Telemetry.ts';
 import type { ConversationMode } from './Conversation.ts';
 import type { SocialEvent } from './Events.ts';
-import type { MemoryEntry } from './Memory.ts';
+import type { MemoryEntry, StoryEligibility } from './Memory.ts';
 import { WorldNews, type NewsChannel } from './WorldNews.ts';
 
 /** Confidence lost each time a story is passed on. */
@@ -36,18 +36,19 @@ export function conversationStoryCount(a: Person, b: Person, mode: ConversationM
 }
 
 /** `teller` passes their best story to `listener`. */
-function gossip(teller: Person, listener: Person, peopleById: Map<number, Person>, tick: number, tell: TellStory): void {
-  const story = teller.memory.bestGossipFor(listener.memory);
+function gossip(teller: Person, listener: Person, peopleById: Map<number, Person>, tick: number, tell: TellStory, eligible?: StoryEligibility): void {
+  const story = teller.memory.bestGossipFor(listener.memory, eligible);
   if (!story) return;
   tell(teller, listener, story, peopleById, tick);
 }
 
 export function tellConversationStories(
-  a: Person, b: Person, peopleById: Map<number, Person>, tick: number, stories: number, tell: TellStory
+  a: Person, b: Person, peopleById: Map<number, Person>, tick: number, stories: number, tell: TellStory,
+  eligible?: StoryEligibility
 ): void {
   for (let i = 0; i < stories; i++) {
-    gossip(a, b, peopleById, tick, tell);
-    gossip(b, a, peopleById, tick, tell);
+    gossip(a, b, peopleById, tick, tell, eligible);
+    gossip(b, a, peopleById, tick, tell, eligible);
   }
 }
 

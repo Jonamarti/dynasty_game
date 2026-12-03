@@ -1,3 +1,23 @@
+## 2026-12-03 — M16 #95 — allocate canonical identities for supplied news fixtures
+
+- #135 f9c9208 passed 2644 tests (1 skipped), all 4 matrices, 4 E2E and pinned runtime; the remaining failure was checkpoint rejection of synthetic event IDs not issued by the world allocator. Supply all controlled news memories in the three module suites via Simulation.ids.allocate('socialEvent'); use the returned identities in assertions. Preserve the refusal test's full validated checkpoint path and additionally compare roster and allocator as well as execution before/after. No production, validator, seed, reference or version change. Re-run exact combined CI, no local execution.
+
+## 2026-12-03 — M16 #95 — repair social-profile test setup and consolidate validation
+
+- #133 CI had 2632 passed, 1 skipped and one failure: a negative lastContact fixture was rejected by the existing checkpoint validator before the order/RNG assertion. Restrict the synthetic cooldown setup to the isolated real scorer call and restore the original contact in finally in both test files. All actual order, action, and serialization checks use canonical timestamps. No production, validator, seed, reference or version change. #135 is the combined validation candidate incorporating #133 and #134; do not merge earlier red/stale heads independently. Re-run exact full CI; no local execution.
+
+## 2026-12-03 — M16 #95 — verify composed social laboratory profiles
+
+- Add six controlled test cases for the four combinations of directed and elective conversation news switches, real Brain score and committed talk, actual answer_call, physical food sharing/consumption and same-build continuation with both off. Test-only stacked candidate on #134; no production, version, RNG or baseline change. Exact combined CI required; no local execution.
+
+## 2026-12-03 — 0.16.56-alpha — M16 #95 — optional elective ordinary conversation news
+
+- Add a conservative ordinary-news ablation that shares eligibility between scorer and transmission. Retain reports of death, danger, theft and reconciliation; only suppress elective social deed stories. Preserve real conversations, practical learning, direct testimony, separate directed-gossip switch and trader paths. Six controlled cases registered fast, including restored policy. Standalone detailed laboratory only; no new state, RNG or baseline change. Depends on #133; full CI required; no local execution.
+
+## 2026-12-03 — 0.16.55-alpha — M16 #95 — optional directed gossip in the laboratory
+
+- Register directedGossip for the two deliberate judgement actions only, skip their signed-memory scoring when disabled, reuse order/command/committed-action guards. Preserve ordinary talk and news incentives, firsthand observation, practical learning, death notifications, protective testimony, trading and reputation. Seven controlled test cases registered fast, including both verbs. Standalone detailed startup profile only; no public toggle, RNG or baseline change. Depends on exact #132, full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — isolate family death-notification effect
 
 - Extract the existing knowledge-based widowhood consequence after accepted memory into DeathNotification.ts. Preserve death identity, firsthand/hearsay telemetry and the separate killer-knows-own-deed path. Three focused fast fixtures cover real multi-hop ordinary conversation, unrelated death, murder victim identity, firsthand finding, weak report and duplicate old news. No change to memory selection, confidence, transmission, family rules, state, RNG, baseline or alpha increment. Full CI and pinned runtime required; no local execution.

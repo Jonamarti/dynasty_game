@@ -1,5 +1,7 @@
 /** News incentives only: not the need for company, practical learning or witness memory. */
 import type { Person } from '../entities/Person.ts';
+import type { ModuleId } from '../core/SimulationModules.ts';
+import { conversationStoryEligibility } from '../social/ConversationNewsPolicy.ts';
 
 /**
  * How far somebody will go out of their way toward a listener who has not heard
@@ -25,7 +27,7 @@ export const NEWS_PULL = 5;
  */
 export const NEWS_URGE = 0.1;
 
-export function conversationNewsWeight(person: Person): (other: Person) => number {
+export function conversationNewsWeight(person: Person, disabledModules?: readonly ModuleId[]): (other: Person) => number {
   // What this person is carrying that somebody nearby might not have heard.
   //
   // The owner's rule is that nothing is known until it is seen or told, and
@@ -40,7 +42,7 @@ export function conversationNewsWeight(person: Person): (other: Person) => numbe
   //
   // Read once per think tick rather than per candidate — see
   // `Memory.bestStory` for why that matters here.
-  const myNews = person.memory.bestStory();
+  const myNews = person.memory.bestStory(conversationStoryEligibility(disabledModules));
   const newsWeight = myNews === null ? 0 : myNews.salience;
   return (other: Person) =>
     myNews !== null && !other.memory.has(myNews.eventId) ? newsWeight : 0;

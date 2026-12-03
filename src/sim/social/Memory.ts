@@ -14,6 +14,8 @@
 import type { EventType, SocialEvent } from './Events.ts';
 import { DEED_SALIENCE, DEED_WEIGHT } from './Events.ts';
 
+export type StoryEligibility = (entry: MemoryEntry) => boolean;
+
 export interface MemoryEntry {
   eventId: number;
   type: EventType;
@@ -144,9 +146,10 @@ export class Memory {
    * weights by salience anyway and a floor in two places is two places to
    * change it.
    */
-  bestStory(): MemoryEntry | null {
+  bestStory(eligible?: StoryEligibility): MemoryEntry | null {
     let best: MemoryEntry | null = null;
     for (const entry of this.entries) {
+      if (eligible && !eligible(entry)) continue;
       if (!best || entry.salience > best.salience) best = entry;
     }
     return best;
@@ -187,9 +190,10 @@ export class Memory {
     }
     return best;
   }
-  bestGossipFor(listener: Memory): MemoryEntry | null {
+  bestGossipFor(listener: Memory, eligible?: StoryEligibility): MemoryEntry | null {
     let best: MemoryEntry | null = null;
     for (const entry of this.entries) {
+      if (eligible && !eligible(entry)) continue;
       if (listener.has(entry.eventId)) continue;
       if (entry.salience < 0.15) continue;
       if (!best || entry.salience > best.salience) best = entry;
