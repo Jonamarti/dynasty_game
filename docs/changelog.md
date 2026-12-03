@@ -1,3 +1,7 @@
+## 2026-12-03 — 0.16.55-alpha — M16 #95 — optional directed gossip in the laboratory
+
+- Register directedGossip for the two deliberate judgement actions only, skip their signed-memory scoring when disabled, reuse order/command/committed-action guards. Preserve ordinary talk and news incentives, firsthand observation, practical learning, death notifications, protective testimony, trading and reputation. Seven controlled test cases registered fast, including both verbs. Standalone detailed startup profile only; no public toggle, RNG or baseline change. Depends on exact #132, full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — isolate family death-notification effect
 
 - Extract the existing knowledge-based widowhood consequence after accepted memory into DeathNotification.ts. Preserve death identity, firsthand/hearsay telemetry and the separate killer-knows-own-deed path. Three focused fast fixtures cover real multi-hop ordinary conversation, unrelated death, murder victim identity, firsthand finding, weak report and duplicate old news. No change to memory selection, confidence, transmission, family rules, state, RNG, baseline or alpha increment. Full CI and pinned runtime required; no local execution.

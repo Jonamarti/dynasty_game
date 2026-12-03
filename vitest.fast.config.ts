@@ -40,6 +40,7 @@ export default defineConfig({
       'src/sim/__tests__/witness-testimony.test.ts',
       'src/sim/__tests__/trader-news-relay.test.ts',
       'src/sim/__tests__/death-notification.test.ts',
+      'src/sim/__tests__/directed-gossip-modules.test.ts',
       'src/sim/__tests__/scenario-selection.test.ts',
       'src/render/__tests__/pixel-cache.test.ts',
     ],

@@ -66,7 +66,7 @@ import { INSCRIPTIONS, type Inscription } from '../entities/Inscription.ts';
 import { pressedByNeed, EARSHOT } from '../systems/ActionSystem.ts';
 import type { NeedsConfig } from '../core/Config.ts';
 import { DEFAULT_CONFIG } from '../core/Config.ts';
-import { actionEnabled, type ModuleId } from '../core/SimulationModules.ts';
+import { actionEnabled, moduleEnabled, type ModuleId } from '../core/SimulationModules.ts';
 import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
 import { JOBS, WORK_ACTIONS } from '../entities/Job.ts';
 import { chooseAmongBest } from '../core/Choice.ts';
@@ -1725,10 +1725,12 @@ export class Brain {
           + (person.householdId !== null && person.householdId === companion.householdId &&
             seatedOnBench(companion, ctx.buildingsById) ? belongingNeed(person) * 0.08 : 0));
 
-        ({ slanderSubjectId, praiseSubjectId } = scoreDirectedGossip(person, companion, ctx, status, STATUS_READER_PULL, {
-          add,
-          proximityBonus: target => this.proximityBonus(person, target, ctx.sightRadius),
-        }));
+        if (moduleEnabled('directedGossip', ctx.disabledModules)) {
+          ({ slanderSubjectId, praiseSubjectId } = scoreDirectedGossip(person, companion, ctx, status, STATUS_READER_PULL, {
+            add,
+            proximityBonus: target => this.proximityBonus(person, target, ctx.sightRadius),
+          }));
+        }
       }
 
       // A project needs people who have heard why it matters before it can
