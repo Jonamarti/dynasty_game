@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — separate news incentives from ordinary conversation
+
+- Extract existing one-scan listener-blind news snapshot and its unchanged pull/urge coefficients to ConversationNewsScoring.ts. Keep the existing per-listener O(1) known-event check, no fallback to weaker stories, no new salience floor, exact arithmetic and evaluation slots. Brain retains relationship, family, fear, reachability, cooldown, loneliness, conversation mode and ordinary social scoring. Two focused fixtures cover a single scan, known events, empty memory, snapshot salience and coefficients; registered fast. No change to transmission, practical beliefs, places, RNG, baseline, switches or alpha version. Exact CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — separate directed gossip scoring from ordinary conversation
 
 - Extract existing slander and praise scoring to DirectedGossipScoring.ts. Preserve signed memory selection, salience/identity/known-event guards, same spatial query and privacy arithmetic, score order, proximity and status coefficient. Brain retains companion selection, cooldown, ordinary conversation, practical knowledge and target setup. Two focused fixtures cover independent signed stories, privacy and exclusions; registered fast. No new switch, state, RNG, baseline, probabilities or alpha increment. Full CI and pinned runtime required; no local execution.

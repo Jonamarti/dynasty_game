@@ -98,3 +98,7 @@ DirectedGossipAction.ts owns praise/slander timing and story/deed dispatch. Shar
 ## Mechanical extraction: directed gossip scoring (preparation only)
 
 DirectedGossipScoring.ts isolates the existing slander/praise candidate generation while Brain retains companion selection and ordinary news-based conversation. The latter remains a separate audit target alongside explicit action entry and committed orders, story transmission and regional news before a gossip ablation. No M3 closure.
+
+## Mechanical extraction: ordinary conversation news incentive (preparation only)
+
+ConversationNewsScoring.ts owns the listener-blind strongest-story snapshot and known-event weight, with the original NEWS_PULL and NEWS_URGE coefficients. Brain keeps the ordinary social score, candidate ranking and family/need terms. No per-listener fallback, floor or RNG changes. This is a preparatory boundary, not a gossip switch: audit explicit and committed actions, SocialSystem story budget and public tellStory, cross-comarca news/captive/spouse callers, existing memory and persistence. SocialSystem.converse must continue settling relationships and sharing beliefs and useful places even in a future no-rumor profile.
