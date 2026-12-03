@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — repair social-profile test setup and consolidate validation
+
+- #133 CI had 2632 passed, 1 skipped and one failure: a negative lastContact fixture was rejected by the existing checkpoint validator before the order/RNG assertion. Restrict the synthetic cooldown setup to the isolated real scorer call and restore the original contact in finally in both test files. All actual order, action, and serialization checks use canonical timestamps. No production, validator, seed, reference or version change. #135 is the combined validation candidate incorporating #133 and #134; do not merge earlier red/stale heads independently. Re-run exact full CI; no local execution.
+
 ## 2026-12-03 — M16 #95 — verify composed social laboratory profiles
 
 - Add six controlled test cases for the four combinations of directed and elective conversation news switches, real Brain score and committed talk, actual answer_call, physical food sharing/consumption and same-build continuation with both off. Test-only stacked candidate on #134; no production, version, RNG or baseline change. Exact combined CI required; no local execution.

@@ -44,7 +44,6 @@ function fixture(disabledModules: ModuleId[]) {
   }
   listener.x = speaker.x; listener.y = speaker.y;
   sim.peopleHash.rebuild([speaker, listener]);
-  sim.relationships.edge(speaker.id, listener.id).lastContact = -100000;
   const record = (id: number, type: EventType, salience: number) => {
     speaker.memory.record({ id, type, actorId: subject.id, targetId: speaker.id,
       x: speaker.x, y: speaker.y, tick: sim.time.tick, magnitude: 1,
@@ -68,7 +67,16 @@ describe('composition of independent M3 social laboratory switches', () => {
     record(1900302, 'theft', 0.6);
     const directed = !disabled.includes('directedGossip');
     const elective = !disabled.includes('electiveConversationNews');
-    const scored = brain.score(speaker, scoreCtx);
+    // Supply elapsed conversation time only during this isolated scoring opportunity.
+    // Restore the canonical relationship even if the scorer throws; snapshots
+    // and the action executor must never receive a negative last-contact tick.
+    const contact = sim.relationships.edge(speaker.id, listener.id);
+    const savedContact = contact.lastContact;
+    const scored = (() => {
+      contact.lastContact = -100000;
+      try { return brain.score(speaker, scoreCtx); }
+      finally { contact.lastContact = savedContact; }
+    })();
     expect(scored.found.companion?.id).toBe(listener.id);
     expect(scored.scores.some(r => r.id === 'talk')).toBe(true);
     for (const verb of ['slander', 'praise']) expect(scored.scores.some(r => r.id === verb)).toBe(directed);

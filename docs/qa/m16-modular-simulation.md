@@ -144,3 +144,7 @@ One exhaustive event-type table provides the identical eligibility predicate to 
 ## Composition evidence candidate
 
 The four startup combinations of directedGossip and electiveConversationNews are exercised against the same seed and actual supplied story opportunity, with stronger elective and weaker protective stories. The real scorer and committed talk executor must preserve the separate policy effects and practical learning. With both off, actual answer_call transfers the offender lead and firsthand-derived testimony, give transfers conserved food and eatItem consumes it. Same-build restored continuation must match. These are controlled opportunities, not a population-wide balance claim or proof that all M3 systems are isolated. Six cases registered fast; no local execution. Full exact-head CI and runtime required.
+
+## Composition fixture correction
+
+#133's unit suite failed before the refusal/RNG assertion because its forced negative relationship timestamp reached strict checkpoint validation. Keep the validator unchanged. Scope the synthetic cooldown setup exclusively to the real scorer call and restore the original contact in finally before any action or serialization; the refusal case never creates an invalid timestamp. The combined #135 candidate retains the original #133/#134 commits and must pass all exact-head workflows before integration. No production or reference change.

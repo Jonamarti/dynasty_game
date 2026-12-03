@@ -46,7 +46,6 @@ function fixture(off: boolean) {
   // Only the intended reachable listener participates in this supplied opportunity.
   // The subject is still a living canonical person, but is not present at the contact.
   sim.peopleHash.rebuild([person, listener]);
-  sim.relationships.edge(person.id, listener.id).lastContact = -100000;
   const record = (id: number, type: 'theft' | 'gift') => person.memory.record({
     id, type, actorId: subject.id, targetId: person.id, x: person.x, y: person.y,
     tick: sim.time.tick, magnitude: 1, witnesses: 1, victimBandId: person.bandId,
@@ -66,8 +65,17 @@ describe('directed gossip startup module', () => {
 
   it('offers real autonomous praise and slander only with the module on; talk stays available', () => {
     for (const off of [false, true]) {
-      const { person, subject, listener, brain, scoreCtx } = fixture(off);
-      const result = brain.score(person, scoreCtx);
+      const { sim, person, subject, listener, brain, scoreCtx } = fixture(off);
+      // Supply elapsed conversation time only during this isolated scoring opportunity.
+      // Restore the canonical relationship even if the scorer throws; snapshots
+      // and the action executor must never receive a negative last-contact tick.
+      const contact = sim.relationships.edge(person.id, listener.id);
+      const savedContact = contact.lastContact;
+      const result = (() => {
+        contact.lastContact = -100000;
+        try { return brain.score(person, scoreCtx); }
+        finally { contact.lastContact = savedContact; }
+      })();
       expect(result.found.companion?.id).toBe(listener.id);
       expect(result.scores.some(r => r.id === 'talk')).toBe(true);
       for (const verb of ['slander', 'praise']) expect(result.scores.some(r => r.id === verb)).toBe(!off);
