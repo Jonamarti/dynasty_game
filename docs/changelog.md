@@ -1,3 +1,29 @@
+## 2026-12-03 — M16 #95 — consolidate verified institutional storage, stories and serf ownership
+
+- #121 and #123 each passed full CI, pinned runtime and all guards on their exact heads. Reconcile on master `054eeffc` (raid capture #122), retaining both parents, all independent source/test blobs, and the exact #123 Brain transformation after proving it reproduces the original candidate. Brain 5448 → 5435 lines. Preserve documentation and fast registrations. Combined exact full CI and pinned runtime required; no new state, switch, gameplay, RNG, baseline or alpha increment. No local execution.
+
+## 2026-12-03 — M16 #95 — separate institutional storage preferences from shared food decisions
+
+- Extract existing serf destination, surplus temple pull, soldier ration availability and elite larder predicate to InstitutionalStorageScoring.ts. Keep normal household lookup, storage permission, trap/pen exclusion, physical capacity, hunger, item selection, score arithmetic and telemetry in Brain. The existing elite offset is intentionally unchanged (applies equally to all eligible larders); do not claim a new larder preference or repair it within this mechanical slice. Three focused fixtures registered fast. No new switch, state, RNG, baseline, probabilities or version change. Full CI and pinned runtime required; no local execution.
+
+## 2026-12-02 — M16 #95 — fix combined candidate typecheck (#121)
+
+- The combined branch exposed an unused `governs` import in Simulation.ts: the prior diplomatic extraction and the serf extraction together remove its last caller. Remove only the unused import; no runtime behavior or tests changed. [Failed typecheck](https://github.com/Jonamarti/dynasty_game/actions/runs/46989488256/job/143852239226). Revalidate the exact head; do not merge on a partial CI result.
+
+## 2026-12-02 — M16 #95 — reconcile verified story and serf institution extractions
+
+- Preserve the original #118 and #120 commits and module/test blobs. Both original candidates passed full CI, all guards and pinned runtime. Apply the exact #120 Simulation transformation to master after verifying it reconstructs the original branch; retain #117 diplomatic procedures. Merge the documentation and register both fixture files in the fast suite. Combined exact CI and deterministic runtime required before integration. No production behavior, probabilities, switches, baselines, RNG or alpha increment; no local execution.
+
+## 2026-12-02 — M16 #95 M2 — extract institutional serf ownership and upkeep
+
+- Separate the existing post-capture serf ownership and daily inheritance/revolt into `SerfInstitution.ts`. Preserve the exact law/crown predicate and royalLeadership policy, household fallback, roster order, trust threshold, telemetry, chronicle and canonical escape callback. Simulation retains capture, bound state, individual escape, rescue, ransom, child adoption, ordinary captive orders and all public entry guards. No new switch, state, RNG, behavior or alpha increment.
+- Independent mechanical slice, Simulation.ts 7484 → 7443 lines. Extracted blocks identical in #117. Three focused fixtures for law/crown/child eligibility, fallback/inheritance and actual trust quorum versus ordinary captivity; registered fast. Existing captivity/polity/royal tests retained. Full exact CI/R13 pending, no local execution.
+
+## 2026-12-02 — M16 #95 — extract story transmission from shared social mechanics
+
+- Move the existing story budget, best-unshared selection, bidirectional loop and direct retelling into `StoryTransmission.ts`, with callbacks to the original public `SocialSystem.tellStory` guard and shared deed absorption. Preserve confidence decay/floor, event ID, iteration order, world archive lookup, duplicate/eviction handling, world-news forwarding and telemetry. Beliefs, place knowledge, loneliness, family, working together and firsthand witness absorption remain in SocialSystem. No new switch, state, RNG, behavior or alpha increment.
+- Independent preparatory extraction, not M3 acceptance: SocialSystem.ts 1021 → 954 lines. Three focused fixtures exercise current greet/chat budgets, distinct survival knowledge channels, storytelling bonus, mutation guard, faint and repeated tales; registered in fast. The current conversation catalogue gives greet one story although old comments say none; preserve actual runtime, do not fix/tune here. Full exact CI/R13 pending, no local execution.
+
 ## 2026-12-03 — M16 #95 — separate organized raid capture scoring
 
 - Extract the existing organized raid scoring branch to RaidCaptureScoring.ts. Individual capture and defensive restraint, final candidate competition and physical execution remain in their current paths. Preserve existing guard order, target selection, score comparison, telemetry and RNG behavior. Two focused tests exercise the active raid and needs gates, kinship and held-target exclusion, and retention of higher or equal prior scores. Registered in fast. Brain.ts 5472 → 5448 lines. No switch, new state, gameplay or alpha version change; exact CI and pinned runtime required. No local execution.

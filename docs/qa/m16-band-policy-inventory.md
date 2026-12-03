@@ -73,3 +73,15 @@ See `src/sim/social/JusticeProcedures.ts` in the candidate based on `b74543cfe40
 ## Mechanical extraction: organized raid scoring (preparation only)
 
 RaidCaptureScoring.ts owns the existing raid-specific capture opportunity; independent defence and restraint, physical holding, capture and escape remain shared. Raid producers, committed orders, other scoring paths, execution and persistence require a complete audit before an organized warfare switch. No M5 acceptance.
+
+## Mechanical extraction: story transmission (preparation only)
+
+`StoryTransmission.ts` owns the existing story count, selection loop and shared retelling, not the general conversation. Public entry guard, witnessed deed effects, direct amends, beliefs, place memory, companionship, work and family remain outside. Raw gossip selection in Memory/Brain/ActionCatalog, directed slander/praise, news travellers and other transmission channels still need inventory before a gossip switch. Current `CONVERSATION_MODES.greet.stories` is 1 despite older prose saying zero; this slice keeps the observed code contract and does not tune it. No M3 gate completed.
+
+## Mechanical extraction: institutional serf ownership and upkeep
+
+`SerfInstitution.ts` owns the post-capture institutional ownership assignment, extinct-house inheritance and trusted collective revolt. It delegates release through Simulation's existing escape path. Keep physical bind/hold/capture, ordinary captive labour, rescue/ransom, child adoption and individual escape distinct. Before any institutional coercion switch, audit the command refusal predicate, Brain's serf household delivery routing, state writers in life/estate/capture/escape and persistence, and existing law/crown dependencies; do not infer general coercion or all captivity is disabled. No new switch or M2 acceptance.
+
+## Mechanical extraction: institutional storage preference (preparation only)
+
+InstitutionalStorageScoring.ts isolates destination preference for serf-owned work, surplus temple deposits, soldier rations and elite status. Brain keeps ordinary home lookup, food/item capacity, property permission, larder ranking, scoring and telemetry. Audit temple/serf state producers, physical transfer and refusal paths, and soldier job/food biases before switches. Existing elite offset is uniform across eligible stores; investigate separately, do not tune in a parity extraction.
