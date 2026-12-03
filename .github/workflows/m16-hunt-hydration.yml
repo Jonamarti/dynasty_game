@@ -1,0 +1,70 @@
+name: M16 exact hydration selection and overlay diagnostic
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-hunt-hydration-*.ts'
+      - 'tools/m16-hunt-hydration-*.mjs'
+      - '.github/workflows/m16-hunt-hydration.yml'
+permissions:
+  contents: read
+jobs:
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [original, hydration-overlay]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: bdae502e5a484b0847341ca67706238ba76ef418
+          path: arm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify and install exact revision
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "bdae502e5a484b0847341ca67706238ba76ef418"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Trace actual scorer and consumption in original shard order
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+          TRACE_MODE: observed
+        run: |
+          cp tools/m16-hunt-hydration-trace.ts arm/tools/
+          cp tools/m16-hunt-hydration-observer.mjs tools/m16-hunt-poison-observer.mjs arm/tools/
+          cd arm
+          node tools/m16-hunt-hydration-observer.mjs
+          node tools/m16-hunt-poison-observer.mjs
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-hunt-hydration-trace.ts | tee poison-route.log
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}
+          path: |
+            arm/poison-route-report.json
+            arm/poison-route.log
+          if-no-files-found: warn
+  compare:
+    needs: trace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-hunt-hydration-compare.mjs

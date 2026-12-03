@@ -3,6 +3,10 @@ on:
   push:
     branches:
       - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-hunt-poison-route.ts'
+      - 'tools/m16-hunt-poison-observer.mjs'
+      - 'tools/m16-hunt-poison-route-compare.mjs'
 permissions:
   contents: read
 jobs:
