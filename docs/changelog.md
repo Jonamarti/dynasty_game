@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — separate directed gossip execution from shared social actions
+
+- Extract the existing praise/slander action lifecycle to DirectedGossipAction.ts. Keep the shared approach, interruption/refusal, cooldown and finish services in ActionSystem; preserve exact wind-up, story recheck, tellStory/emit order, no direct target notification, telemetry and listener cooldown. Three focused cases use the actual SocialSystem to check both signs, remote subject knowledge, interruption and stale story/subject refusal; registered fast. No new switch, state, RNG, baseline or alpha increment. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — consolidate verified institutional storage, stories and serf ownership
 
 - #121 and #123 each passed full CI, pinned runtime and all guards on their exact heads. Reconcile on master `054eeffc` (raid capture #122), retaining both parents, all independent source/test blobs, and the exact #123 Brain transformation after proving it reproduces the original candidate. Brain 5448 → 5435 lines. Preserve documentation and fast registrations. Combined exact full CI and pinned runtime required; no new state, switch, gameplay, RNG, baseline or alpha increment. No local execution.

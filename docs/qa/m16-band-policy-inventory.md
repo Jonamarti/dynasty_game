@@ -85,3 +85,7 @@ RaidCaptureScoring.ts owns the existing raid-specific capture opportunity; indep
 ## Mechanical extraction: institutional storage preference (preparation only)
 
 InstitutionalStorageScoring.ts isolates destination preference for serf-owned work, surplus temple deposits, soldier rations and elite status. Brain keeps ordinary home lookup, food/item capacity, property permission, larder ranking, scoring and telemetry. Audit temple/serf state producers, physical transfer and refusal paths, and soldier job/food biases before switches. Existing elite offset is uniform across eligible stores; investigate separately, do not tune in a parity extraction.
+
+## Mechanical extraction: directed gossip execution (preparation only)
+
+DirectedGossipAction.ts owns praise/slander timing and story/deed dispatch. Shared approach, interruption, refusal, completion, witness effects and actual tellStory stay with their existing owners. Audit explicit commands, autonomous scoring, committed orders, ordinary conversation story selection and cross-comarca news before a gossip switch; do not disable practical knowledge, family or firsthand observation.

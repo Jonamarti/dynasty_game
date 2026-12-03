@@ -112,6 +112,7 @@ import {
 import type { Case } from '../social/Justice.ts';
 import { executePoliticalRender } from './PoliticalDuesAction.ts';
 import { executeComplaint, executeParley, type JusticeActionServices } from './JusticeActions.ts';
+import { executeGossipAbout } from './DirectedGossipAction.ts';
 export { worstGrievance } from './JusticeActions.ts';
 import type { EventType } from '../social/Events.ts';
 import { t, aNoun, genderOfNoun } from '../../i18n/i18n.ts';
@@ -651,10 +652,6 @@ const ANSWERS_A_BLOW: ReadonlySet<string> = new Set(['flee', 'attack', 'sleep', 
 
 /** What a child is told to stop when corrected in the middle of it. */
 const MISCHIEF_ACTIONS: ReadonlySet<string> = new Set(['steal', 'sabotage', 'threaten', 'attack']);
-
-/** Ticks to tell somebody what you think of a third party. As short as `give`: a
- * remark, not a negotiation. */
-const GOSSIP_TICKS = 14;
 
 /** Ticks before a person will deliberately approach anyone again. */
 const SOCIAL_COOLDOWN = 220;
@@ -7084,62 +7081,16 @@ export class ActionSystem {
     this.finishSocial(person, ctx.tick);
   }
 
-  /**
-   * Telling somebody what you think of a third party — `slander` when the
-   * story is bad, `praise` when it is good. Both share this body; only the
-   * `sign` handed to `Memory.bestStoryAbout` differs.
-   *
-   * M11 phases 3c and 5c together. Two things happen, and they are different
-   * questions: `tellStory` passes the underlying fact on as hearsay, exactly
-   * as an ordinary conversation's gossip would, and `emit` records the act of
-   * saying it as its own judged deed. The subject is *not* told automatically
-   * — `emit`'s `notifyTarget: false` is the point of this whole pass: nobody
-   * learns they were talked about unless they happen to be standing close
-   * enough to overhear it, the same rule that already governs everything
-   * else in this game.
-   *
-   * The story is re-fetched here rather than trusted from when the scorer
-   * chose it, on the same principle `talkModeOf` already follows: the walk
-   * over takes time, and by the time it ends the listener may have heard it
-   * from somebody else, or it may have decayed below the telling floor.
-   */
+  /** Directed gossip uses the shared movement and completion lifecycle. */
   private doGossipAbout(person: Person, ctx: ActionContext, sign: 'bad' | 'good'): void {
-    const other = this.approach(person, ctx);
-    if (!other) return;
-
-    if (person.actionTimer <= 0) {
-      person.actionTimer = GOSSIP_TICKS;
-      return;
-    }
-    person.actionTimer--;
-    if (person.actionTimer > 0) {
-      const stop = this.interruption(person, ctx, { ignoreLaden: true });
-      if (stop) this.stop(person, stop, ctx, 'gossiped_');
-      return;
-    }
-
-    const subjectId = person.targetSubjectId;
-    const subject = subjectId === null ? null : ctx.peopleById.get(subjectId);
-    if (!subject || !subject.alive) {
-      this.abandon(person, 'subject_gone', ctx);
-      return;
-    }
-    const story = person.memory.bestStoryAbout(subjectId!, other.memory, sign);
-    if (!story) {
-      this.abandon(person, 'nothing_to_tell', ctx);
-      return;
-    }
-
-    ctx.social.tellStory(person, other, story, ctx.peopleById, ctx.tick);
-    ctx.social.emit(
-      sign === 'bad' ? 'slander' : 'praise', person, subject,
-      Math.min(1, story.salience),
-      ctx.tick, ctx.peopleHash, ctx.sightRadius,
-      false
-    );
-    telemetry.count(sign === 'bad' ? 'slander_told' : 'praise_told');
-    other.socialCooldownUntil = ctx.tick + SOCIAL_COOLDOWN;
-    this.finishSocial(person, ctx.tick);
+    executeGossipAbout(person, ctx, sign, {
+      approach: () => this.approach(person, ctx),
+      interruption: () => this.interruption(person, ctx, { ignoreLaden: true }),
+      stop: (reason, prefix) => this.stop(person, reason, ctx, prefix),
+      abandon: reason => this.abandon(person, reason, ctx),
+      finishSocial: () => this.finishSocial(person, ctx.tick),
+      socialCooldown: SOCIAL_COOLDOWN,
+    });
   }
 
   private doSlander(person: Person, ctx: ActionContext): void {

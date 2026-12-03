@@ -33,6 +33,7 @@ export default defineConfig({
       'src/sim/__tests__/story-transmission.test.ts',
       'src/sim/__tests__/serf-institution.test.ts',
       'src/sim/__tests__/institutional-storage-scoring.test.ts',
+      'src/sim/__tests__/directed-gossip-action.test.ts',
       'src/sim/__tests__/scenario-selection.test.ts',
       'src/render/__tests__/pixel-cache.test.ts',
     ],
