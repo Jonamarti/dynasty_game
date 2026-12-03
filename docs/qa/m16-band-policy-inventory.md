@@ -102,3 +102,15 @@ DirectedGossipScoring.ts isolates the existing slander/praise candidate generati
 ## Mechanical extraction: ordinary conversation news incentive (preparation only)
 
 ConversationNewsScoring.ts owns the listener-blind strongest-story snapshot and known-event weight, with the original NEWS_PULL and NEWS_URGE coefficients. Brain keeps the ordinary social score, candidate ranking and family/need terms. No per-listener fallback, floor or RNG changes. This is a preparatory boundary, not a gossip switch: audit explicit and committed actions, SocialSystem story budget and public tellStory, cross-comarca news/captive/spouse callers, existing memory and persistence. SocialSystem.converse must continue settling relationships and sharing beliefs and useful places even in a future no-rumor profile.
+
+## Mechanical extraction: requested witness testimony (preparation only)
+
+WitnessTestimony.ts separates requested defence and investigation testimony from elective retelling: a fresh offender lead is passed even when no firsthand story remains; only matching firsthand witness memories are relayed for investigation. The shared SocialSystem.tellStory primitive remains unchanged. Do not remove testimony by globally gating that primitive. Defence, investigation, practical learning, firsthand observation and trader-news policy still need explicit opportunity tests before any module gate. No M3 closure.
+
+## Mechanical extraction: parked trader news relay (preparation only)
+
+TraderNewsRelay.ts selects the same single unshared theft after successful parked-camp exchange and retains the distinct read-only archive subject handle. WorldTrafficCoordinator still owns physical trade, its deed and two directional calls. Existing world-traffic test proves no news on failed barter and real cargo exchange on success. A future module must not disable actual trade or globally gate tellStory: SocialSystem.absorb also makes a spouse widowed only upon learning of their partner's death (body_found/murder), with consequences for family formation. Classify death notification, defensive testimony, firsthand knowledge and practical resource learning before any optional gossip policy. No M3 closure or support for reduced world-root/compact profiles.
+
+## Mechanical extraction: family death-notification effect (preparation only)
+
+DeathNotification.ts names the deceased from body_found/murder and preserves widowhood only after a newly accepted memory. The killer's direct knowledge path remains in emit. Ordinary conversations must still transmit death facts via intermediaries: filtering only for the current listener's spouse would cut the relay before it reaches that spouse. Future reduced profile needs an explicit death-report opportunity in story selection and matching incentives, without granting omniscience, dropping confidence floors, changing memory capacity or inventing a second family-state authority. Murder reports also retain existing witnessed/hearsay reputation and fear effects until a separately reviewed boundary is defined. No current selection gate or M3 closure.

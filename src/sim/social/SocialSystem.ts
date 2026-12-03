@@ -36,6 +36,7 @@ import { noteMischief, partiality, STRANGER_REGARD_MEAN, type Culture } from './
 import type { IdSpace } from '../core/IdSpace.ts';
 import { WorldNews, type NewsChannel } from './WorldNews.ts';
 import { conversationStoryCount, tellConversationStories, transmitStory } from './StoryTransmission.ts';
+import { noteLearnedSpouseDeath } from './DeathNotification.ts';
 
 export interface LifeEvent {
   tick: number;
@@ -550,16 +551,7 @@ export class SocialSystem {
       (observer.worldNews ??= new WorldNews()).witnessTheft(
         event, observer.memory, event.originComarca.cx, event.originComarca.cy);
     }
-    // M11 phase 16c: a husband or a wife is widowed when they come to know
-    // the other is dead — by finding the body, by being told it was found,
-    // or by seeing the killing — and not a tick before. Until then they are
-    // still married to somebody who is not coming back, and do not court.
-    if (observer.spouseId !== null &&
-      ((event.type === 'body_found' && event.actorId === observer.spouseId) ||
-        (event.type === 'murder' && event.targetId === observer.spouseId))) {
-      observer.spouseId = null;
-      telemetry.count(firsthand ? 'widowed_by_seeing' : 'widowed_by_word');
-    }
+    noteLearnedSpouseDeath(observer, event, firsthand);
     if (observer.id === actor.id) return;
     const canonicalActor = this.worldPersonById?.(actor.id);
     if (canonicalActor && canonicalActor !== actor) {
