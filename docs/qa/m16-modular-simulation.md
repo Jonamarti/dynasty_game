@@ -148,3 +148,7 @@ The four startup combinations of directedGossip and electiveConversationNews are
 ## Composition fixture correction
 
 #133's unit suite failed before the refusal/RNG assertion because its forced negative relationship timestamp reached strict checkpoint validation. Keep the validator unchanged. Scope the synthetic cooldown setup exclusively to the real scorer call and restore the original contact in finally before any action or serialization; the refusal case never creates an invalid timestamp. The combined #135 candidate retains the original #133/#134 commits and must pass all exact-head workflows before integration. No production or reference change.
+
+## Canonical supplied news identities
+
+The second #135 unit failure was the strict cross-record allocator invariant, not a demonstrated production failure. All supplied news entries in the three module suites now reserve their identity through the same simulation's IdSpace; no fixed out-of-space event IDs. Order/command refusal checks validate complete checkpoints and compare execution, identities and roster across rejection. Existing negative cooldown scope remains restricted to the scorer. Full exact-head CI pending; no local execution or production edits.

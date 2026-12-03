@@ -50,8 +50,9 @@ function fixture(off: boolean) {
     id, type, actorId: subject.id, targetId: person.id, x: person.x, y: person.y,
     tick: sim.time.tick, magnitude: 1, witnesses: 1, victimBandId: person.bandId,
   }, true, 1);
-  record(1900101, 'theft'); record(1900102, 'gift');
-  return { sim, person, listener, subject, brain, actionSystem, scoreCtx, actionCtx };
+  const theftId = sim.ids.allocate('socialEvent'), giftId = sim.ids.allocate('socialEvent');
+  record(theftId, 'theft'); record(giftId, 'gift');
+  return { sim, person, listener, subject, brain, actionSystem, scoreCtx, actionCtx, theftId, giftId };
 }
 
 describe('directed gossip startup module', () => {
@@ -86,7 +87,8 @@ describe('directed gossip startup module', () => {
 
   it('refuses disabled orders and commands before authority RNG or committed state changes', () => {
     const { sim, person, listener } = fixture(true);
-    const before = toCheckpointRecord(sim).execution;
+    const before = toCheckpointRecord(sim);
+    expect(before.ids.next.socialEvent).toBeGreaterThan(Math.max(...person.memory.all().map(entry => entry.eventId)));
     for (const verb of ['slander', 'praise']) {
       expect(sim.order(person, verb, { personId: listener.id })).toBe(false);
       expect(sim.lastRefusal).toBeTruthy();
@@ -94,14 +96,18 @@ describe('directed gossip startup module', () => {
       expect(sim.lastRefusal).toBeTruthy();
       expect(person.action).toBe('idle');
     }
-    expect(toCheckpointRecord(sim).execution).toEqual(before);
+    const after = toCheckpointRecord(sim);
+    expect(after.execution).toEqual(before.execution);
+    expect(after.ids).toEqual(before.ids);
+    expect(after.roster).toEqual(before.roster);
   });
 
-  it.each([['slander', 1900101], ['praise', 1900102]] as const)(
+  it.each(['slander', 'praise'] as const)(
     'executes committed %s only when enabled, with no transfer or deed when off',
-    (verb, eventId) => {
+    (verb) => {
       for (const off of [false, true]) {
-        const { sim, person, listener, subject, actionSystem, actionCtx } = fixture(off);
+        const { sim, person, listener, subject, actionSystem, actionCtx, theftId, giftId } = fixture(off);
+        const eventId = verb === 'slander' ? theftId : giftId;
         const before = sim.social.recent.length;
         const stopped = vi.fn();
         person.action = verb; person.targetPersonId = listener.id; person.targetSubjectId = subject.id;
@@ -122,11 +128,11 @@ describe('directed gossip startup module', () => {
   );
 
   it('preserves ordinary conversation, practical learning and real death news with the module off', () => {
-    const { sim, person, listener, subject, actionCtx } = fixture(true);
+    const { sim, person, listener, subject, actionCtx, theftId } = fixture(true);
     person.placeMemory.remember('water', 10, 10, 3, 2, 'seen');
     person.beliefs.learn('eat:fish', 50, 0.8, 'own', 1);
     sim.social.converse(person, listener, actionCtx.tick, sim.peopleById, 'chat');
-    expect(listener.memory.has(1900101)).toBe(true);
+    expect(listener.memory.has(theftId)).toBe(true);
     expect(listener.placeMemory.records('water')[0]).toMatchObject({ day: 3, source: 'told' });
     expect(listener.beliefs.get('eat:fish')).toMatchObject({ source: 'told' });
     listener.spouseId = subject.id;
