@@ -33,10 +33,11 @@ describe('discovery route accounting', () => {
       spark_wanting_firemaking_0: 1 }).consistent).toBe(false);
   });
 
-  it.each([
+  const invalidWantingCounters: Readonly<Record<string, number>>[] = [
     { conceived_firemaking: 1, spark_firemaking_0: 1, spark_wanting_firemaking_1: 1 },
     { conceived_firemaking: 1, spark_firemaking_0: 1, spark_wanting_firemaking_0: 2 },
-  ])('does not accept an orphan or oversized subset counter: %j', tel => {
+  ];
+  it.each(invalidWantingCounters)('does not accept an orphan or oversized subset counter: %j', tel => {
     const result = discoveryRouteEvidence(tel);
     expect(result.named).toBe(result.conceived);
     expect(result.invalidWantingKeys).toHaveLength(1);
