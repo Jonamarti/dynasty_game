@@ -1,0 +1,70 @@
+name: M16 exact known poison intake route diagnostic
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+permissions:
+  contents: read
+jobs:
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, candidate]
+        mode: [clean, observed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.arm == 'control' && '7589aa9f1b14303fb690bbbae79d5fb5126e9ada' || 'bdae502e5a484b0847341ca67706238ba76ef418' }}
+          path: arm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify and install exact revision
+        env:
+          EXPECTED: ${{ matrix.arm == 'control' && '7589aa9f1b14303fb690bbbae79d5fb5126e9ada' || 'bdae502e5a484b0847341ca67706238ba76ef418' }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "$EXPECTED"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Run real historical shard through generations
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+          TRACE_MODE: ${{ matrix.mode }}
+        run: |
+          cp tools/m16-hunt-poison-route.ts arm/tools/
+          cp tools/m16-hunt-poison-observer.mjs arm/tools/
+          cd arm
+          if [ "$TRACE_MODE" = observed ]; then
+            node tools/m16-hunt-poison-observer.mjs
+          fi
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-hunt-poison-route.ts | tee poison-route.log
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}-${{ matrix.mode }}
+          path: |
+            arm/poison-route-report.json
+            arm/poison-route.log
+          if-no-files-found: warn
+  compare:
+    needs: trace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-hunt-poison-route-compare.mjs
