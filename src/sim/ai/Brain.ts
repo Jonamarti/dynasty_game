@@ -1652,7 +1652,7 @@ export class Brain {
       // Somebody you have not just spoken to. Without this cooldown two people
       // standing together re-open the same conversation forever and never do
       // anything else.
-      const untold = conversationNewsWeight(person);
+      const untold = conversationNewsWeight(person, ctx.disabledModules);
 
       // M11 phase 14b: a frightened person keeps to their own — as a
       // preference over company, never a refusal. See `STRANGER_AVERSION`.

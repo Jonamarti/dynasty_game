@@ -37,6 +37,8 @@ import type { IdSpace } from '../core/IdSpace.ts';
 import { WorldNews, type NewsChannel } from './WorldNews.ts';
 import { conversationStoryCount, tellConversationStories, transmitStory } from './StoryTransmission.ts';
 import { noteLearnedSpouseDeath } from './DeathNotification.ts';
+import { conversationStoryEligibility } from './ConversationNewsPolicy.ts';
+import type { ModuleId } from '../core/SimulationModules.ts';
 
 export interface LifeEvent {
   tick: number;
@@ -285,7 +287,8 @@ export class SocialSystem {
      * reads as the middle of the curve, which is what every band was before.
      */
     private readonly strangerRegardByBand: Map<number, number> = new Map(),
-    private readonly ids?: IdSpace
+    private readonly ids?: IdSpace,
+    private readonly disabledModules?: readonly ModuleId[]
   ) {}
 
   /** Bind the owning Simulation's lease and canonical-reference checks. */
@@ -653,7 +656,8 @@ export class SocialSystem {
       this.shareOnePlace(b, a);
     }
     tellConversationStories(a, b, peopleById, tick, stories,
-      (teller, listener, story, people, atTick) => this.tellStory(teller, listener, story, people, atTick));
+      (teller, listener, story, people, atTick) => this.tellStory(teller, listener, story, people, atTick),
+      conversationStoryEligibility(this.disabledModules));
   }
 
   /** Pass one useful, newer food or water location down each conversational rung. */

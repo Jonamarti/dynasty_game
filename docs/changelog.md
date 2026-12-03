@@ -1,3 +1,7 @@
+## 2026-12-03 — 0.16.56-alpha — M16 #95 — optional elective ordinary conversation news
+
+- Add a conservative ordinary-news ablation that shares eligibility between scorer and transmission. Retain reports of death, danger, theft and reconciliation; only suppress elective social deed stories. Preserve real conversations, practical learning, direct testimony, separate directed-gossip switch and trader paths. Six controlled cases registered fast, including restored policy. Standalone detailed laboratory only; no new state, RNG or baseline change. Depends on #133; full CI required; no local execution.
+
 ## 2026-12-03 — 0.16.55-alpha — M16 #95 — optional directed gossip in the laboratory
 
 - Register directedGossip for the two deliberate judgement actions only, skip their signed-memory scoring when disabled, reuse order/command/committed-action guards. Preserve ordinary talk and news incentives, firsthand observation, practical learning, death notifications, protective testimony, trading and reputation. Seven controlled test cases registered fast, including both verbs. Standalone detailed startup profile only; no public toggle, RNG or baseline change. Depends on exact #132, full CI and pinned runtime required; no local execution.
