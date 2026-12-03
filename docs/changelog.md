@@ -1,3 +1,15 @@
+## 2026-12-03 — M16 #95 — isolate family death-notification effect
+
+- Extract the existing knowledge-based widowhood consequence after accepted memory into DeathNotification.ts. Preserve death identity, firsthand/hearsay telemetry and the separate killer-knows-own-deed path. Three focused fast fixtures cover real multi-hop ordinary conversation, unrelated death, murder victim identity, firsthand finding, weak report and duplicate old news. No change to memory selection, confidence, transmission, family rules, state, RNG, baseline or alpha increment. Full CI and pinned runtime required; no local execution.
+
+## 2026-12-03 — M16 #95 — isolate parked trader news relay
+
+- Move selected theft retelling from WorldTrafficCoordinator to TraderNewsRelay.ts without changing the order or authority of physical exchange, trade deed emission or reciprocal story selection. Retain the archive subject copy and existing shared tellStory effects; no fallback story, cargo mutation or new contact. Two focused fast fixtures cover one selected theft, archive guard, regional channel, duplicate/unknown story and cargo non-mutation; the existing world-traffic integration still requires a real parked barter. No new module, state, RNG, baseline, behavior or alpha increment. Full CI and pinned runtime required; no local execution.
+
+## 2026-12-03 — M16 #95 — isolate requested witness testimony
+
+- Extract the exact caught-offender and firsthand murder testimony paths into WitnessTestimony.ts. ActionSystem retains movement, interruption, witness selection, evidence weighing, verdict, action lifecycle and telemetry ordering. Keep the existing shared tellStory effects; no global gossip gate. Three focused fixtures exercise actual SocialSystem, fresh/stale/self leads, missing evidence, matching eyewitness selection and deduplication. No new module, state, RNG, baseline, behavior or alpha increment. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — separate news incentives from ordinary conversation
 
 - Extract existing one-scan listener-blind news snapshot and its unchanged pull/urge coefficients to ConversationNewsScoring.ts. Keep the existing per-listener O(1) known-event check, no fallback to weaker stories, no new salience floor, exact arithmetic and evaluation slots. Brain retains relationship, family, fear, reachability, cooldown, loneliness, conversation mode and ordinary social scoring. Two focused fixtures cover a single scan, known events, empty memory, snapshot salience and coefficients; registered fast. No change to transmission, practical beliefs, places, RNG, baseline, switches or alpha version. Exact CI and pinned runtime required; no local execution.

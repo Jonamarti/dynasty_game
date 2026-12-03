@@ -87,7 +87,7 @@ import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
 import { hasFellingAxe } from '../knowledge/Felling.ts';
 import { mayUse, type PropertyUse } from '../social/Property.ts';
 import {
-  caughtOffender, usingPropertyOf, isHeld, isBound, noteCall, INTERVENABLE,
+  caughtOffender, usingPropertyOf, isHeld, isBound, noteCall,
   RESTRAIN_TICKS, HOLD_TICKS, HOLD_RENEW, HOLD_FOR_ROPE, CALL_TICKS, BIND_TICKS, BOUND_TICKS,
   PATROL_LINGER, GUARD_REASSURES, assailantOf, UNDER_ATTACK_TICKS,
 } from '../social/Defence.ts';
@@ -113,6 +113,7 @@ import type { Case } from '../social/Justice.ts';
 import { executePoliticalRender } from './PoliticalDuesAction.ts';
 import { executeComplaint, executeParley, type JusticeActionServices } from './JusticeActions.ts';
 import { executeGossipAbout } from './DirectedGossipAction.ts';
+import { relayCaughtOffender, relayMurderWitness } from './WitnessTestimony.ts';
 export { worstGrievance } from './JusticeActions.ts';
 import type { EventType } from '../social/Events.ts';
 import { t, aNoun, genderOfNoun } from '../../i18n/i18n.ts';
@@ -6673,15 +6674,7 @@ export class ActionSystem {
   private doAnswerCall(person: Person, ctx: ActionContext): void {
     const caller = this.approach(person, ctx);
     if (!caller) return;
-    const offenderId = caughtOffender(caller, ctx.tick);
-    if (offenderId !== null && offenderId !== person.id) {
-      person.caughtId = offenderId;
-      person.caughtTick = ctx.tick;
-      const story = caller.memory.all().find(m =>
-        m.actorId === offenderId && m.firsthand && INTERVENABLE.has(m.type));
-      if (story) ctx.social.tellStory(caller, person, story, ctx.peopleById, ctx.tick);
-      telemetry.count('help_told');
-    }
+    relayCaughtOffender(caller, person, ctx);
     person.helpCallerId = null;
     telemetry.count('help_answered');
     this.finish(person);
@@ -6892,12 +6885,7 @@ export class ActionSystem {
       if (!other.alive || other.id === person.id || other.isChild || open.asked.has(other.id)) continue;
       open.asked.add(other.id);
       telemetry.count('investigation_asked');
-      for (const memory of other.memory.all()) {
-        if (memory.type === 'murder' && memory.targetId === dead.id && memory.firsthand &&
-          memory.actorId !== other.id) {
-          ctx.social.tellStory(other, person, memory, ctx.peopleById, ctx.tick);
-        }
-      }
+      relayMurderWitness(other, person, dead.id, ctx);
       weighEvidence(other, dead, open.diedTick, true, person.id, scores);
     }
     telemetry.count('investigation_rounds');
