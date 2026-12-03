@@ -103,7 +103,7 @@ import {
 import { drivePressures, urgencyCurve, type DrivePressures } from './Drives.ts';
 import { actionsForDrive, carriesEdibleFood, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
 import { purposeAppetite, sensitivity } from './Temperament.ts';
-import { appealOf, bestFoodFor, bestFoodToFeed, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';
+import { appealOf, bestFoodFor, bestFoodToFeed, cravings, hydrationOf, knowsPoisonous, VARIETY_WEIGHT } from '../core/Macros.ts';
 import type { ChildhoodConfig, MotivationConfig } from '../core/Config.ts';
 import { anchorOf, childRadius, reachOf, withinReach, type Anchor } from './Anchor.ts';
 import { cryOf, infantNeedingNursing } from './Nursing.ts';
@@ -1969,10 +1969,14 @@ export class Brain {
       const carriedNut = this.carriedNutrition(person);
       const roleOf = (other: Person) => other.needs.hunger >= CHILD_FEED_AT
         ? feederRole(person, other, ctx.childhood, ctx.peopleById, ctx.sightRadius) : null;
-      // Direct meals need a food the giver offers and the eater accepts.
-      // Keep the existing reserve, priority and score weights.
-      const canFeed = (other: Person) => bestFoodToFeed(person, other,
-        ctx.motivation.cravings, ctx.motivation.beliefChoice) !== null;
+      // Scope this new gate to a refusal by the eater. A null carriedFood
+      // already meant an impossible offer before this fix; do not change
+      // those unrelated legacy decision opportunities here. The executor
+      // still refuses them. Reuse the donor's normal selection above, and
+      // rescan only if the recipient recognizes that food as poisonous.
+      const canFeed = (other: Person) => carriedFood === null ||
+        !knowsPoisonous(other, carriedFood) ||
+        bestFoodToFeed(person, other, ctx.motivation.cravings, ctx.motivation.beliefChoice) !== null;
       const ownChildren = carriedNut > 0
         ? neighbours.filter(other => roleOf(other) === 'parent' && canFeed(other)) : [];
       const bandChildren = ownChildren.length === 0 &&

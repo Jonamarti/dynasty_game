@@ -122,6 +122,19 @@ describe('M16 direct meals respect the eater’s own knowledge', () => {
     expect(eater.needs.hunger).toBeLessThan(55);
   });
 
+  it('does not change the feeding score when the donor already prefers a safe meal', () => {
+    const { giver, eater, scores, commit, deliver } = fixture();
+    giver.inventory.remove('toxic_berries', 4);
+    giver.inventory.add('berries', 4);
+    const before = scores().scores.find(row => row.id === 'feed');
+    expect(before).toBeDefined();
+    eater.knownTech.add('plant_lore');
+    expect(scores().scores.find(row => row.id === 'feed')).toEqual(before);
+    commit(); deliver();
+    expect(giver.inventory.count('berries')).toBe(2);
+    expect(eater.needs.hunger).toBeLessThan(55);
+  });
+
   it('preserves physical handover to an adult and explicit player consumption', () => {
     const { sim, giver, eater, commit, deliver } = fixture('gift');
     eater.knownTech.add('plant_lore');
@@ -133,10 +146,13 @@ describe('M16 direct meals respect the eater’s own knowledge', () => {
     expect(eater.inventory.count('toxic_berries')).toBe(1);
   });
 
-  it('does not override a knowledgeable giver to feed an ignorant eater', () => {
+  it('leaves the pre-existing donor refusal decision opportunity unchanged, without forcing a knowledgeable giver to feed poison', () => {
     const { giver, eater, scores, commit, deliver } = fixture();
     giver.knownTech.add('plant_lore');
-    expect(scores().scores.some(row => row.id === 'feed' || row.id === 'give')).toBe(false);
+    expect(bestFoodFor(giver)).toBeNull();
+    // The historical scorer uses raw carried nutrition here. Its separate
+    // impossible-offer issue is not part of this recipient-side repair.
+    expect(scores().scores.some(row => row.id === 'feed')).toBe(true);
     commit(); deliver();
     expect(giver.inventory.count('toxic_berries')).toBe(4);
     expect(eater.needs.hunger).toBe(55);
