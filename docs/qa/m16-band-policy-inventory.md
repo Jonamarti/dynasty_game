@@ -98,3 +98,7 @@ DirectedGossipAction.ts owns praise/slander timing and story/deed dispatch. Shar
 ## Mechanical extraction: directed gossip scoring (preparation only)
 
 DirectedGossipScoring.ts isolates the existing slander/praise candidate generation while Brain retains companion selection and ordinary news-based conversation. The latter remains a separate audit target alongside explicit action entry and committed orders, story transmission and regional news before a gossip ablation. No M3 closure.
+
+## Mechanical extraction: requested witness testimony (preparation only)
+
+WitnessTestimony.ts separates requested defence and investigation testimony from elective retelling: a fresh offender lead is passed even when no firsthand story remains; only matching firsthand witness memories are relayed for investigation. The shared SocialSystem.tellStory primitive remains unchanged. Do not remove testimony by globally gating that primitive. Defence, investigation, practical learning, firsthand observation and trader-news policy still need explicit opportunity tests before any module gate. No M3 closure.

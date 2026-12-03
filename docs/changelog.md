@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — isolate requested witness testimony
+
+- Extract the exact caught-offender and firsthand murder testimony paths into WitnessTestimony.ts. ActionSystem retains movement, interruption, witness selection, evidence weighing, verdict, action lifecycle and telemetry ordering. Keep the existing shared tellStory effects; no global gossip gate. Three focused fixtures exercise actual SocialSystem, fresh/stale/self leads, missing evidence, matching eyewitness selection and deduplication. No new module, state, RNG, baseline, behavior or alpha increment. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — separate directed gossip scoring from ordinary conversation
 
 - Extract existing slander and praise scoring to DirectedGossipScoring.ts. Preserve signed memory selection, salience/identity/known-event guards, same spatial query and privacy arithmetic, score order, proximity and status coefficient. Brain retains companion selection, cooldown, ordinary conversation, practical knowledge and target setup. Two focused fixtures cover independent signed stories, privacy and exclusions; registered fast. No new switch, state, RNG, baseline, probabilities or alpha increment. Full CI and pinned runtime required; no local execution.
