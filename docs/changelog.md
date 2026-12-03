@@ -1,3 +1,11 @@
+## 2026-12-03 — M16 #95 — reconcile verified directed gossip with food accounting
+
+- #126 passed full exact CI, pinned runtime and all guards on its original head. Reproduce the exact ActionSystem transformation on its original base and apply it to master after #124; retain both independent action boundaries, source/test blobs, original parent and merged fast registrations. ActionSystem 7308 → 7259 lines. Exact combined CI and runtime required. No local execution, new state, switch, RNG, baseline or alpha increment.
+
+## 2026-12-03 — M16 #95 — separate directed gossip execution from shared social actions
+
+- Extract the existing praise/slander action lifecycle to DirectedGossipAction.ts. Keep the shared approach, interruption/refusal, cooldown and finish services in ActionSystem; preserve exact wind-up, story recheck, tellStory/emit order, no direct target notification, telemetry and listener cooldown. Three focused cases use the actual SocialSystem to check both signs, remote subject knowledge, interruption and stale story/subject refusal; registered fast. No new switch, state, RNG, baseline or alpha increment. Full CI and pinned runtime required; no local execution.
+
 ## 2026-12-03 — M16 #95 — reconcile verified institutional food accounting with integrated storage scoring
 
 - #124 passed exact full CI and pinned runtime independently; #125 integrated in master `8b8e3563` with no tree changes relative to the verified head. Reconcile documentation and fast registrations, retain all three exact #124 source/test blobs and its original parent. Require exact combined CI and runtime. No changes to behavior, switches, RNG, baseline or alpha version; no local execution.
