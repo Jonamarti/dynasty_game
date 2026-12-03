@@ -89,3 +89,7 @@ InstitutionalStorageScoring.ts isolates destination preference for serf-owned wo
 ## Mechanical extraction: institutional food accounting (preparation only)
 
 InstitutionalFoodAccounting.ts isolates temple-specific telemetry and ledger credit after actual same-band food transfer. Shared food_stored_own, owner/capacity checks, physical movement, refusal and finish remain in ActionSystem. Audit other temple feast/ledger and job paths before enabling switches. No M2 closure.
+
+## Mechanical extraction: directed gossip execution (preparation only)
+
+DirectedGossipAction.ts owns praise/slander timing and story/deed dispatch. Shared approach, interruption, refusal, completion, witness effects and actual tellStory stay with their existing owners. Audit explicit commands, autonomous scoring, committed orders, ordinary conversation story selection and cross-comarca news before a gossip switch; do not disable practical knowledge, family or firsthand observation.
