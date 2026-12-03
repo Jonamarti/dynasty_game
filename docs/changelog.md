@@ -1,3 +1,7 @@
+## 2026-12-03 — M16 #95 — verify composed social laboratory profiles
+
+- Add six controlled test cases for the four combinations of directed and elective conversation news switches, real Brain score and committed talk, actual answer_call, physical food sharing/consumption and same-build continuation with both off. Test-only stacked candidate on #134; no production, version, RNG or baseline change. Exact combined CI required; no local execution.
+
 ## 2026-12-03 — 0.16.56-alpha — M16 #95 — optional elective ordinary conversation news
 
 - Add a conservative ordinary-news ablation that shares eligibility between scorer and transmission. Retain reports of death, danger, theft and reconciliation; only suppress elective social deed stories. Preserve real conversations, practical learning, direct testimony, separate directed-gossip switch and trader paths. Six controlled cases registered fast, including restored policy. Standalone detailed laboratory only; no new state, RNG or baseline change. Depends on #133; full CI required; no local execution.
