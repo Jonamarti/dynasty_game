@@ -1,0 +1,78 @@
+name: M16 #148 source consumption yield comparison
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-source-yield-*.ts'
+      - 'tools/m16-source-yield-*.mjs'
+      - '.github/workflows/m16-source-yield.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [carried, fruit-gross, node-gross, all-gross]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8e418aacbda730ab8519d7a729ae2ea3ca77ae82
+          path: arm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Pin engine revision and vary only the nominal yield numerator
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "8e418aacbda730ab8519d7a729ae2ea3ca77ae82"
+          test "$(git -C arm hash-object src/sim/systems/ActionSystem.ts)" = "42c4018b9ea5f3840441c668910ac1c4bcae22c5"
+          node tools/m16-source-yield-overlay.mjs
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Run paired checkpoints and historical millers shard
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          cp tools/m16-source-yield-report.ts arm/tools/
+          cd arm
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-source-yield-report.ts | tee source-yield.log
+          if [ "$TRACE_ARM" = carried ]; then
+            git diff --exit-code
+          else
+            test "$(git diff --name-only)" = "src/sim/systems/ActionSystem.ts"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}
+          path: |
+            arm/source-yield.json
+            arm/source-yield.log
+          if-no-files-found: warn
+  compare:
+    needs: evidence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-source-yield-compare.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-yield-summary
+          path: source-yield-summary.json
