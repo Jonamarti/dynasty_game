@@ -1,0 +1,50 @@
+name: M16 #145 first fruit evidence
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-fruit-first-*.ts'
+      - 'tools/m16-fruit-first-*.mjs'
+      - '.github/workflows/m16-fruit-first.yml'
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8e418aacbda730ab8519d7a729ae2ea3ca77ae82
+          path: arm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Pin candidate and apply diagnostic-only overlay
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "8e418aacbda730ab8519d7a729ae2ea3ca77ae82"
+          test "$(git -C arm hash-object src/sim/systems/ActionSystem.ts)" = "42c4018b9ea5f3840441c668910ac1c4bcae22c5"
+          node tools/m16-fruit-first-overlay.mjs
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Reproduce actual first fruit beliefs and inspect source of yield
+        run: |
+          cp tools/m16-fruit-first-report.ts arm/tools/
+          cd arm
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-fruit-first-report.ts | tee fruit-first.log
+          test "$(git diff --name-only)" = "src/sim/systems/ActionSystem.ts"
+      - name: Verify replay and reconstruct first attempt for each seed
+        run: node tools/m16-fruit-first-compare.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fruit-first-evidence
+          path: |
+            arm/fruit-first.log
+            fruit-first-summary.json
+          if-no-files-found: warn
