@@ -2780,7 +2780,6 @@ export class ActionSystem {
       return;
     }
 
-    if (person.yieldKey === null) person.yieldKey = 'yield:pick';
     person.targetX = tree.x;
     person.targetY = tree.y;
     if (!this.travel(person, ctx)) return;
