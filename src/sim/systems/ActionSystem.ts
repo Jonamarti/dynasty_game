@@ -6185,7 +6185,12 @@ export class ActionSystem {
       return;
     }
 
-    const foodId = bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice);
+    // A meal handed directly to somebody is not a gift into their pack.
+    // At this encounter the eater can decline food they recognise as poison.
+    // Choose the next acceptable offer before debiting any stock; do not
+    // grant the feeder the recipient's knowledge or change ordinary gifts.
+    const foodId = bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice,
+      feedsDependentChild ? itemId => !knowsPoisonous(other, itemId) : undefined);
     if (!foodId) {
       this.abandon(person, 'nothing_to_give', ctx);
       return;
