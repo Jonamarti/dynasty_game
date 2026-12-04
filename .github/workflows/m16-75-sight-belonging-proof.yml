@@ -1,0 +1,90 @@
+name: M16 75 sight and belonging opportunity audit
+on:
+  push:
+    branches:
+      - 'experiment/m16-75-sight-belonging-audit-20261204'
+    paths:
+      - '.github/workflows/m16-75-sight-belonging-proof.yml'
+      - 'tools/m16-75-sight-belonging-*.ts'
+      - 'tools/m16-75-sight-belonging-*.mjs'
+permissions:
+  contents: read
+jobs:
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, candidate]
+        mode: [observed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7c6a367d32faa612aa2e24a16354f15cb3a47cec
+          path: arm
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82d7264ca5f037779bdf270ed88381534165b223
+          path: fix
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify and install exact revision
+        env:
+          EXPECTED: 7c6a367d32faa612aa2e24a16354f15cb3a47cec
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "$EXPECTED"
+          test "$(git -C fix rev-parse HEAD)" = "82d7264ca5f037779bdf270ed88381534165b223"
+          test "$(git -C fix rev-parse HEAD^)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Run real historical shard through millers
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+          TRACE_MODE: ${{ matrix.mode }}
+        run: |
+          git -C fix diff HEAD^ HEAD -- src/sim/core/Macros.ts src/sim/systems/ActionSystem.ts > feeding.patch
+          if [ "$TRACE_ARM" = candidate ]; then
+            git -C arm apply --check ../feeding.patch
+            git -C arm apply ../feeding.patch
+          fi
+          cp tools/m16-75-sight-belonging-route.ts arm/tools/
+          cp tools/m16-75-sight-belonging-observer.mjs arm/tools/
+          cp tools/m16-75-sight-belonging-audit.ts arm/src/sim/core/M16SightBelongingAudit.ts
+          cd arm
+          node tools/m16-75-sight-belonging-observer.mjs
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-75-sight-belonging-route.ts | tee poison-route.log
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}-${{ matrix.mode }}
+          path: |
+            arm/poison-route-report.json
+            arm/poison-route.log
+          if-no-files-found: warn
+  compare:
+    needs: trace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-75-sight-belonging-route-compare.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-sight-belonging-audit
+          path: sight-belonging-audit.json
