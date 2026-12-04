@@ -31,6 +31,7 @@ export default defineConfig({
       'src/sim/__tests__/research-lifecycle.test.ts',
       'src/sim/__tests__/discovery-evidence.test.ts',
       'src/sim/__tests__/discovery-audit.test.ts',
+      'src/sim/__tests__/m16-fruit-yield-evidence.test.ts',
       'src/sim/__tests__/person-action-observer.test.ts',
       'src/sim/__tests__/raid-capture-scoring.test.ts',
       'src/sim/__tests__/story-transmission.test.ts',
