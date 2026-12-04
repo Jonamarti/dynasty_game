@@ -1,0 +1,72 @@
+name: M16 #142 work evidence pilot
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-work-evidence-*.ts'
+      - 'tools/m16-work-evidence-*.mjs'
+      - '.github/workflows/m16-work-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [millers, labour]
+        mode: [off, on]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ef6e21158b1cce49d89f285219188953c333060e
+          path: arm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify pinned revision and install
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "ef6e21158b1cce49d89f285219188953c333060e"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Run existing scenario without changing any engine files
+        env:
+          TRACE_SCENARIO: ${{ matrix.scenario }}
+          TRACE_MODE: ${{ matrix.mode }}
+        run: |
+          cp tools/m16-work-evidence-report.ts arm/tools/
+          cd arm
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-work-evidence-report.ts | tee work-evidence.log
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.scenario }}-${{ matrix.mode }}
+          path: |
+            arm/work-evidence.json
+            arm/work-evidence.log
+          if-no-files-found: warn
+  compare:
+    needs: evidence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-work-evidence-compare.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot-summary
+          path: work-evidence-summary.json
