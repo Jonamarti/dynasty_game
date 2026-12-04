@@ -51,6 +51,7 @@ import { GARMENT_SLOTS } from '../entities/Equipment.ts';
 import { houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
 import {
   TECH, techPower, prerequisitesMet, answerPressure, workableIdea as chooseWorkableIdea, type Tech,
+  prototypeIdea, prototypeMaterialsReady,
   AXE_TOOLS, weaponItemOf,
 } from '../knowledge/Tech.ts';
 import { wantedOreKinds } from '../knowledge/Ore.ts';
@@ -67,7 +68,7 @@ import { pressedByNeed, EARSHOT } from '../systems/ActionSystem.ts';
 import type { NeedsConfig } from '../core/Config.ts';
 import { DEFAULT_CONFIG } from '../core/Config.ts';
 import { actionEnabled, moduleEnabled, type ModuleId } from '../core/SimulationModules.ts';
-import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
+import { MAX_IDEAS, type Idea } from '../knowledge/Synthesis.ts';
 import { JOBS, WORK_ACTIONS } from '../entities/Job.ts';
 import { chooseAmongBest } from '../core/Choice.ts';
 import { fightingPower, vulnerabilityOf } from '../social/Vulnerability.ts';
@@ -3695,9 +3696,7 @@ export class Brain {
     // `KnowledgeSystem.settleIntoPractice` — and scoring a `prototype` for one
     // would send somebody off to build a plant lore, which is the sentence the
     // owner's note was about.
-    const buildable = person.ideas.find(candidate =>
-      candidate.stage === 'researching' && candidate.insight >= PROTOTYPE_AT &&
-      TECH[candidate.tech].kind === 'device') ?? null;
+    const buildable = prototypeIdea(person);
 
     // Note 4: the verb for somebody with nothing in their head. Strictly the
     // complement of `ponder` below — `idea` is null here and non-null there —
@@ -3755,8 +3754,7 @@ export class Brain {
 
     if (buildable) {
       const def = TECH[buildable.tech];
-      const ready = Object.entries(def.prototype)
-        .every(([itemId, count]) => person.inventory.count(itemId) >= count);
+      const ready = prototypeMaterialsReady(person, buildable);
       if (ready) {
         // Scored like crafting, and for the same reason: the materials are
         // already in hand, the payoff is large, and leaving a finished design

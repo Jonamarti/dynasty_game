@@ -82,8 +82,9 @@ import {
   TECH, awlFactor, axeFactor, buildFactor, calendarFactor, forageYieldFactor,
   orchardFactor, prerequisitesMet, reapFactor, tallyFactor, techPower,
   workableIdea as chooseWorkableIdea, weaponOf, weaponItemOf, weaponAmmoItem, armourOf, protectionOf, type Tech,
+  prototypeIdea, prototypeMaterialsReady,
 } from '../knowledge/Tech.ts';
-import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
+import { MAX_IDEAS, type Idea } from '../knowledge/Synthesis.ts';
 import { hasFellingAxe } from '../knowledge/Felling.ts';
 import { mayUse, type PropertyUse } from '../social/Property.ts';
 import {
@@ -5859,32 +5860,27 @@ export class ActionSystem {
    * whether it is any good is settled later, in use.
    */
   private doPrototype(person: Person, ctx: ActionContext): void {
-    const idea = person.ideas.find(
-      candidate => candidate.stage === 'researching' &&
-        candidate.insight >= PROTOTYPE_AT &&
-        // A practice has no first one to build — it is tried by doing the
-        // thing it is about, and `Person.noteDid` counts that. Skipped here
-        // rather than refused below, because somebody with plant lore in one
-        // hand and basketry in the other should build the basket.
-        TECH[candidate.tech].kind === 'device'
-    ) ?? null;
+    const idea = prototypeIdea(person, person.targetTech, person.actionTimer <= 0);
     if (!idea) {
       // Named apart when the reason is that the only idea they have is a
       // practice: "the idea is not ready to build" is a lie about plant lore,
       // and the whole of the owner's note is that the game kept telling it.
       const practice = person.ideas.some(candidate =>
         candidate.stage === 'researching' && TECH[candidate.tech].kind === 'practice');
-      this.abandon(person, practice ? 'nothing_to_build' : 'nothing_to_build_yet', ctx);
+      this.abandon(person, person.targetTech !== null ? 'idea_moved_on' :
+        practice ? 'nothing_to_build' : 'nothing_to_build_yet', ctx);
       return;
     }
 
     const def = TECH[idea.tech];
-    const missing = Object.entries(def.prototype)
-      .some(([itemId, count]) => person.inventory.count(itemId) < count);
-    if (missing) {
+    if (!prototypeMaterialsReady(person, idea)) {
       this.abandon(person, 'lack_materials', ctx);
       return;
     }
+
+    // Keep this target across the timer, even if another idea becomes viable.
+    // The existing targetTech is saved and cleared with the action.
+    person.targetTech = idea.tech;
 
     // Banked like a craft, and more urgently: at 120 base ticks a novice needs
     // 343 of them, which is most of a full stretch of thirst. Building the first
