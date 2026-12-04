@@ -1,0 +1,81 @@
+name: M16 #145 fruit evidence causal replay
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-fruit-replay-*.ts'
+      - 'tools/m16-fruit-replay-*.mjs'
+      - '.github/workflows/m16-fruit-replay.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, pick-only, chop-only, both]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 537b4d7530d29f60fdca12a3465f905251d806fa
+          path: arm
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8e418aacbda730ab8519d7a729ae2ea3ca77ae82
+          path: repair
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Pin source and apply only the requested attribution hunk
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "537b4d7530d29f60fdca12a3465f905251d806fa"
+          test "$(git -C repair rev-parse HEAD)" = "8e418aacbda730ab8519d7a729ae2ea3ca77ae82"
+          test "$(git -C arm hash-object src/sim/systems/ActionSystem.ts)" = "50d96a2828dd5f5b0f02de50ee47e0d326e070ee"
+          test "$(git -C repair hash-object src/sim/systems/ActionSystem.ts)" = "42c4018b9ea5f3840441c668910ac1c4bcae22c5"
+          node tools/m16-fruit-replay-overlay.mjs
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Repeat each pinned seed twice and trace first fruit evidence
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          cp tools/m16-fruit-replay-report.ts arm/tools/
+          cd arm
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-fruit-replay-report.ts | tee fruit-replay.log
+          if [ "$TRACE_ARM" = control ]; then
+            git diff --exit-code
+          else
+            test "$(git diff --name-only)" = "src/sim/systems/ActionSystem.ts"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}
+          path: |
+            arm/fruit-replay.json
+            arm/fruit-replay.log
+          if-no-files-found: warn
+  compare:
+    needs: replay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-fruit-replay-compare.mjs
