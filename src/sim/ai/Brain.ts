@@ -313,6 +313,8 @@ interface FoundTargets {
   /** Whoever an `ask` would be addressed to: the teacher, not the pupil. */
   mentor: Person | null;
   colleague: Person | null;
+  /** The exact idea used to score ponder and select the discussion partner. */
+  researchTech: Tech | null;
   /**
    * Whoever a `steal` or a `threaten` is aimed at: the one carrying something.
    *
@@ -4283,7 +4285,7 @@ export class Brain {
     return {
       scores,
       found: {
-        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
+        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague, researchTech: idea?.tech ?? null,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
         site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
@@ -4936,6 +4938,8 @@ export class Brain {
   ): void {
     person.clearTarget();
     person.action = action;
+    // The chosen idea is part of the plan, like the colleague chosen for it.
+    if (action === 'ponder' || action === 'discuss') person.targetTech = found.researchTech;
     if (found.kinDefence === action) telemetry.count('kin_defended_' + action);
 
     switch (action) {
@@ -5350,8 +5354,7 @@ export class Brain {
         }
         break;
       }
-      // 'eat', 'rest', 'ponder', 'reflect' and 'prototype' happen where you
-      // stand and need no target.
+      // 'eat', 'rest', 'ponder', 'reflect' and 'prototype' need no spatial target.
     }
   }
 }
