@@ -1,0 +1,131 @@
+name: M16 75 current exact withdrawal and poison-route proof
+on:
+  push:
+    branches:
+      - 'experiment/m16-75-current-proof-20261204'
+    paths:
+      - '.github/workflows/m16-75-current-proof.yml'
+      - 'tools/m16-75-current-*.ts'
+      - 'tools/m16-75-current-*.mjs'
+permissions:
+  contents: read
+jobs:
+  red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 14ca815b58ff4e870aa5068c68c36f4a9b1b8b27
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7c6a367d32faa612aa2e24a16354f15cb3a47cec
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify exact revisions
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          test "$(git -C candidate rev-parse HEAD)" = "7c6a367d32faa612aa2e24a16354f15cb3a47cec"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Run identical fifteen tests on both revisions
+        run: |
+          for f in m16-75-bulk-stow.test.ts m16-75-shelf-transfer.test.ts; do
+            cp "candidate/src/sim/__tests__/$f" "control/src/sim/__tests__/$f"
+          done
+          for arm in control candidate; do
+            set +e
+            (cd "$arm" && ./node_modules/.bin/vitest run src/sim/__tests__/m16-75-bulk-stow.test.ts src/sim/__tests__/m16-75-shelf-transfer.test.ts --maxWorkers=1 --reporter=json --outputFile=../"$arm".json) > "$arm.log" 2>&1
+            rc=$?
+            set -e
+            cat "$arm.log"
+            echo "$rc" > "$arm.exit"
+          done
+          node tools/m16-75-current-tests.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: red-green-exact-75
+          path: |
+            control.json
+            candidate.json
+            control.log
+            candidate.log
+            control.exit
+            candidate.exit
+          if-no-files-found: warn
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, candidate]
+        mode: [clean, observed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.arm == 'control' && '14ca815b58ff4e870aa5068c68c36f4a9b1b8b27' || '7c6a367d32faa612aa2e24a16354f15cb3a47cec' }}
+          path: arm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify and install exact revision
+        env:
+          EXPECTED: ${{ matrix.arm == 'control' && '14ca815b58ff4e870aa5068c68c36f4a9b1b8b27' || '7c6a367d32faa612aa2e24a16354f15cb3a47cec' }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "$EXPECTED"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Run real historical shard through millers
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+          TRACE_MODE: ${{ matrix.mode }}
+        run: |
+          cp tools/m16-75-current-route.ts arm/tools/
+          cp tools/m16-75-current-observer.mjs arm/tools/
+          cd arm
+          if [ "$TRACE_MODE" = observed ]; then
+            node tools/m16-75-current-observer.mjs
+          fi
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-75-current-route.ts | tee poison-route.log
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}-${{ matrix.mode }}
+          path: |
+            arm/poison-route-report.json
+            arm/poison-route.log
+          if-no-files-found: warn
+  compare:
+    needs: [trace, red-green]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-75-current-route-compare.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-current-withdrawal-route
+          path: current-withdrawal-route.json
