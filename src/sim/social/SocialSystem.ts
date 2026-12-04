@@ -30,6 +30,7 @@ import type { BandRelations } from './BandRelations.ts';
 import { WORK_ACTIONS } from '../entities/Job.ts';
 import { noteCaught } from './Defence.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { activeWorkEvidenceAudit } from '../knowledge/WorkEvidenceAudit.ts';
 import { t } from '../../i18n/i18n.ts';
 import { frighten, opennessOf } from './Fear.ts';
 import { noteMischief, partiality, STRANGER_REGARD_MEAN, type Culture } from './Restraint.ts';
@@ -795,6 +796,7 @@ export class SocialSystem {
           if (theirs > person.alongside[i]!) person.alongside[i] = theirs;
         }
         if (other.id > person.id) {
+          activeWorkEvidenceAudit?.recordAlongside(person.id, other.id, person.action, other.action);
           this.settle(person, other, tick, ALONGSIDE_WARMTH, 0, 0);
           telemetry.count('worked_alongside');
         }

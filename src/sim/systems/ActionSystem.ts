@@ -118,6 +118,7 @@ export { worstGrievance } from './JusticeActions.ts';
 import type { EventType } from '../social/Events.ts';
 import { t, aNoun, genderOfNoun } from '../../i18n/i18n.ts';
 import { noteWorkOutcome } from '../core/Mood.ts';
+import { activeWorkEvidenceAudit } from '../knowledge/WorkEvidenceAudit.ts';
 import { support } from '../social/Persuasion.ts';
 import { swimRefusal, swimRouteRefusal } from '../core/Swimming.ts';
 import { canWork } from '../knowledge/Ore.ts';
@@ -967,6 +968,11 @@ export class ActionSystem {
     recordPractice = true): void {
     if (WORK_ACTIONS.has(person.action)) {
       noteWorkOutcome(person, outcome, person.lastActionTick);
+    }
+    if (activeWorkEvidenceAudit && person.yieldKey !== null) {
+      activeWorkEvidenceAudit.recordAttempt({ actor: person.id, key: person.yieldKey,
+        ticks: person.actionTicks, workTicks: person.workedTicks,
+        carriedNutrition: person.yieldNutrition, outcome });
     }
     if (person.yieldKey !== null && person.actionTicks >= 20) {
       const alpha = 0.3 * (1.5 - person.traits.tradition);
@@ -2036,6 +2042,13 @@ export class ActionSystem {
       itemCapacityFor(person, ctx.carry, node.itemId) - person.inventory.count(node.itemId),
     ));
     const taken = node.take(Math.min(pullUnits - eatenAtSource, room));
+    if (activeWorkEvidenceAudit && feeds) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id,
+        key: node.kind === 'fish' ? 'yield:fish' : 'yield:forage',
+        resource: node.kind + ':' + node.itemId, tool: harpoon ? 'spear' : 'no-harpoon',
+        offeredUnits: pullUnits, carriedUnits: taken, sourceEatenUnits: eatenAtSource,
+        room, remaining: node.amount });
+    }
     if (room === 0 && !node.depleted) telemetry.count('hand_capacity_blocked');
     if (taken > 0 || eatenAtSource > 0) {
       telemetry.count('compact_food_nutrition_' + (node.kind === 'fish' ? 'fish' : 'gather'), (ITEMS[node.itemId]?.nutrition ?? 0) * (taken + eatenAtSource));
@@ -2720,6 +2733,12 @@ export class ActionSystem {
       }
     }
     const picked = tree.pick(Math.min(Math.max(0, yieldUnits - eatenAtSource), room));
+    if (activeWorkEvidenceAudit && fruitId) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id, key: 'yield:pick',
+        resource: 'fruit:' + fruitId, tool: 'not-recorded',
+        offeredUnits: yieldUnits, carriedUnits: picked, sourceEatenUnits: eatenAtSource,
+        room, remaining: tree.fruit });
+    }
     if (room === 0 && tree.fruit > 0) telemetry.count('hand_capacity_blocked');
     if ((picked > 0 || eatenAtSource > 0) && tree.def.fruitItem) {
       telemetry.count('compact_food_nutrition_gather', (ITEMS[tree.def.fruitItem]?.nutrition ?? 0) * (picked + eatenAtSource));
@@ -3575,6 +3594,13 @@ export class ActionSystem {
     const room = person.carryCapacity - person.carrying;
     const meatTaken = Math.max(0, Math.min(yielded, room,
       itemCapacityFor(person, ctx.carry, 'meat') - person.inventory.count('meat')));
+    if (activeWorkEvidenceAudit) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id, key: 'yield:hunt',
+        resource: 'animal:' + animal.species, tool: weaponItem ?? 'unarmed',
+        offeredUnits: yielded, carriedUnits: meatTaken, sourceEatenUnits: 0,
+        room: Math.max(0, Math.min(room, itemCapacityFor(person, ctx.carry, 'meat') - person.inventory.count('meat'))),
+        remaining: null });
+    }
     if (meatTaken < yielded) telemetry.count('hand_capacity_blocked');
     person.inventory.add('meat', meatTaken);
     person.yieldNutrition += ITEMS.meat.nutrition * meatTaken;
