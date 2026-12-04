@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DiscoveryAudit, activeDiscoveryAudit, withDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 import { ResearchSlotAudit } from '../knowledge/ResearchSlotAudit.ts';
 import { ResearchAttentionAudit, type ResearchSelection } from '../knowledge/ResearchAttentionAudit.ts';
+import { ResearchSupplyAudit, type SupplyProbe, type LocalSources } from '../knowledge/ResearchSupplyAudit.ts';
 import { KnowledgeSystem } from '../systems/KnowledgeSystem.ts';
 import { TECH, workableIdea } from '../knowledge/Tech.ts';
 import { tryConceive } from '../knowledge/ResearchLifecycle.ts';
@@ -307,5 +308,86 @@ describe('blocking attention intervals (#143)', () => {
     expect(result).toEqual(off);
     expect(audit.researchAttention.blockingWindows.reduce((sum, row) => sum + row.samples, 0))
       .toBe(audit.researchSlots.rows.reduce((sum, row) => sum + row.blockingSamples, 0));
+  });
+});
+
+describe('research supply opportunities (#143)', () => {
+  const noSources: LocalSources = { node: false, pile: false, grass: false, store: false };
+  function supplyFixture() {
+    const { person } = fixture();
+    const design = idea('firemaking');
+    design.stage = 'researching'; design.insight = 0.6;
+    person.ideas = [design];
+    person.inventory.remove('sticks', person.inventory.count('sticks'));
+    person.inventory.remove('flint', person.inventory.count('flint'));
+    return { person, design, audit: new ResearchSupplyAudit() };
+  }
+  function probe(overrides: Partial<SupplyProbe> = {}): SupplyProbe {
+    return { capacityKnown: true, fits: () => true, fitsAll: () => true,
+      workGate: true, chosenMaterial: null, sources: () => noSources, ...overrides };
+  }
+  it('distinguishes direct local sources, stocked stores, room and a matching selected errand', () => {
+    const { person, audit } = supplyFixture();
+    audit.observeDecision(person, () => probe({ fits: item => item === 'sticks', fitsAll: () => false,
+      chosenMaterial: 'sticks', sources: item => ({ ...noSources, node: item === 'sticks', store: item === 'flint' }) }));
+    const row = audit.snapshot().rows[0]!;
+    expect(row.totals).toMatchObject({ readyDecisions: 1, missingDecisions: 1, allDeficitsFit: 0,
+      anyDirectSource: 1, allMissingHaveDirectSource: 0, anyStockedStore: 1,
+      anyActionable: 1, actionableAndWorkGate: 1, matchingChosenMaterial: 1 });
+    expect(row.items.find(r => r.item === 'flint')).toMatchObject({ deficitUnits: 1, stockedStore: 1, directSource: 0, actionable: 0 });
+    expect(row.items.find(r => r.item === 'sticks')).toMatchObject({ deficitUnits: 2, node: 1, actionable: 1, matchingChosenMaterial: 1 });
+  });
+  it('does not probe supplies when the device is ready in hand or the idea is not a ready device', () => {
+    const { person, audit } = supplyFixture();
+    person.inventory.add('sticks', 2); person.inventory.add('flint', 1);
+    const practice = idea('plant_lore'); practice.stage = 'researching'; practice.insight = 1;
+    person.ideas.push(practice);
+    audit.observeDecision(person, () => { throw Error('unnecessary probe'); });
+    expect(audit.snapshot().rows).toHaveLength(1);
+    expect(audit.snapshot().rows[0]!.totals).toMatchObject({ readyDecisions: 1, missingDecisions: 0 });
+  });
+  it('does not call inaccessible or full-handed stock actionable, or claim unknown capacity is zero capacity', () => {
+    const { person, audit } = supplyFixture();
+    audit.observeDecision(person, () => probe({ capacityKnown: false, fits: () => false,
+      fitsAll: () => false, sources: () => ({ ...noSources, pile: true }) }));
+    audit.observeDecision(person, () => probe({ workGate: false, sources: () => ({ ...noSources, pile: true }) }));
+    expect(audit.snapshot().rows[0]!.totals).toMatchObject({ missingDecisions: 2, capacityKnown: 1,
+      anyDirectSource: 2, anyActionable: 1, actionableAndWorkGate: 0 });
+  });
+  it('links only the preceding complete window of the same idea to a blocking sample', () => {
+    const { person, design, audit } = supplyFixture();
+    const observe = () => audit.observeDecision(person, () => probe({ sources: () => ({ ...noSources, grass: true }) }));
+    observe(); audit.observeDay(person, 10, true);
+    observe(); audit.observeDay(person, 20, true);
+    observe(); audit.observeDay(person, 30, false);
+    const replacement = { ...design };
+    person.ideas = [replacement]; observe(); audit.observeDay(person, 40, true);
+    const s = audit.snapshot();
+    expect(s.firstBlockingSamples).toBe(2);
+    expect(s.blockingWindows[0]).toMatchObject({ tech: 'firemaking', windows: 1, missingWindows: 1,
+      actionableWindows: 1, totals: { readyDecisions: 1, missingDecisions: 1 } });
+    expect(s.rows[0]!.totals.readyDecisions).toBe(4);
+  });
+  it('executes the real local probe without changing the simulation checkpoint', () => {
+    const config = {
+      seed: 'research-supply-parity',
+      world: { width: 48, height: 48, berryBushes: 40, flintOutcrops: 10, deadwood: 20, gameHerds: 4 },
+      population: { bands: 1, peoplePerBand: 6 },
+    };
+    const run = () => {
+      const sim = new Simulation(config);
+      for (const p of sim.people) if (!p.isChild && !p.isPlayer) {
+        const design = idea('firemaking'); design.stage = 'researching'; design.insight = 0.6;
+        p.ideas = [design];
+        p.inventory.remove('sticks', p.inventory.count('sticks'));
+        p.inventory.remove('flint', p.inventory.count('flint'));
+      }
+      for (let i = 0; i < 1200; i++) sim.step();
+      return toCheckpointRecord(sim);
+    };
+    const off = run();
+    const { result, audit } = withDiscoveryAudit('division_of_labour', run);
+    expect(audit.researchSupply.rows.reduce((n, row) => n + row.totals.missingDecisions, 0)).toBeGreaterThan(0);
+    expect(result).toEqual(off);
   });
 });
