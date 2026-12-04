@@ -17,6 +17,8 @@
  * steal, talk, attack, teach) on the same interface.
  */
 import type { Person } from '../entities/Person.ts';
+import { activeDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
+import type { ResearchSelection } from '../knowledge/ResearchAttentionAudit.ts';
 import { cannotRun, needsTending, poisonGrade } from '../entities/Body.ts';
 import { RESOURCE_KINDS, type ResourceNode } from '../entities/ResourceNode.ts';
 import { isBuried, SNOW_BURY_AT } from '../core/Snow.ts';
@@ -889,11 +891,18 @@ export class Brain {
     const answeringAssailant = telemetry.isEnabled() && assailantOf(
       person, id => ctx.peopleById?.get(id), ctx.time.tick,
     ) !== null;
+    const attention = activeDiscoveryAudit?.researchAttention;
+    const selection: { value?: ResearchSelection } = {};
     const recordDecision = (action: string | null): string | null => {
       if (answeringAssailant) recordUnderAttackDecision(action);
+      if (attention && selection.value) {
+        attention.observeDecision(person, selection.value, scores, pool, decisionPool, action);
+      }
       return action;
     };
-    const { scores, found } = this.score(person, ctx);
+    const { scores, found } = this.score(person, ctx,
+      attention && !person.isChild && person.ideas.length > 0
+        ? value => { selection.value = value; } : undefined);
     // `score` sorts descending and only keeps positive scores, so the best
     // thing this person is inclined to do is at the front of whichever list
     // survives the filter — and the filtered list is still sorted, which is
@@ -1027,7 +1036,8 @@ export class Brain {
    * surface and the game surface are the same code path, so a score table that
    * looks wrong in play is the same one the tools print.
    */
-  score(person: Person, ctx: BrainContext): { scores: ScoredAction[]; found: FoundTargets } {
+  score(person: Person, ctx: BrainContext,
+    onResearch?: (selection: ResearchSelection) => void): { scores: ScoredAction[]; found: FoundTargets } {
     const scores: ScoredAction[] = [];
     this.rememberedNodeTargets.clear();
     this.toldNodeTargets.clear();
@@ -3765,6 +3775,13 @@ export class Brain {
         add('prototype', 0.6 * (0.4 + person.skillFactor(def.skill)));
       }
     }
+
+    // Only actual think calls request this observation; inspector score reads do not.
+    if (onResearch) onResearch({ idea, buildable,
+      comfortAllowed: comfortNow > researchComfort, partnerFound: colleague !== null,
+      rawResearch: scores.some(row => row.id === 'ponder' || row.id === 'discuss'),
+      rawPrototype: scores.some(row => row.id === 'prototype'),
+    });
 
     // --- Craft -------------------------------------------------------------
     // Actual placed pieces end the residents' keep loop. This first ladder

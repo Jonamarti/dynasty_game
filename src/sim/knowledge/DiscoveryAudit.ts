@@ -8,6 +8,7 @@ import type { Person } from '../entities/Person.ts';
 import { TECH, prerequisitesMet, type Tech } from './Tech.ts';
 import { MAX_IDEAS, sparkStatus, type Notice, type Spark } from './Synthesis.ts';
 import { ResearchSlotAudit } from './ResearchSlotAudit.ts';
+import { ResearchAttentionAudit } from './ResearchAttentionAudit.ts';
 
 type Route = { tech: Tech; spark: Spark; index: number };
 type Factors = { chance: number; curiosity: number; wit: number; competence: number; reflection: number };
@@ -36,6 +37,7 @@ export class DiscoveryAudit {
   private eligibleWeightShareSum = 0;
   private otherSelections = 0;
   private readonly researchSlots = new ResearchSlotAudit();
+  readonly researchAttention = new ResearchAttentionAudit();
 
   constructor(readonly tech: Tech) {
     this.routes = TECH[tech].sparks.map(routeStats);
@@ -105,6 +107,7 @@ export class DiscoveryAudit {
       competingDays: this.competingDays, eligibleWeightShareSum: this.eligibleWeightShareSum,
       otherSelections: this.otherSelections,
       researchSlots: this.researchSlots.snapshot(),
+      researchAttention: this.researchAttention.snapshot(),
       routes: this.routes.map(route => ({
         ...route, ingredients: route.ingredients.map(ingredient => ({
           ...ingredient, ingredient: { ...ingredient.ingredient },
