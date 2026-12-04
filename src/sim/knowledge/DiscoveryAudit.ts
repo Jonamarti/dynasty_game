@@ -62,6 +62,7 @@ export class DiscoveryAudit {
       person.ideas.length >= MAX_IDEAS ? 'slotsFull' : 'eligible';
     this.gates[gate]++;
     this.researchSlots.observe(person, tick, gate === 'slotsFull');
+    this.researchAttention.observeDay(person, tick, gate === 'slotsFull');
 
     for (const stats of this.routes) {
       const spark = def.sparks[stats.index]!;

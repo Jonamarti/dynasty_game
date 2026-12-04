@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DiscoveryAudit, activeDiscoveryAudit, withDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 import { ResearchSlotAudit } from '../knowledge/ResearchSlotAudit.ts';
 import { ResearchAttentionAudit, type ResearchSelection } from '../knowledge/ResearchAttentionAudit.ts';
-import { workableIdea } from '../knowledge/Tech.ts';
 import { KnowledgeSystem } from '../systems/KnowledgeSystem.ts';
-import { TECH } from '../knowledge/Tech.ts';
+import { TECH, workableIdea } from '../knowledge/Tech.ts';
 import { tryConceive } from '../knowledge/ResearchLifecycle.ts';
 import type { Idea, Notice } from '../knowledge/Synthesis.ts';
 import { Person } from '../entities/Person.ts';
@@ -118,8 +117,6 @@ describe('opt-in discovery funnel (#140)', () => {
     };
     const run = () => {
       const sim = new Simulation(config);
-      // Exercise real think calls with existing research, rather than relying on a lucky conception.
-      for (const p of sim.people) if (!p.isChild && !p.isPlayer) p.ideas = [idea('cordage'), idea('clothing')];
       for (let i = 0; i < 1200; i++) sim.step();
       return toCheckpointRecord(sim);
     };
@@ -130,7 +127,6 @@ describe('opt-in discovery funnel (#140)', () => {
     expect(audit.researchSlots.adultDays).toBe(audit.adultDays);
     expect(audit.researchSlots.blockedTargetDays).toBe(audit.gates.slotsFull);
     expect(audit.researchSlots.occupancy.reduce((a, b) => a + b, 0)).toBe(audit.adultDays);
-    expect(audit.researchAttention.decisions).toBeGreaterThan(0);
     expect(result).toEqual(off);
   });
 });
@@ -262,5 +258,54 @@ describe('research attention (#143)', () => {
       ends: { 'ponder:no_insight:nothing_came_of_it': 1, 'discuss:interruption:hungry': 1,
         'prototype:refusal:lack_materials': 1 } });
     expect(Object.keys(audit.snapshot().ends)).toHaveLength(3);
+  });
+});
+
+describe('blocking attention intervals (#143)', () => {
+  it('links only complete preceding intervals of the same idea to actual blocked samples', () => {
+    const { person } = fixture();
+    const first = idea('cordage'), second = idea('firemaking');
+    person.ideas = [first, second];
+    person.chronic.warmth = 0;
+    const audit = new ResearchAttentionAudit();
+    const sel: ResearchSelection = { idea: first, buildable: null, comfortAllowed: true,
+      partnerFound: false, rawResearch: true, rawPrototype: false };
+    const scores = [{ id: 'ponder', score: 0.3 }];
+    audit.observeDecision(person, sel, scores, scores, scores, 'ponder');
+    audit.observeDay(person, 10, true); // Partial first interval, never included.
+    audit.observeDecision(person, sel, scores, scores, scores, 'ponder');
+    audit.recordEffort(first, 'ponder');
+    audit.observeDay(person, 20, true);
+    audit.observeDay(person, 30, false); // Reset even if not blocking.
+    const replacement = idea('firemaking');
+    person.ideas = [first, replacement];
+    audit.observeDay(person, 40, true);
+    const rows = audit.snapshot().blockingWindows;
+    expect(rows.find(row => row.tech === 'cordage')).toMatchObject({
+      samples: 3, firstSamples: 1, observedWindows: 2, ticks: 20,
+      noDecisions: 1, noEffort: 1, totals: { samples: 1, selected: 1, ponderTicks: 1 } });
+    expect(rows.find(row => row.tech === 'firemaking')).toMatchObject({
+      samples: 3, firstSamples: 2, observedWindows: 1, neverSelected: 1, noEffort: 1,
+      totals: { samples: 1, lostTie: 1, selected: 0 } });
+  });
+
+  it('observes real decisions with extant ideas without changing a checkpoint', () => {
+    const config = {
+      seed: 'research-attention-parity',
+      world: { width: 48, height: 48, berryBushes: 40, flintOutcrops: 10, deadwood: 20, gameHerds: 4 },
+      population: { bands: 1, peoplePerBand: 6 },
+    };
+    const run = () => {
+      const sim = new Simulation(config);
+      for (const p of sim.people) if (!p.isChild && !p.isPlayer) p.ideas = [idea('cordage'), idea('clothing')];
+      for (let i = 0; i < 1200; i++) sim.step();
+      return toCheckpointRecord(sim);
+    };
+    const off = run();
+    const { result, audit } = withDiscoveryAudit('division_of_labour', run);
+    expect(audit.researchAttention.decisions).toBeGreaterThan(0);
+    expect(result).toEqual(off);
+    expect(audit.researchAttention.blockingWindows.reduce((sum, row) => sum + row.samples, 0))
+      .toBe(audit.researchSlots.rows.reduce((sum, row) => sum + row.blockingSamples, 0));
   });
 });

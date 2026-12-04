@@ -892,17 +892,14 @@ export class Brain {
       person, id => ctx.peopleById?.get(id), ctx.time.tick,
     ) !== null;
     const attention = activeDiscoveryAudit?.researchAttention;
-    const selection: { value?: ResearchSelection } = {};
+    let selection: ResearchSelection | undefined;
     const recordDecision = (action: string | null): string | null => {
       if (answeringAssailant) recordUnderAttackDecision(action);
-      if (attention && selection.value) {
-        attention.observeDecision(person, selection.value, scores, pool, decisionPool, action);
-      }
       return action;
     };
     const { scores, found } = this.score(person, ctx,
       attention && !person.isChild && person.ideas.length > 0
-        ? value => { selection.value = value; } : undefined);
+        ? value => { selection = value; } : undefined);
     // `score` sorts descending and only keeps positive scores, so the best
     // thing this person is inclined to do is at the front of whichever list
     // survives the filter — and the filtered list is still sorted, which is
@@ -915,6 +912,9 @@ export class Brain {
     const tieMargin = ctx.commitmentTieMargin ?? DEFAULT_CONFIG.ai.commitmentTieMargin;
     const pressures = lastDrives.get(person.id);
     let decisionPool = pool;
+    const observeResearchDecision = (action: string | null) => {
+      if (attention && selection) attention.observeDecision(person, selection, scores, pool, decisionPool, action);
+    };
     let preferredDrive: CommitmentDrive | null = null;
     const saveCommitment = (action: string) => {
       if (person.isPlayer || allowed || person.order !== null || person.targetX === null || person.targetY === null) {
@@ -1010,6 +1010,7 @@ export class Brain {
     if (urgentDrink || urgentFoodAction || urgentFoodExplore || continuingRoute) {
       const chosen = urgentDrink ? 'drink' : urgentFoodAction ? urgentFoodRow!.id :
         urgentFoodExplore ? 'explore' : person.action;
+      observeResearchDecision(chosen);
       this.setup(person, chosen, ctx, found);
       saveCommitment(chosen);
       return recordDecision(chosen);
@@ -1021,6 +1022,7 @@ export class Brain {
     // rather than in `score`.
     const chosen = chooseAmongBest(decisionPool, ctx.choiceRng, ctx.choiceSpread)?.id
       ?? (allowed ? null : 'wander');
+    observeResearchDecision(chosen);
     if (chosen === null) return recordDecision(null);
     this.setup(person, chosen, ctx, found);
     saveCommitment(chosen);
