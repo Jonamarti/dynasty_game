@@ -50,6 +50,7 @@ import { t } from '../../i18n/i18n.ts';
 import { GARMENT_WARMTH_PRIOR, techAppeal } from '../ai/Beliefs.ts';
 import { techWord } from '../knowledge/KnowledgeText.ts';
 import { settleIntoPractice, abandonStaleIdeas, tryConceive, testPrototypes, advanceResearch } from '../knowledge/ResearchLifecycle.ts';
+import { activeDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 
 // `CONCEPTION_BASE`, `TEST_CHANCE`, the number of trials a design needs and what
 // a failed one is worth all live in `Config.knowledge` now rather than here.
@@ -157,7 +158,16 @@ export class KnowledgeSystem {
       }
       settleIntoPractice(person, ctx);
       abandonStaleIdeas(person, ctx);
-      tryConceive(person, ctx, () => this.conceivable(person, this.notice(person, ctx)));
+      if (activeDiscoveryAudit) {
+        // Counterfactual availability is also useful when both idea slots
+        // are occupied. Notice and conceivable only read the present state.
+        const notice = this.notice(person, ctx);
+        const routes = this.conceivable(person, notice);
+        activeDiscoveryAudit.observeDay(person, notice, routes, ctx.tick);
+        tryConceive(person, ctx, () => routes);
+      } else {
+        tryConceive(person, ctx, () => this.conceivable(person, this.notice(person, ctx)));
+      }
       testPrototypes(person, ctx);
       this.tryObserve(person, ctx);
     }
