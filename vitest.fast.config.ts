@@ -48,6 +48,7 @@ export default defineConfig({
       'src/sim/__tests__/directed-gossip-modules.test.ts',
       'src/sim/__tests__/elective-conversation-news-modules.test.ts',
       'src/sim/__tests__/composed-social-profile.test.ts',
+      'src/sim/__tests__/m16-known-poison-feeding.test.ts',
       'src/sim/__tests__/scenario-selection.test.ts',
       'src/render/__tests__/pixel-cache.test.ts',
     ],
