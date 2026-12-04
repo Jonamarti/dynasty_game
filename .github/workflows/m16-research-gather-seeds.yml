@@ -1,0 +1,129 @@
+name: M16 #156 research material gathering paired seed screen
+on:
+  push:
+    branches:
+      - 'experiment/m16-156-gather-seeds-20261204'
+    paths:
+      - 'tools/m16-research-gather-seeds-*.ts'
+      - 'tools/m16-research-gather-seeds-*.mjs'
+      - '.github/workflows/m16-research-gather-seeds.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, candidate]
+        policy: [legacy, gather]
+        seed: [quern, quern-01, quern-02, quern-03]
+      max-parallel: 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.arm == 'control' && 'f44364bee0975ffc0951ea10d70e167e045664fa' || 'd0ffd6e121a5a5d359cceb762d8dacbd0c493777' }}
+          path: arm
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 16f85074a14da94080bc91151ab70c2c9b70288c
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3812a6610e3eabbef3e05160895675542c7a29ac
+          path: attention
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7080f9ea3b5a9af80da2d2c59d9998dc637e0e18
+          path: policy
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify the two pinned engine revisions and the diagnostic overlay
+        env:
+          EXPECTED: ${{ matrix.arm == 'control' && 'f44364bee0975ffc0951ea10d70e167e045664fa' || 'd0ffd6e121a5a5d359cceb762d8dacbd0c493777' }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "$EXPECTED"
+          test "$(git -C audit rev-parse HEAD)" = "16f85074a14da94080bc91151ab70c2c9b70288c"
+          test "$(git -C arm hash-object src/sim/systems/KnowledgeSystem.ts)" = "bd21c618184c30f77fd89c8b3ee0e9076182b7f9"
+          test "$(git -C arm hash-object src/sim/knowledge/ResearchLifecycle.ts)" = "e00c5bbf58ee40951d796cffc0a76c4bed4e4b73"
+          test "$(git -C arm hash-object src/sim/knowledge/Tech.ts)" = "dd9eb229f26b730f8f67233d672378fb9a4e85c8"
+          test "$(git -C arm hash-object tools/simcheck.ts)" = "35fb738e78cfe6486fddfdd2731854d753d4b740"
+          test "$(git -C attention rev-parse HEAD)" = "3812a6610e3eabbef3e05160895675542c7a29ac"
+          test "$(git -C attention rev-parse HEAD~2)" = "0733d94a6062d62e5fc6077856b14a46d17c956a"
+          test "$(git -C policy rev-parse HEAD)" = "7080f9ea3b5a9af80da2d2c59d9998dc637e0e18"
+          test "$(git -C policy rev-parse HEAD^)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Apply only the identical diagnostic files and run historical shard
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+          TRACE_POLICY: ${{ matrix.policy }}
+          TRACE_SEED: ${{ matrix.seed }}
+        run: |
+          cp audit/src/sim/systems/KnowledgeSystem.ts arm/src/sim/systems/
+          cp audit/src/sim/knowledge/ResearchLifecycle.ts attention/src/sim/knowledge/DiscoveryAudit.ts attention/src/sim/knowledge/ResearchSlotAudit.ts attention/src/sim/knowledge/ResearchAttentionAudit.ts arm/src/sim/knowledge/
+          # Apply only audit hunks; never replace the historical Brain/ActionSystem.
+          git -C attention diff 0733d94a6062d62e5fc6077856b14a46d17c956a 3812a6610e3eabbef3e05160895675542c7a29ac -- src/sim/ai/Brain.ts src/sim/systems/ActionSystem.ts > attention.patch
+          git -C arm apply --check ../attention.patch
+          git -C arm apply ../attention.patch
+          # Both arms have identical policy code, only millers gets the opt-in flag.
+          git -C policy diff HEAD^ HEAD -- src/sim/ai/Brain.ts src/sim/core/Config.ts src/sim/core/Simulation.ts > policy.patch
+          git -C arm apply --check ../policy.patch
+          git -C arm apply ../policy.patch
+          cp policy/src/sim/knowledge/ResearchGather.ts arm/src/sim/knowledge/
+          cp tools/m16-research-gather-seeds-report.ts arm/tools/
+          cd arm
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-research-gather-seeds-report.ts | tee research-slots.log
+          test "$(git diff --name-only)" = "$(printf '%s\n' src/sim/ai/Brain.ts src/sim/core/Config.ts src/sim/core/Simulation.ts src/sim/knowledge/ResearchLifecycle.ts src/sim/systems/ActionSystem.ts src/sim/systems/KnowledgeSystem.ts)"
+          cmp src/sim/knowledge/ResearchGather.ts ../policy/src/sim/knowledge/ResearchGather.ts
+          git apply --reverse ../policy.patch
+          test "$(git diff --name-only)" = "$(printf '%s\n' src/sim/ai/Brain.ts src/sim/knowledge/ResearchLifecycle.ts src/sim/systems/ActionSystem.ts src/sim/systems/KnowledgeSystem.ts)"
+          git apply --reverse --check ../attention.patch
+          cmp src/sim/systems/KnowledgeSystem.ts ../audit/src/sim/systems/KnowledgeSystem.ts
+          cmp src/sim/knowledge/ResearchLifecycle.ts ../audit/src/sim/knowledge/ResearchLifecycle.ts
+          cmp src/sim/knowledge/DiscoveryAudit.ts ../attention/src/sim/knowledge/DiscoveryAudit.ts
+          cmp src/sim/knowledge/ResearchSlotAudit.ts ../attention/src/sim/knowledge/ResearchSlotAudit.ts
+          cmp src/sim/knowledge/ResearchAttentionAudit.ts ../attention/src/sim/knowledge/ResearchAttentionAudit.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}-${{ matrix.policy }}-${{ matrix.seed }}
+          path: |
+            arm/research-slots.json
+            arm/research-slots.log
+          if-no-files-found: warn
+  compare:
+    needs: evidence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - name: Require exact historical legacy controls
+        run: |
+          cp -R evidence/control-legacy-quern evidence/control
+          cp -R evidence/candidate-legacy-quern evidence/candidate
+          node tools/m16-research-slots-compare.mjs
+          node tools/m16-research-attention-compare.mjs
+      - run: node tools/m16-research-gather-seeds-compare.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-seed-summary
+          path: research-gather-seed-screen.json
