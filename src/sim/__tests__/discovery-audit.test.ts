@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DiscoveryAudit, activeDiscoveryAudit, withDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
+import { ResearchSlotAudit } from '../knowledge/ResearchSlotAudit.ts';
 import { KnowledgeSystem } from '../systems/KnowledgeSystem.ts';
 import { TECH } from '../knowledge/Tech.ts';
 import { tryConceive } from '../knowledge/ResearchLifecycle.ts';
@@ -39,6 +40,8 @@ describe('opt-in discovery funnel (#140)', () => {
     person.ideas = [idea('plant_lore'), idea('cordage')];
     audit.observeDay(person, notice, knowledge.conceivable(person, notice), 3);
     const result = audit.snapshot();
+    expect(result.researchSlots).toMatchObject({ adultDays: 3, fullDays: 1, blockedTargetDays: 1, occupancy: [2, 0, 1, 0] });
+    expect(result.researchSlots.rows.map(row => [row.tech, row.blockingSamples])).toEqual([['plant_lore', 1], ['cordage', 1]]);
     expect(result.gates).toEqual({ known: 0, inProgress: 0, prerequisitesMissing: 0,
       noRoute: 1, slotsFull: 1, eligible: 1 });
     expect(result.adultDays).toBe(3);
@@ -120,6 +123,72 @@ describe('opt-in discovery funnel (#140)', () => {
     const { result, audit } = withDiscoveryAudit('division_of_labour', run);
     expect(audit.adultDays).toBeGreaterThan(0);
     expect(Object.values(audit.gates).reduce((a, b) => a + b, 0)).toBe(audit.adultDays);
+    expect(audit.researchSlots.adultDays).toBe(audit.adultDays);
+    expect(audit.researchSlots.blockedTargetDays).toBe(audit.gates.slotsFull);
+    expect(audit.researchSlots.occupancy.reduce((a, b) => a + b, 0)).toBe(audit.adultDays);
     expect(result).toEqual(off);
+  });
+});
+
+describe('research slot saturation (#143)', () => {
+  it('distinguishes all full days from actual blocked target opportunities', () => {
+    const { person } = fixture();
+    const audit = new ResearchSlotAudit();
+    person.ideas = [idea('plant_lore'), idea('cordage')];
+    audit.observe(person, 10, false);
+    audit.observe(person, 20, true);
+    person.ideas.pop();
+    audit.observe(person, 30, false);
+    const s = audit.snapshot();
+    expect(s).toMatchObject({ adultDays: 3, fullDays: 2, blockedTargetDays: 1,
+      occupancy: [0, 1, 2, 0] });
+    expect(s.rows.find(row => row.tech === 'plant_lore')).toMatchObject({
+      samples: 3, fullSamples: 2, blockingSamples: 1,
+      ageTicksSum: 60, maxAgeTicks: 30, blockingAgeTicksSum: 20,
+      blockingMaxAgeTicks: 20, blockingNoEffortSamples: 1,
+      firstObservations: 1, unchangedSamples: 2, blockingUnchangedSamples: 1,
+      maxUnchangedObservedSpanTicks: 20, blockingMaxUnchangedObservedSpanTicks: 10,
+    });
+  });
+  it('distinguishes effort alone, stage changes and progress at trial or refinement', () => {
+    const { person } = fixture();
+    const audit = new ResearchSlotAudit();
+    const device = idea('cordage');
+    const practice = idea('plant_lore');
+    person.ideas = [device, practice];
+    audit.observe(person, 10, true);
+    device.effort = 3;
+    audit.observe(person, 20, true);
+    device.stage = 'researching'; device.insight = 0.6;
+    audit.observe(person, 30, true);
+    device.insight = 1;
+    audit.observe(person, 40, true);
+    device.stage = 'prototyped'; device.trials = 1;
+    audit.observe(person, 50, true);
+    device.stage = 'proven';
+    audit.observe(person, 60, true);
+    person.techLevel.set(device.tech, 1);
+    audit.observe(person, 70, true);
+    const rows = audit.snapshot().rows.filter(row => row.tech === device.tech);
+    expect(rows[0]).toMatchObject({ stage: 'conceived', changedSamples: 0,
+      unchangedSamples: 1, effortOnlyChangeSamples: 1, blockingEffortOnlyChangeSamples: 1 });
+    expect(rows[1]).toMatchObject({ stage: 'researching', changedSamples: 2,
+      readyByInsightSamples: 2, fullInsightSamples: 1, blockingReadyByInsightSamples: 2 });
+    expect(rows[2]).toMatchObject({ stage: 'prototyped', changedSamples: 1 });
+    expect(rows[3]).toMatchObject({ stage: 'proven', changedSamples: 2,
+      unchangedSamples: 0, maxUnchangedObservedSpanTicks: 0 });
+  });
+  it('does not attach a prior idea lifetime to a newly conceived idea of the same technology', () => {
+    const { person } = fixture();
+    const audit = new ResearchSlotAudit();
+    person.ideas = [idea('cordage')];
+    audit.observe(person, 10, false);
+    const old = audit.snapshot();
+    person.ideas = [idea('cordage')];
+    audit.observe(person, 20, false);
+    const row = audit.snapshot().rows[0]!;
+    expect(row).toMatchObject({ samples: 2, firstObservations: 2, unchangedSamples: 0,
+      maxUnchangedObservedSpanTicks: 0 });
+    expect(old.rows[0]!.samples).toBe(1);
   });
 });
