@@ -1,0 +1,79 @@
+name: M16 #148 six-seed paired source yield pilot
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-yield-cohort-*.ts'
+      - 'tools/m16-yield-cohort-*.mjs'
+      - '.github/workflows/m16-yield-cohort.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [carried, fruit-gross, node-gross, all-gross]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8e418aacbda730ab8519d7a729ae2ea3ca77ae82
+          path: arm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Apply the same overlay as the validated four-arm experiment
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "8e418aacbda730ab8519d7a729ae2ea3ca77ae82"
+          test "$(git -C arm hash-object src/sim/systems/ActionSystem.ts)" = "42c4018b9ea5f3840441c668910ac1c4bcae22c5"
+          node tools/m16-source-yield-overlay.mjs
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Run six predeclared seeds, each in a fresh process
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          cp tools/m16-yield-cohort-report.ts arm/tools/
+          cd arm
+          mkdir -p yield-cohort
+          set -o pipefail
+          for seed in yield-pilot-01 yield-pilot-02 yield-pilot-03 yield-pilot-04 yield-pilot-05 yield-pilot-06; do
+            TRACE_SEED="$seed" ./node_modules/.bin/vite-node tools/m16-yield-cohort-report.ts | tee "yield-cohort/$seed.log"
+          done
+          if [ "$TRACE_ARM" = carried ]; then
+            git diff --exit-code
+          else
+            test "$(git diff --name-only)" = "src/sim/systems/ActionSystem.ts"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}
+          path: arm/yield-cohort/
+          if-no-files-found: warn
+  compare:
+    needs: evidence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-yield-cohort-compare.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cohort-summary
+          path: yield-cohort-summary.json
