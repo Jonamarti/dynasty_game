@@ -46,6 +46,7 @@ import {
   MAX_IDEAS, sparkFires, type Idea, type Notice, type Spark,
 } from '../knowledge/Synthesis.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { activeWorkEvidenceAudit } from '../knowledge/WorkEvidenceAudit.ts';
 import { t } from '../../i18n/i18n.ts';
 import { GARMENT_WARMTH_PRIOR, techAppeal } from '../ai/Beliefs.ts';
 import { techWord } from '../knowledge/KnowledgeText.ts';
@@ -298,12 +299,18 @@ export class KnowledgeSystem {
       if (demonstrated !== null) {
         const key = demonstrated;
         const lesson = other.beliefs.get(key);
+        let copied = false;
         if (lesson) {
           const own = person.beliefs.get(key);
           if (!own || own.confidence < lesson.confidence) {
             person.beliefs.learn(key, lesson.value, 0.1 * lesson.confidence, 'seen', ctx.tick);
             telemetry.count('belief_seen_' + key.replace(':', '_'));
+            copied = true;
           }
+        }
+        if (activeWorkEvidenceAudit && key.startsWith('yield:')) {
+          activeWorkEvidenceAudit.recordExposure({ observer: person.id, actor: other.id,
+            key, beliefSource: lesson?.source ?? null, copied });
         }
       }
       // A visibly worn layer in winter is public evidence that people use it
