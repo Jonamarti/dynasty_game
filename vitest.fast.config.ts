@@ -9,6 +9,7 @@ export default defineConfig({
       'src/sim/__tests__/determinism.test.ts',
       'src/sim/__tests__/carry.test.ts',
       'src/sim/__tests__/m16-fractional-intake.test.ts',
+      'src/sim/__tests__/m16-159-recipient-feeding.test.ts',
       'src/sim/__tests__/m16-ground-pile-bounds.test.ts',
       'src/sim/__tests__/m16-pickup-mixed-capacity.test.ts',
       'src/sim/__tests__/m16-75-physical-stow.test.ts',
