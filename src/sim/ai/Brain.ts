@@ -103,7 +103,7 @@ import {
 import { drivePressures, urgencyCurve, type DrivePressures } from './Drives.ts';
 import { actionsForDrive, carriesEdibleFood, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
 import { purposeAppetite, sensitivity } from './Temperament.ts';
-import { appealOf, bestFoodFor, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';
+import { appealOf, bestFoodFor, bestFoodToFeed, cravings, hydrationOf, knowsPoisonous, VARIETY_WEIGHT } from '../core/Macros.ts';
 import type { ChildhoodConfig, MotivationConfig } from '../core/Config.ts';
 import { anchorOf, childRadius, reachOf, withinReach, type Anchor } from './Anchor.ts';
 import { cryOf, infantNeedingNursing } from './Nursing.ts';
@@ -1969,16 +1969,26 @@ export class Brain {
       const carriedNut = this.carriedNutrition(person);
       const roleOf = (other: Person) => other.needs.hunger >= CHILD_FEED_AT
         ? feederRole(person, other, ctx.childhood, ctx.peopleById, ctx.sightRadius) : null;
-      const ownChildren = carriedNut > 0 ? neighbours.filter(other => roleOf(other) === 'parent') : [];
+      // Scope this new gate to a refusal by the eater. A null carriedFood
+      // already meant an impossible offer before this fix; do not change
+      // those unrelated legacy decision opportunities here. The executor
+      // still refuses them. Reuse the donor's normal selection above, and
+      // rescan only if the recipient recognizes that food as poisonous.
+      const canFeed = (other: Person) => carriedFood === null ||
+        !knowsPoisonous(other, carriedFood) ||
+        bestFoodToFeed(person, other, ctx.motivation.cravings, ctx.motivation.beliefChoice) !== null;
+      const ownChildren = carriedNut > 0
+        ? neighbours.filter(other => roleOf(other) === 'parent' && canFeed(other)) : [];
       const bandChildren = ownChildren.length === 0 &&
         carriedNut - person.needs.hunger - DEPENDANT_RESERVE > 0
-        ? neighbours.filter(other => roleOf(other) === 'band') : [];
+        ? neighbours.filter(other => roleOf(other) === 'band' && canFeed(other)) : [];
       const spareFood = carriedNut - person.needs.hunger - GIVING_RESERVE;
       // M15 phase 20 (owner, 2026-09-30): somebody they care for, seen dying
       // of hunger, is fed from what they carry, reserve or none. After their
       // own children and before anybody else's.
       const starvingLoved = ownChildren.length === 0 && carriedNut > 0
-        ? neighbours.filter(other => starvingInCare(person, other, ctx.relationships, ctx.childhood)) : [];
+        ? neighbours.filter(other => starvingInCare(person, other, ctx.relationships, ctx.childhood) &&
+          canFeed(other)) : [];
 
       if (ownChildren.length > 0) {
         beneficiary = this.pickBest(ownChildren,
@@ -2010,7 +2020,12 @@ export class Brain {
         // And only ever to someone hungrier than you. Generosity that flows
         // uphill is just an infinite loop with good manners.
         const hungrier = neighbours.filter(other =>
-          !isNursling(other, ctx.childhood) && other.needs.hunger > person.needs.hunger + 15
+          !isNursling(other, ctx.childhood) && other.needs.hunger > person.needs.hunger + 15 &&
+          // Unnamed give uses the same direct-meal route for a child or
+          // starving loved one. Do not retry a refused meal as a gift.
+          (!(starvingInCare(person, other, ctx.relationships, ctx.childhood) ||
+            feederRole(person, other, ctx.childhood, ctx.peopleById, ctx.sightRadius) !== null) ||
+            canFeed(other))
         );
         beneficiary = this.pickBest(hungrier, other => {
           const regard = ctx.relationships.opinion(person.id, other.id);

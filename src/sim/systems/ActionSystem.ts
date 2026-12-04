@@ -76,7 +76,7 @@ import { telemetry } from '../core/Telemetry.ts';
 import { actionEnabled, type ModuleId } from '../core/SimulationModules.ts';
 import { exchangeLocalFood } from '../social/LocalBarter.ts';
 import { recordBlowVictimState } from '../social/ViolenceDiagnostics.ts';
-import { bestFoodFor, consumeFood, consumeFoodAtSource, knowsPoisonous } from '../core/Macros.ts';
+import { bestFoodFor, bestFoodToFeed, consumeFood, consumeFoodAtSource, knowsPoisonous } from '../core/Macros.ts';
 import { expectedFood } from '../ai/Beliefs.ts';
 import {
   TECH, awlFactor, axeFactor, buildFactor, calendarFactor, forageYieldFactor,
@@ -6160,7 +6160,12 @@ export class ActionSystem {
       return;
     }
 
-    const foodId = bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice);
+    // Re-evaluate the offer at delivery: the eater may have learned plant
+    // lore, or the acceptable stock may have changed on the way here.
+    // Ordinary physical handovers are not consumption.
+    const foodId = feedsDependentChild
+      ? bestFoodToFeed(person, other, ctx.motivation.cravings, ctx.motivation.beliefChoice)
+      : bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice);
     if (!foodId) {
       this.abandon(person, 'nothing_to_give', ctx);
       return;

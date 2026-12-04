@@ -84,10 +84,12 @@ export function appealOf(
 export function bestFoodFor(
   person: Person, varietyWeight = VARIETY_WEIGHT,
   cravingsEnabled = true, beliefsEnabled = true,
+  accepts?: (itemId: string) => boolean,
 ): string | null {
   let chosen: string | null = null;
   let best = 0;
   for (const [itemId] of person.inventory.entries()) {
+    if (accepts && !accepts(itemId)) continue;
     const appeal = appealOf(person, itemId, varietyWeight, cravingsEnabled, beliefsEnabled);
     // When two meals answer the same craving equally, spend the less durable
     // one first. Otherwise a preserved batch can sit behind an equal raw
@@ -101,6 +103,18 @@ export function bestFoodFor(
     }
   }
   return chosen;
+}
+
+/**
+ * Offer a direct meal from the giver's own preferred foods. The eater may
+ * refuse something they recognize as poisonous, even if the giver does not.
+ * This is a recipient-side acceptance constraint, not shared plant knowledge.
+ */
+export function bestFoodToFeed(
+  giver: Person, eater: Person, cravingsEnabled = true, beliefsEnabled = true,
+): string | null {
+  return bestFoodFor(giver, undefined, cravingsEnabled, beliefsEnabled,
+    itemId => !knowsPoisonous(eater, itemId));
 }
 
 /** A person's rolling diet, three fractions that always sum to 1. */
