@@ -59,7 +59,7 @@ import type { RNG } from '../core/RNG.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { animalBlow } from '../entities/AnimalAttack.ts';
 import { claimTransportAnimal } from '../core/TransportAnimals.ts';
-import { canTake, equipContainer, itemCapacityFor, pickupRefusal, reconcileCarry, reconcileGarmentEquipment, stow } from '../core/Carry.ts';
+import { canTake, equipContainer, itemCapacityFor, pickupRefusal, reconcileCarry, reconcileGarmentEquipment, withdrawStock } from '../core/Carry.ts';
 import {
   changeGarment, equipFor as fitToolForAction, equipItemInSlot, manualEquipRefusal,
   manualEquipSlot, manualUnequipRefusal, manualUnequipSlot, unequipItemFromSlot,
@@ -3262,11 +3262,8 @@ export class ActionSystem {
         ));
         const available = itemId === 'meat' ? availableDraftHeads(store, ctx.peopleById, ctx.buildingsById) : count;
         const amount = Math.min(6, count, available, room);
-        const got = ITEMS[itemId]?.garment
-          ? store.store.transferTo(person.inventory, itemId, amount)
-          : store.store.remove(itemId, amount);
+        const got = withdrawStock(person, ctx.carry, store.store, itemId, amount);
         if (got > 0) {
-          if (!ITEMS[itemId]?.garment) stow(person, ctx.carry, itemId, got);
           person.handled.set(itemId, ctx.tick);
           shared += got;
         }
@@ -3306,12 +3303,13 @@ export class ActionSystem {
       return;
     }
     const quantity = Math.min(amount, room, available);
-    const taken = ITEMS[itemId]?.garment
-      ? store.store.transferTo(person.inventory, itemId, quantity)
-      : store.store.remove(itemId, quantity);
-    if (!ITEMS[itemId]?.garment) stow(person, ctx.carry, itemId, taken);
+    const taken = withdrawStock(person, ctx.carry, store.store, itemId, quantity);
+    if (taken <= 0) {
+      this.abandon(person, 'hands_full', ctx);
+      return;
+    }
     // M15 phase 11b: taking something off a shelf is handling it.
-    if (taken > 0) person.handled.set(itemId, ctx.tick);
+    person.handled.set(itemId, ctx.tick);
     telemetry.count('withdrawn', taken);
     // Counted apart from an ordinary withdrawal because it answers a different
     // question. A trap that fills and is never emptied stops catching, and from

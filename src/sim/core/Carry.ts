@@ -1,5 +1,5 @@
 /** M15 phase 11: hands and the containers that turn hands into carrying. */
-import { ITEMS, type GarmentUnit, type ItemClass } from '../entities/Item.ts';
+import { ITEMS, type GarmentUnit, type ItemClass, type Inventory } from '../entities/Item.ts';
 import { GARMENT_SLOTS } from '../entities/Equipment.ts';
 import type { Person } from '../entities/Person.ts';
 import { handfulsOnly } from '../entities/Pregnancy.ts';
@@ -96,9 +96,17 @@ export function equipContainer(person: Person, itemId: string, count = 1): boole
   return true;
 }
 
+/** Room for an unfitted load. Preserve the existing legacy stow cap. */
+function remainingStowRoom(person: Person, config: CarryConfig, itemId: string): number {
+  return Math.max(0, config.legacyPack
+    ? person.carryCapacity - person.carrying
+    : Math.min(capacityFor(person, config) - person.carrying,
+      itemCapacityFor(person, config, itemId) - person.inventory.count(itemId)));
+}
+
 /** Add only what fits and return the amount accepted. */
 export function stow(person: Person, config: CarryConfig, itemId: string, n: number): number {
-  if (n <= 0) return 0;
+  if (!Number.isFinite(n) || n <= 0) return 0;
   // Garments and containers are whole physical objects. Only accepted items
   // may leave equipment fitted; divisible-stack accounting is independent.
   const def = ITEMS[itemId];
@@ -125,16 +133,29 @@ export function stow(person: Person, config: CarryConfig, itemId: string, n: num
     }
     return accepted;
   }
-  if (config.legacyPack) {
-    const accepted = Math.min(n, Math.max(0, person.carryCapacity - person.carrying));
-    if (accepted) person.inventory.add(itemId, accepted);
-    return accepted;
-  }
-  equipContainer(person, itemId);
-  let accepted = 0;
-  while (accepted < n && canTake(person, config, itemId, 1)) accepted++;
-  if (accepted) person.inventory.add(itemId, accepted);
+  const accepted = Math.min(n, remainingStowRoom(person, config, itemId));
+  if (accepted > 0) person.inventory.add(itemId, accepted);
   return accepted;
+}
+
+/**
+ * Withdraw only the stock that can physically arrive in the pack.
+ * The caller bounds offered stock by the existing shelf/pen policy, including
+ * legacy capacity and draft reservations. Never debit a batch and then stow
+ * its accepted subset: rejected units stay at their origin. Garment transfers
+ * keep unit identity and condition. A container is fitted only after receipt.
+ */
+export function withdrawStock(
+  person: Person, config: CarryConfig, source: Inventory, itemId: string, offered: number,
+): number {
+  if (!Number.isFinite(offered) || offered <= 0) return 0;
+  const def = ITEMS[itemId];
+  const amount = Math.min(offered, source.count(itemId), remainingStowRoom(person, config, itemId));
+  const quantity = def?.garment || def?.container ? Math.floor(amount) : amount;
+  if (quantity <= 0) return 0;
+  const moved = source.transferTo(person.inventory, itemId, quantity);
+  if (moved > 0 && !config.legacyPack && def?.container) equipContainer(person, itemId);
+  return moved;
 }
 
 /** Sledges extend a load but slow the carrier by their configured drag factor. */
