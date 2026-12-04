@@ -1,0 +1,83 @@
+name: M16 #140 division of labour discovery funnel
+on:
+  push:
+    branches:
+      - 'experiment/m16-hunt-poison-route-20261203'
+    paths:
+      - 'tools/m16-labour-discovery-*.ts'
+      - 'tools/m16-labour-discovery-*.mjs'
+      - '.github/workflows/m16-labour-discovery.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.arm == 'control' && 'f44364bee0975ffc0951ea10d70e167e045664fa' || 'd0ffd6e121a5a5d359cceb762d8dacbd0c493777' }}
+          path: arm
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 16f85074a14da94080bc91151ab70c2c9b70288c
+          path: audit
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify the two pinned engine revisions and the diagnostic overlay
+        env:
+          EXPECTED: ${{ matrix.arm == 'control' && 'f44364bee0975ffc0951ea10d70e167e045664fa' || 'd0ffd6e121a5a5d359cceb762d8dacbd0c493777' }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "$EXPECTED"
+          test "$(git -C audit rev-parse HEAD)" = "16f85074a14da94080bc91151ab70c2c9b70288c"
+          test "$(git -C arm hash-object src/sim/systems/KnowledgeSystem.ts)" = "bd21c618184c30f77fd89c8b3ee0e9076182b7f9"
+          test "$(git -C arm hash-object src/sim/knowledge/ResearchLifecycle.ts)" = "e00c5bbf58ee40951d796cffc0a76c4bed4e4b73"
+          test "$(git -C arm hash-object src/sim/knowledge/Tech.ts)" = "dd9eb229f26b730f8f67233d672378fb9a4e85c8"
+          test "$(git -C arm hash-object tools/simcheck.ts)" = "35fb738e78cfe6486fddfdd2731854d753d4b740"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Apply only the identical diagnostic files and run historical shard
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          cp audit/src/sim/systems/KnowledgeSystem.ts arm/src/sim/systems/
+          cp audit/src/sim/knowledge/ResearchLifecycle.ts audit/src/sim/knowledge/DiscoveryAudit.ts arm/src/sim/knowledge/
+          cp tools/m16-labour-discovery-report.ts arm/tools/
+          cd arm
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-labour-discovery-report.ts | tee labour-discovery.log
+          test "$(git diff --name-only)" = "$(printf '%s\n' src/sim/knowledge/ResearchLifecycle.ts src/sim/systems/KnowledgeSystem.ts)"
+          cmp src/sim/systems/KnowledgeSystem.ts ../audit/src/sim/systems/KnowledgeSystem.ts
+          cmp src/sim/knowledge/ResearchLifecycle.ts ../audit/src/sim/knowledge/ResearchLifecycle.ts
+          cmp src/sim/knowledge/DiscoveryAudit.ts ../audit/src/sim/knowledge/DiscoveryAudit.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}
+          path: |
+            arm/labour-discovery.json
+            arm/labour-discovery.log
+          if-no-files-found: warn
+  compare:
+    needs: evidence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-labour-discovery-compare.mjs
