@@ -31,6 +31,10 @@ export const NURSING_THIRST_RELIEF = 100;
  * person lasts — which is why wet nursing matters.
  */
 export function nurslingHungerFactor(feedsPerDay: number, ticksPerDay: number, hungerRate: number): number {
+  // Zero basal hunger drift is a supported laboratory ablation, including
+  // infants. Do not divide by zero: NeedsSystem would multiply Infinity by
+  // zero and write NaN into the person. Keep the positive-rate formula intact.
+  if (hungerRate === 0) return 0;
   // The feed itself is part of the cycle: hunger climbs from the end of one
   // feed to the cry, and the next feed takes `NURSE_TICKS` more. Leaving it
   // out measured three feeds a day, not four.
