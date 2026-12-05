@@ -49,6 +49,7 @@ jobs:
           import assert from 'node:assert/strict';
           import {readFileSync,writeFileSync} from 'node:fs';
           const expected=[
+            ['keeps the zero-drift fixture finite independently of second-device selection','passed','passed'],
             ['starts the feasible second device through the real scorer and executor','failed','passed'],
             ['keeps the existing first feasible opportunity when both devices have supplies','passed','passed'],
             ['does not offer an impossible prototype when neither device has supplies','passed','passed'],
@@ -62,6 +63,9 @@ jobs:
             return new Map(rows.map(t=>[t.title,t]));
           };
           const control=read('control'),candidate=read('candidate');
+          for (const [arm, rows] of [['control',control],['candidate',candidate]]) {
+            for(const row of rows.values()) console.log('PROTOTYPE_TEST '+JSON.stringify({arm,title:row.title,status:row.status,failures:row.failureMessages}));
+          }
           const results=[];
           for(const [title,red,green] of expected){
             const c=control.get(title),g=candidate.get(title);
