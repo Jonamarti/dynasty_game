@@ -218,6 +218,12 @@
 - Move the existing construction proposal, sponsor ranking, stale-site bookkeeping and siting algorithms (including defensive ditch and canal) from BandSystem into BandConstructionPlanner. Keep the daily call order, exact planning interval, RNG instance/draw order, thresholds, placement callbacks and telemetry unchanged. The chief and site-progress maps remain owned by BandSystem; the planner receives explicit narrow inputs. No new persisted state or module switch. Defensive and chief dependencies remain explicit until later slices.
 - Independent mechanical refactor on `f5f4ed4a`; no alpha version bump or baseline changes. Full existing construction/earthwork/shelter tests, matrix, pinned fingerprints and CI required; not yet run locally. Reconcile with #96 before integration.
 
+## 2026-12-02 — M16 — avance de referencia de matriz con revisión explícita
+
+- La #92 ya conserva las mediciones clasificadas. Se separa la historia M16 inmutable del comparador activo y se añade un registro de revisiones acumulativo. Ningún estado de referencia cambia en esta PR.
+- El nuevo contrato verifica la base y el código exactos, cobertura completa, digests, cada transición adversa y las mediciones reproducidas. Bloquea regresiones de integridad, capacidad controlada, rendimiento y violaciones de reglas condicionales; exige cobertura controlada alternativa para N/A. La revisión humana sigue siendo imprescindible.
+- Pruebas focales del contrato; determinismo, resto de CI y reglas del juego sin cambios. No modifica `fixtures/switches-off.json`. Véase [política](qa/m16-mechanism-first-verification.md).
+
 ## 2026-12-01 — M16 — clasificación diagnóstica de CI (sin cambio de gameplay)
 
 - 49 escenarios, 169 IDs y 4.354 instancias de la referencia histórica clasificados explícitamente: integridad, capacidad controlada/condicional, interacciones, emergencia y rendimiento.

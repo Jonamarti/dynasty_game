@@ -34,8 +34,10 @@ Then follow the **phase protocol** (section 4) to the letter.
 Owner clarification (2026-12-01): prioritize correct basic mechanics and preserve
 seeded deterministic replay; defer added decision randomness and demographic
 balancing. See [mechanism-first verification](../qa/m16-mechanism-first-verification.md)
-for the shadow classification of matrix evidence and proposed acceptance policy.
-This tooling does not supersede R13, R21, R22 or existing CI gates.
+for matrix classification and the reviewed-reference contract. This tooling
+keeps R13, R21, R22 and existing full CI gates. R21 reference advancement must
+use one complete run, the exact tested code, a frozen history and an individually
+reviewed explanation of every worsening transition; no blanket exemptions.
 
 All features working, with algorithms still to be tuned. **Still alpha**
 (`0.16.x-alpha`). Never write "beta" anywhere; if you think the game is ready
