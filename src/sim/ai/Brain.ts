@@ -19,6 +19,7 @@
 import type { Person } from '../entities/Person.ts';
 import { activeDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 import type { ResearchSelection } from '../knowledge/ResearchAttentionAudit.ts';
+import { localSupplyProbe } from '../knowledge/ResearchSupplyAudit.ts';
 import { cannotRun, needsTending, poisonGrade } from '../entities/Body.ts';
 import { RESOURCE_KINDS, type ResourceNode } from '../entities/ResourceNode.ts';
 import { isBuried, SNOW_BURY_AT } from '../core/Snow.ts';
@@ -913,7 +914,19 @@ export class Brain {
     const pressures = lastDrives.get(person.id);
     let decisionPool = pool;
     const observeResearchDecision = (action: string | null) => {
-      if (attention && selection) attention.observeDecision(person, selection, scores, pool, decisionPool, action);
+      if (attention && selection) {
+        attention.observeDecision(person, selection, scores, pool, decisionPool, action);
+        // Observe actual choices only, before setup changes targets. A matching
+        // material errand is an incidental match, not inferred research intent.
+        activeDiscoveryAudit?.researchSupply.observeDecision(person, () => localSupplyProbe(
+          person, ctx, !pressedByNeed(person, ctx.needs.workLimits),
+          action === 'gather' || action === 'gather_for_site' ? found.matNode?.itemId ?? null :
+          action === 'forage' ? found.foodNode?.itemId ?? null :
+          action === 'pickup' ? found.pickupItem :
+          action === 'take' ? found.takeItemId :
+          action === 'cut_grass' && found.grassSpot ? 'thatch' : null,
+        ));
+      }
     };
     let preferredDrive: CommitmentDrive | null = null;
     const saveCommitment = (action: string) => {
