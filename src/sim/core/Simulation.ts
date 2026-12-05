@@ -6131,6 +6131,7 @@ export class Simulation {
       rng: this.aiRng,
       choiceRng: this.choiceRng,
       choiceSpread: this.config.ai.choiceSpread,
+      researchMaterialGather: this.config.ai.researchMaterialGather,
       commitmentEntryPressure: this.config.ai.commitmentEntryPressure,
       commitmentBreakMargin: this.config.ai.commitmentBreakMargin,
       commitmentTieMargin: this.config.ai.commitmentTieMargin,
