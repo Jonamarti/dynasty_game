@@ -34,6 +34,7 @@ export default defineConfig({
       'src/sim/__tests__/person-action-observer.test.ts',
       'src/sim/__tests__/work-evidence-audit.test.ts',
       'src/sim/__tests__/m16-felling-yield-evidence.test.ts',
+      'src/sim/__tests__/m16-prototype-selection.test.ts',
       'src/sim/__tests__/raid-capture-scoring.test.ts',
       'src/sim/__tests__/story-transmission.test.ts',
       'src/sim/__tests__/serf-institution.test.ts',
