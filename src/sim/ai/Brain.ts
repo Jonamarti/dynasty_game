@@ -101,14 +101,14 @@ import {
   ownPeopleLicence, tailLicence, conscienceBrake, strangerBrake, mischiefChild, CORRECT,
 } from '../social/Restraint.ts';
 import { drivePressures, urgencyCurve, type DrivePressures } from './Drives.ts';
-import { actionsForDrive, carriesEdibleFood, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
+import { actionsForDrive, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
 import { purposeAppetite, sensitivity } from './Temperament.ts';
 import { appealOf, bestFoodFor, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';
 import type { ChildhoodConfig, MotivationConfig } from '../core/Config.ts';
 import { anchorOf, childRadius, reachOf, withinReach, type Anchor } from './Anchor.ts';
 import { cryOf, infantNeedingNursing } from './Nursing.ts';
 import type { PlaceRecord } from '../social/PlaceMemory.ts';
-import { CHILD_FEED_AT, feederRole, starvingInCare } from './Feeding.ts';
+import { acceptableRationNutrition, CHILD_FEED_AT, feederRole, starvingInCare } from './Feeding.ts';
 import { canDressSelf, canForage, canHunt, isNursling } from '../entities/LifeStage.ts';
 import { HEAVY_ACTIONS, trimesterOf } from '../entities/Pregnancy.ts';
 import { expectationRatio, garmentWarmthGain, techAppeal } from './Beliefs.ts';
@@ -276,6 +276,8 @@ interface FoundTargets {
   explorePoint: { x: number; y: number } | null;
   waterExplorePoint: { x: number; y: number } | null;
   bringFoodPoint: { x: number; y: number } | null;
+  /** Donor's own acceptable food, not the recipient's private knowledge. */
+  careRationAvailable: boolean;
   foodNode: ResourceNode | null;
   pickupPile: ItemPile | null;
   pickupItem: string | null;
@@ -423,7 +425,7 @@ export function toolOpportunityScore(
 
 
 
-function actionAnswersDrive(drive: CommitmentDrive, action: string, found: FoundTargets, ctx: BrainContext, person: Person): boolean {
+function actionAnswersDrive(drive: CommitmentDrive, action: string, found: FoundTargets, ctx: BrainContext, _person: Person): boolean {
   switch (drive) {
     case 'hunger':
       if (action === 'eat') return found.foodToEat !== null && (ITEMS[found.foodToEat]?.nutrition ?? 0) > 0;
@@ -435,8 +437,8 @@ function actionAnswersDrive(drive: CommitmentDrive, action: string, found: Found
       if (action === 'store') return found.pantryUnload && found.storeTarget !== null && found.storeItemId !== null;
       if (action === 'pickup') return found.pickupPile !== null && found.pickupItem !== null &&
         (ITEMS[found.pickupItem]?.nutrition ?? 0) > 0;
-      if (action === 'bring_food') return found.bringFoodPoint !== null && carriesEdibleFood(person);
-      if (action === 'feed' || action === 'give') return found.beneficiary !== null && carriesEdibleFood(person);
+      if (action === 'bring_food') return found.bringFoodPoint !== null && found.careRationAvailable;
+      if (action === 'feed' || action === 'give') return found.beneficiary !== null && found.careRationAvailable;
       return false;
     case 'thirst':
       if (action === 'drink') return found.water !== null;
@@ -464,10 +466,10 @@ function actionAnswersDrive(drive: CommitmentDrive, action: string, found: Found
   }
 }
 
-function protectedNeedAction(action: string, found: FoundTargets, person: Person): boolean {
+function protectedNeedAction(action: string, found: FoundTargets): boolean {
   return (action === 'nurse' && found.nursingChild !== null) ||
-    ((action === 'feed' || action === 'give') && found.beneficiary !== null && carriesEdibleFood(person)) ||
-    (action === 'bring_food' && found.bringFoodPoint !== null && carriesEdibleFood(person)) ||
+    ((action === 'feed' || action === 'give') && found.beneficiary !== null && found.careRationAvailable) ||
+    (action === 'bring_food' && found.bringFoodPoint !== null && found.careRationAvailable) ||
     (action === 'answer_call' && found.helpCallerTarget !== null) ||
     (action === 'flee' && found.fleePoint !== null) ||
     (action === 'attack' && found.foe !== null);
@@ -926,7 +928,7 @@ export class Brain {
       // hunger, so ordinary company pressure cannot turn them back mid-trip.
       const careHunger = action === 'bring_food' ? ctx.starvingSeen?.(person)?.hunger ?? null
         : (action === 'feed' || action === 'give') ? found.beneficiary?.needs.hunger ?? null : null;
-      if (careHunger !== null && carriesEdibleFood(person)) {
+      if (careHunger !== null && found.careRationAvailable) {
         drive = null;
         baselinePressure = Math.max(baselinePressure, urgencyCurve(careHunger));
       }
@@ -945,7 +947,7 @@ export class Brain {
         if (!drive) break;
         const candidates = pool.filter(row =>
           (actionsForDrive(drive).includes(row.id) && actionAnswersDrive(drive, row.id, found, ctx, person)) ||
-          protectedNeedAction(row.id, found, person));
+          protectedNeedAction(row.id, found));
         if (candidates.length) {
           decisionPool = candidates;
           preferredDrive = drive;
@@ -1118,6 +1120,11 @@ export class Brain {
     // choice in `bestFoodFor()` before `doEat` ever got a target.
     const carriedFood = bestFoodFor(person, undefined,
       ctx.motivation.cravings, ctx.motivation.beliefChoice);
+    // Food for care is the part of the pack the donor would actually offer.
+    // Keep nominal nutrition for the existing trade, storage and other readers.
+    const careNutrition = carriedFood === null ? 0 : acceptableRationNutrition(person,
+      ctx.motivation.cravings, ctx.motivation.beliefChoice);
+    const careRationAvailable = careNutrition > 0;
     const winterReserveFood = this.winterReserveFood(person, ctx);
     let hydratingFood: string | null = null;
     let hydration = 0;
@@ -1337,7 +1344,7 @@ export class Brain {
       person.needs.hunger < ctx.eatAtSourceAt;
     const carriedNutritionForFood = this.carriedNutrition(person);
     const dependentHunger = ctx.dependentHunger(person);
-    const familyFoodDrive = carriedNutritionForFood <
+    const familyFoodDrive = careNutrition <
       person.needs.hunger + dependentHunger + DEPENDANT_RESERVE
       ? urgencyCurve(dependentHunger) : 0;
     if (foodNode && !foodBlockedByLoad) {
@@ -1639,7 +1646,7 @@ export class Brain {
     let bringFoodPoint: { x: number; y: number } | null = null;
     const starvingSeen = ctx.starvingSeen?.(person) ?? null;
     if (starvingSeen && !neighbours.some(other => other.id === starvingSeen.id) &&
-        this.carriedNutrition(person) > 0) {
+        careRationAvailable) {
       bringFoodPoint = { x: starvingSeen.x, y: starvingSeen.y };
       add('bring_food', (BRING_FOOD + (starvingSeen.hunger / 100) * 1.4)
         * this.proximityBonus(person, bringFoodPoint, ctx.sightRadius * 3));
@@ -1966,7 +1973,7 @@ export class Brain {
       // their own `eat` (at most 3.2 plus the variety term), so the child eats
       // before they do. A bandmate feeds a small child found hungry with no
       // parent in sight, from what they can spare; see `feederRole`.
-      const carriedNut = this.carriedNutrition(person);
+      const carriedNut = careNutrition;
       const roleOf = (other: Person) => other.needs.hunger >= CHILD_FEED_AT
         ? feederRole(person, other, ctx.childhood, ctx.peopleById, ctx.sightRadius) : null;
       const ownChildren = carriedNut > 0 ? neighbours.filter(other => roleOf(other) === 'parent') : [];
@@ -4283,7 +4290,7 @@ export class Brain {
     return {
       scores,
       found: {
-        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
+        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, careRationAvailable, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
         site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
