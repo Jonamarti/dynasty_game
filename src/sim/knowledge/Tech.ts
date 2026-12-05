@@ -2875,6 +2875,34 @@ export function answerPressure(person: Person, tech: Tech): number {
   return Math.max(0, ...(TECH[tech].answers ?? []).map(drive => person.chronic[drive] ?? 0));
 }
 
+/** The first device ready by insight and actually buildable from the worker's own pack. */
+export function prototypeMaterialsReady(person: Person, idea: Idea): boolean {
+  return Object.entries(TECH[idea.tech].prototype)
+    .every(([itemId, count]) => person.inventory.count(itemId) >= count);
+}
+
+/**
+ * Prefer the first feasible device, retaining the first insight-ready
+ * device as a refusal target if none is feasible. A named target must
+ * never silently switch. Legacy in-flight actions without a saved target
+ * keep the original first-candidate selection for that unfinished timer.
+ */
+export function prototypeIdea(person: Person, namedTech: string | null = null,
+  preferReady = true): Idea | null {
+  let first: Idea | null = null;
+  for (const idea of person.ideas) {
+    if (idea.stage !== 'researching' || idea.insight < PROTOTYPE_AT ||
+        TECH[idea.tech].kind !== 'device') continue;
+    if (namedTech !== null) {
+      if (idea.tech === namedTech) return idea;
+      continue;
+    }
+    first ??= idea;
+    if (!preferReady || prototypeMaterialsReady(person, idea)) return idea;
+  }
+  return first;
+}
+
 /** Picks the unfinished idea that answers the strongest chronic motive. */
 export function workableIdea(person: Person, namedTech: string | null = null): Idea | null {
   if (namedTech !== null) {
