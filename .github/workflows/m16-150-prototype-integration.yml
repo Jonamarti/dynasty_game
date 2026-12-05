@@ -1,0 +1,94 @@
+name: M16 150 real prototype integration proof
+on:
+  push:
+    branches:
+      - experiment/m16-150-prototype-integration-proof-20261205
+    paths:
+      - .github/workflows/m16-150-prototype-integration.yml
+      - src/sim/__tests__/m16-150-prototype-integration.test.ts
+permissions:
+  contents: read
+jobs:
+  red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 14ca815b58ff4e870aa5068c68c36f4a9b1b8b27
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5495e4788f776310ca1dd9d2232b62d154063bda
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify exact original revisions and run identical integration fixtures
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          test "$(git -C candidate rev-parse HEAD)" = "5495e4788f776310ca1dd9d2232b62d154063bda"
+          for arm in control candidate; do
+            cp src/sim/__tests__/m16-150-prototype-integration.test.ts "$arm/src/sim/__tests__/"
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+            set +e
+            (cd "$arm" && ./node_modules/.bin/vitest run src/sim/__tests__/m16-150-prototype-integration.test.ts --maxWorkers=1 --reporter=json --outputFile=../"$arm".json) > "$arm.log" 2>&1
+            rc=$?
+            set -e
+            cat "$arm.log"
+            echo "$rc" > "$arm.exit"
+          done
+      - name: Require exact negative and positive controls
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const expected=[
+            ['starts the feasible second device through the real scorer and executor','failed','passed'],
+            ['keeps the existing first feasible opportunity when both devices have supplies','passed','passed'],
+            ['does not offer an impossible prototype when neither device has supplies','passed','passed'],
+            ['finishes the same second device after same-build save/load and newly available first materials','failed','passed'],
+          ];
+          const read=arm=>{
+            const j=JSON.parse(readFileSync(arm+'.json','utf8'));
+            assert.equal(j.testResults.length,1);
+            const rows=j.testResults[0].assertionResults;
+            assert.equal(rows.length,expected.length);
+            return new Map(rows.map(t=>[t.title,t]));
+          };
+          const control=read('control'),candidate=read('candidate');
+          const results=[];
+          for(const [title,red,green] of expected){
+            const c=control.get(title),g=candidate.get(title);
+            assert(c&&g,'test missing: '+title);
+            assert.equal(c.status,red,'control: '+title);
+            assert.equal(g.status,green,'candidate: '+title);
+            if(red==='failed') {
+              assert((c.failureMessages??[]).some(s=>s.includes('prototype')&&s.includes('null')),
+                'negative must fail at the missing prototype decision, not an unrelated exception');
+            }
+            results.push({title,control:c.status,candidate:g.status});
+            console.log('PROTOTYPE_PROOF '+JSON.stringify(results.at(-1)));
+          }
+          assert.notEqual(Number(readFileSync('control.exit','utf8').trim()),0);
+          assert.equal(Number(readFileSync('candidate.exit','utf8').trim()),0);
+          writeFileSync('prototype-integration-proof.json',JSON.stringify(results,null,2)+'\n');
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prototype-integration-proof
+          path: |
+            control.json
+            candidate.json
+            control.log
+            candidate.log
+            control.exit
+            candidate.exit
+            prototype-integration-proof.json
+          if-no-files-found: warn
