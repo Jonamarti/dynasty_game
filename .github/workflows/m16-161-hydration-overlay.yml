@@ -1,0 +1,198 @@
+name: M16 161 isolated hydration overlay proof
+on:
+  push:
+    branches:
+      - experiment/m16-161-hydration-overlay-20261205
+    paths:
+      - .github/workflows/m16-161-hydration-overlay.yml
+permissions:
+  contents: read
+jobs:
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, candidate]
+        mode: [clean, observed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7c6a367d32faa612aa2e24a16354f15cb3a47cec
+          path: arm
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82d7264ca5f037779bdf270ed88381534165b223
+          path: fix
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7c2370369cfacf869e4da70a947464d3b7bf4b09
+          path: care
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Pin control and apply verified overlays
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "7c6a367d32faa612aa2e24a16354f15cb3a47cec"
+          test "$(git -C fix rev-parse HEAD)" = "82d7264ca5f037779bdf270ed88381534165b223"
+          test "$(git -C fix rev-parse HEAD^)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          test "$(git -C care rev-parse HEAD)" = "7c2370369cfacf869e4da70a947464d3b7bf4b09"
+          test "$(git -C care rev-parse HEAD^)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          git -C fix diff HEAD^ HEAD -- src/sim/core/Macros.ts src/sim/systems/ActionSystem.ts > feeding.patch
+          git -C arm apply --check ../feeding.patch
+          git -C arm apply ../feeding.patch
+          git -C care diff HEAD^ HEAD -- src/sim/ai/Brain.ts src/sim/ai/Feeding.ts src/sim/core/Simulation.ts src/sim/systems/ActionSystem.ts > care.patch
+          git -C arm apply --check ../care.patch
+          git -C arm apply ../care.patch
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Isolate the two #87 hydration hunks
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+        run: |
+          if [ "$TRACE_ARM" = candidate ]; then
+            node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const path='arm/src/sim/ai/Brain.ts';
+          let s=readFileSync(path,'utf8');
+          function replaceOnce(a,b){
+            assert.equal(s.split(a).length,2,'missing or ambiguous hydration anchor');
+            s=s.replace(a,b);
+          }
+          replaceOnce("import { appealOf, bestFoodFor, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';",
+                      "import { appealOf, bestFoodFor, cravings, hydrationOf, knowsPoisonous, VARIETY_WEIGHT } from '../core/Macros.ts';");
+          replaceOnce("      const candidate = count > 0 ? hydrationOf(itemId, ctx.world.waterKind !== undefined) : 0;",
+                      "      // Thirst may change food preference, but not the actor's plant knowledge.\n      const candidate = count > 0 && !knowsPoisonous(person, itemId)\n        ? hydrationOf(itemId, ctx.world.waterKind !== undefined) : 0;");
+          writeFileSync(path,s);
+          JS
+          fi
+      - name: Replay real historical shard with optional observations
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+          TRACE_MODE: ${{ matrix.mode }}
+        run: |
+          cp tools/m16-161-care-route.ts arm/tools/
+          cp tools/m16-161-care-observer.mjs arm/tools/
+          if [ "$TRACE_MODE" = observed ]; then
+            (cd arm && node tools/m16-161-care-observer.mjs)
+            node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const path='arm/src/sim/ai/Brain.ts';
+          let s=readFileSync(path,'utf8');
+          function insertAfter(a,b){
+            assert.equal(s.split(a).length,2,'missing or ambiguous observation anchor');
+            s=s.replace(a,a+'\n'+b);
+          }
+          insertAfter("      ? hydratingFood : winterReserveFood ?? carriedFood;",[
+            "    if ((person.knownTech.has('plant_lore') && foodToEat === 'toxic_berries') ||",
+            "        (person.id === 28 && Math.abs(ctx.time.tick - 21689) <= 30) ||",
+            "        (person.id === 5 && Math.abs(ctx.time.tick - 12755) <= 30)) {",
+            "      console.log('HYDRATION_SCORE '+JSON.stringify({tick:ctx.time.tick, actorId:person.id,",
+            "        knows:person.knownTech.has('plant_lore'), hunger, thirst, hungerRaw:person.needs.hunger,",
+            "        thirstRaw:person.needs.thirst, carriedFood, hydratingFood, winterReserveFood, foodToEat,",
+            "        priorAction:person.action, priorTarget:person.targetItemId, ordered:person.order!==null}));",
+            "    }",
+          ].join('\n'));
+          insertAfter("      if (answeringAssailant) recordUnderAttackDecision(action);",[
+            "      if (action === 'eat' && ((person.knownTech.has('plant_lore') && person.targetItemId === 'toxic_berries') ||",
+            "          (person.id === 28 && Math.abs(ctx.time.tick - 21689) <= 30) ||",
+            "          (person.id === 5 && Math.abs(ctx.time.tick - 12755) <= 30))) {",
+            "        console.log('HYDRATION_CHOICE '+JSON.stringify({tick:ctx.time.tick,actorId:person.id,",
+            "          knows:person.knownTech.has('plant_lore'),action,targetItemId:person.targetItemId,",
+            "          ordered:person.order!==null}));",
+            "      }",
+          ].join('\n'));
+          writeFileSync(path,s);
+          JS
+          fi
+          cd arm
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-161-care-route.ts | tee poison-route.log
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}-${{ matrix.mode }}
+          path: |
+            arm/poison-route-report.json
+            arm/poison-route.log
+          if-no-files-found: warn
+  compare:
+    needs: trace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - name: Verify unchanged observation and exact control
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const names=['century','millers'];
+          const expected={century:'b69fc27e7862697727f3b26db8373acf0c5c1cac5af2f650e85647a90a07aa6a',millers:'fa58f6f8797e7da1c73d3e05a041ef9b896710726c8330827f75b5fbf6f199fc'};
+          const expectedWise={century:2,millers:1};
+          const read=(arm,mode)=>JSON.parse(readFileSync('evidence/'+arm+'-'+mode+'/poison-route-report.json','utf8'));
+          const records=[];
+          for(const arm of ['control','candidate']){
+            const clean=read(arm,'clean'), observed=read(arm,'observed');
+            assert.deepEqual(clean.map(r=>r.summary.scenario),names);
+            assert.deepEqual(observed.map(r=>r.summary.scenario),names);
+            const byName=new Map(names.map(name=>[name,{scores:[],choices:[],poison:[],care:[],encounters:[]}]));
+            let scenario='';
+            for(const line of readFileSync('evidence/'+arm+'-observed/poison-route.log','utf8').split(/\r?\n/)){
+              if(line.startsWith('TRACE_SCENARIO '))scenario=line.slice('TRACE_SCENARIO '.length);
+              if(!byName.has(scenario))continue;
+              for(const [prefix,key] of [['HYDRATION_SCORE ','scores'],['HYDRATION_CHOICE ','choices'],['KNOWN_POISON_ROUTE ','poison'],['CARE_CHOICE ','care'],['CARE_ENCOUNTER ','encounters']]){
+                if(line.startsWith(prefix))byName.get(scenario)[key].push(JSON.parse(line.slice(prefix.length)));
+              }
+            }
+            for(const name of names){
+              const c=clean.find(r=>r.summary.scenario===name).summary;
+              const o=observed.find(r=>r.summary.scenario===name).summary;
+              assert.equal(c.arm,arm);assert.equal(o.arm,arm);
+              assert.equal(c.mode,'clean');assert.equal(o.mode,'observed');
+              assert.equal(c.reportSha256,o.reportSha256,arm+'/'+name+' observer parity');
+              if(arm==='control'){
+                assert.equal(c.reportSha256,expected[name],'control must reproduce #88+#160+#162');
+                assert.equal(c.wise,expectedWise[name]);
+              }
+              const {scores,choices,poison,care,encounters}=byName.get(name);
+              assert.equal(poison.length,c.wise,'every known poison event must be traced');
+              assert(poison.every(p=>p.amount>0));
+              const intakes=poison.map(p=>({intake:p,
+                nearbyScores:scores.filter(s=>s.actorId===p.actorId&&s.tick<=p.tick&&s.tick>=p.tick-30).slice(-10),
+                nearbyActualChoices:choices.filter(s=>s.actorId===p.actorId&&s.tick<=p.tick&&s.tick>=p.tick-30).slice(-10)}));
+              const result={arm,scenario:name,summary:c,careChoices:care.length,
+                falseCareChoices:care.filter(p=>!p.accepts).length,
+                encounters:encounters.length,noRation:encounters.filter(p=>p.chosen===null).length,
+                directPoisonMeals:poison.filter(p=>p.stack.some(s=>s.includes('ActionSystem.doGive'))).length,
+                selfPoisonMeals:poison.filter(p=>p.stack.some(s=>s.includes('ActionSystem.doEat'))).length,
+                intakes};
+              records.push(result);
+              console.log('HYDRATION_OVERLAY '+JSON.stringify(result));
+            }
+          }
+          writeFileSync('hydration-overlay-proof.json',JSON.stringify(records,null,2)+'\n');
+          console.log('Normalized-report parity and exact #88+#160+#162 control verified. No prescribed improvement, new reference, merge or production workflow change.');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hydration-overlay-proof
+          path: hydration-overlay-proof.json
