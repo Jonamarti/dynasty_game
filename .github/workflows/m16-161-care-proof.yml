@@ -1,0 +1,157 @@
+name: M16 161 donor-acceptable care ration proof
+on:
+  push:
+    branches:
+      - 'experiment/m16-161-care-rations-proof-20261205'
+    paths:
+      - '.github/workflows/m16-161-care-proof.yml'
+      - 'tools/m16-161-care-*.ts'
+      - 'tools/m16-161-care-*.mjs'
+permissions:
+  contents: read
+jobs:
+  red-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 14ca815b58ff4e870aa5068c68c36f4a9b1b8b27
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7c2370369cfacf869e4da70a947464d3b7bf4b09
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Verify exact revisions
+        run: |
+          test "$(git -C control rev-parse HEAD)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          test "$(git -C candidate rev-parse HEAD)" = "7c2370369cfacf869e4da70a947464d3b7bf4b09"
+          for arm in control candidate; do
+            (cd "$arm" && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+          done
+      - name: Run identical eight tests on both revisions
+        run: |
+          for f in m16-161-care-rations.test.ts; do
+            cp "candidate/src/sim/__tests__/$f" "control/src/sim/__tests__/$f"
+          done
+          for arm in control candidate; do
+            set +e
+            (cd "$arm" && ./node_modules/.bin/vitest run src/sim/__tests__/m16-161-care-rations.test.ts --maxWorkers=1 --reporter=json --outputFile=../"$arm".json) > "$arm.log" 2>&1
+            rc=$?
+            set -e
+            cat "$arm.log"
+            echo "$rc" > "$arm.exit"
+          done
+          node tools/m16-161-care-tests.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: red-green-exact-161
+          path: |
+            control.json
+            candidate.json
+            control.log
+            candidate.log
+            control.exit
+            candidate.exit
+          if-no-files-found: warn
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, candidate]
+        mode: [clean, observed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7c6a367d32faa612aa2e24a16354f15cb3a47cec
+          path: arm
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82d7264ca5f037779bdf270ed88381534165b223
+          path: fix
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7c2370369cfacf869e4da70a947464d3b7bf4b09
+          path: care
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Verify and install exact revision
+        env:
+          EXPECTED: 7c6a367d32faa612aa2e24a16354f15cb3a47cec
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "$EXPECTED"
+          test "$(git -C fix rev-parse HEAD)" = "82d7264ca5f037779bdf270ed88381534165b223"
+          test "$(git -C fix rev-parse HEAD^)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          test "$(git -C care rev-parse HEAD)" = "7c2370369cfacf869e4da70a947464d3b7bf4b09"
+          test "$(git -C care rev-parse HEAD^)" = "14ca815b58ff4e870aa5068c68c36f4a9b1b8b27"
+          (cd arm && node tools/runtime-contract.mjs assert && npm ci --legacy-peer-deps)
+      - name: Run real historical shard through millers
+        env:
+          TRACE_ARM: ${{ matrix.arm }}
+          TRACE_MODE: ${{ matrix.mode }}
+        run: |
+          # The verified recipient correction is identical in both arms.
+          git -C fix diff HEAD^ HEAD -- src/sim/core/Macros.ts src/sim/systems/ActionSystem.ts > feeding.patch
+          git -C arm apply --check ../feeding.patch
+          git -C arm apply ../feeding.patch
+          # Only donor-acceptable ration planning/execution is the intervention.
+          git -C care diff HEAD^ HEAD -- src/sim/ai/Brain.ts src/sim/ai/Feeding.ts src/sim/core/Simulation.ts src/sim/systems/ActionSystem.ts > care.patch
+          if [ "$TRACE_ARM" = candidate ]; then
+            git -C arm apply --check ../care.patch
+            git -C arm apply ../care.patch
+          fi
+          cp tools/m16-161-care-route.ts arm/tools/
+          cp tools/m16-161-care-observer.mjs arm/tools/
+          cd arm
+          if [ "$TRACE_MODE" = observed ]; then
+            node tools/m16-161-care-observer.mjs
+          fi
+          set -o pipefail
+          ./node_modules/.bin/vite-node tools/m16-161-care-route.ts | tee poison-route.log
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.arm }}-${{ matrix.mode }}
+          path: |
+            arm/poison-route-report.json
+            arm/poison-route.log
+          if-no-files-found: warn
+  compare:
+    needs: [trace, red-green]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: node tools/m16-161-care-route-compare.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-care-rations
+          path: care-rations-proof.json
