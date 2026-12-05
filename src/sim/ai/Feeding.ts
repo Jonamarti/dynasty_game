@@ -12,9 +12,28 @@
  */
 import type { ChildhoodConfig } from '../core/Config.ts';
 import type { Person } from '../entities/Person.ts';
+import { ITEMS } from '../entities/Item.ts';
+import { appealOf } from '../core/Macros.ts';
 import { canForage, isNursling } from '../entities/LifeStage.ts';
 import type { RelationshipGraph } from '../social/Relationships.ts';
 import { KIN_SIBLING } from '../social/SocialSystem.ts';
+
+/**
+ * Nominal nutrition of rations the donor would actually choose at handover.
+ * Share the positive appeal rule with bestFoodFor. No recipient knowledge,
+ * no stock mutation and no change to physical carrying capacity or nutrition.
+ */
+export function acceptableRationNutrition(person: Person, cravingsEnabled = true, beliefsEnabled = true): number {
+  let total = 0;
+  for (const [itemId, count] of person.inventory.entries()) {
+    const nutrition = ITEMS[itemId]?.nutrition ?? 0;
+    if (count > 0 && nutrition > 0 &&
+        appealOf(person, itemId, undefined, cravingsEnabled, beliefsEnabled) > 0) {
+      total += count * nutrition;
+    }
+  }
+  return total;
+}
 
 /** A weaned child is fed from this much hunger on. */
 export const CHILD_FEED_AT = 30;

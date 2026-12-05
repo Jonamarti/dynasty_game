@@ -1277,6 +1277,13 @@ export class ActionSystem {
       this.finish(person);
       return;
     }
+    // A ration can spoil, be spent or become known as poison while travelling.
+    // Do not preserve an autonomous care trip that can no longer feed anyone.
+    if (!person.isPlayer && person.order === null &&
+        bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice) === null) {
+      this.abandon(person, 'nothing_to_give', ctx);
+      return;
+    }
     const stop = this.interruption(person, ctx, { ignoreLaden: true });
     if (stop) {
       this.stop(person, stop, ctx, 'bring_food_');
@@ -6138,6 +6145,13 @@ export class ActionSystem {
   }
 
   private doGive(person: Person, ctx: ActionContext): void {
+    // Revalidate generic autonomous food offers before walking or spending
+    // social work. Explicit item gifts and player orders keep their old path.
+    if (!person.isPlayer && person.order === null && person.targetItemId === null &&
+        bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice) === null) {
+      this.abandon(person, 'nothing_to_give', ctx);
+      return;
+    }
     const other = this.approach(person, ctx);
     if (!other) return;
     // The same predicate the scorer used to choose this, so the handover is a
