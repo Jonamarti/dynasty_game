@@ -84,6 +84,7 @@ import {
   workableIdea as chooseWorkableIdea, weaponOf, weaponItemOf, weaponAmmoItem, armourOf, protectionOf, type Tech,
 } from '../knowledge/Tech.ts';
 import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
+import { activeDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 import { hasFellingAxe } from '../knowledge/Felling.ts';
 import { mayUse, type PropertyUse } from '../social/Property.ts';
 import {
@@ -1030,6 +1031,7 @@ export class ActionSystem {
    * the reason is only meaningful attached to what was being attempted.
    */
   private abandon(person: Person, reason: string, ctx: ActionContext): void {
+    activeDiscoveryAudit?.researchAttention.recordEnd(person.action, 'refusal', reason);
     telemetry.count('abandoned_' + reason);
     ctx.onStopped(person, person.action, reason);
     // Recorded on the person as well as reported to the player. Being stopped
@@ -1144,6 +1146,8 @@ export class ActionSystem {
     if (reason === 'under_attack') {
       telemetry.count('answered_interrupted_under_attack_action_' + person.action);
     }
+    activeDiscoveryAudit?.researchAttention.recordEnd(person.action,
+      reason === 'nothing_came_of_it' ? 'no_insight' : 'interruption', reason);
     telemetry.count(prefix + reason);
     ctx.onStopped(person, person.action, reason);
     person.noteSaw(reason);
@@ -5662,6 +5666,7 @@ export class ActionSystem {
     person.actionTimer--;
     person.workedTicks++;
     idea.effort++;
+    activeDiscoveryAudit?.researchAttention.recordEffort(idea, 'ponder');
     if (person.actionTimer > 0) {
       // Thinking needs a head, not hands, so a full pack is no reason to stop —
       // but hunger and cold still reach them, which is the whole point of this
@@ -5684,6 +5689,7 @@ export class ActionSystem {
       (0.18 + person.traits.intelligence * 0.3 + person.traits.curiosity * 0.15
         + person.skillFactor(def.skill) * 0.2) * (shelvesNear ? LIBRARY_INSIGHT : 1));
     if (!ctx.rng.chance(chance)) {
+      activeDiscoveryAudit?.researchAttention.recordRoll(idea, false);
       telemetry.count('ponder_nothing');
       // Nothing came of it, and the player is told so. An hour of a character's
       // day disappearing without explanation is the exact complaint this
@@ -5786,6 +5792,7 @@ export class ActionSystem {
     }
     person.actionTimer--;
     idea.effort++;
+    activeDiscoveryAudit?.researchAttention.recordEffort(idea, 'discuss');
     if (person.actionTimer > 0) {
       this.interruptSocialWork(person, ctx, 'interrupted_discuss_',
         answersColdTech(idea.tech) ? 'cold' : undefined);
@@ -5813,6 +5820,7 @@ export class ActionSystem {
     this.settleOverWork(person, partner, ctx, DISCUSS_WARMTH, DISCUSS_RELIEF);
 
     if (!ctx.rng.chance(chance)) {
+      activeDiscoveryAudit?.researchAttention.recordRoll(idea, false);
       telemetry.count('discuss_nothing');
       this.stop(person, 'nothing_came_of_it', ctx, 'talked_');
       person.socialCooldownUntil = ctx.tick + SOCIAL_COOLDOWN;
@@ -5836,6 +5844,7 @@ export class ActionSystem {
     route: string
   ): void {
     const def = TECH[idea.tech];
+    activeDiscoveryAudit?.researchAttention.recordRoll(idea, true);
     telemetry.count('breakthrough_' + route);
     const refined = ctx.knowledge.advance(person, idea, amount, ctx.tick);
     if (refined) {

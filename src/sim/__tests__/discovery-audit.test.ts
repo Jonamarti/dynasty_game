@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DiscoveryAudit, activeDiscoveryAudit, withDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 import { ResearchSlotAudit } from '../knowledge/ResearchSlotAudit.ts';
+import { ResearchAttentionAudit, type ResearchSelection } from '../knowledge/ResearchAttentionAudit.ts';
 import { KnowledgeSystem } from '../systems/KnowledgeSystem.ts';
-import { TECH } from '../knowledge/Tech.ts';
+import { TECH, workableIdea } from '../knowledge/Tech.ts';
 import { tryConceive } from '../knowledge/ResearchLifecycle.ts';
 import type { Idea, Notice } from '../knowledge/Synthesis.ts';
 import { Person } from '../entities/Person.ts';
@@ -190,5 +191,121 @@ describe('research slot saturation (#143)', () => {
     expect(row).toMatchObject({ samples: 2, firstObservations: 2, unchangedSamples: 0,
       maxUnchangedObservedSpanTicks: 0 });
     expect(old.rows[0]!.samples).toBe(1);
+  });
+});
+
+describe('research attention (#143)', () => {
+  function selection(person: Person, changes: Partial<ResearchSelection> = {}): ResearchSelection {
+    return { idea: workableIdea(person), buildable: null, comfortAllowed: true,
+      partnerFound: false, rawResearch: true, rawPrototype: false, ...changes };
+  }
+  it('distinguishes lost ties and pressure from the actual selected idea', () => {
+    const { person } = fixture();
+    const first = idea('cordage'), second = idea('firemaking');
+    person.ideas = [first, second];
+    person.chronic.warmth = 0;
+    const audit = new ResearchAttentionAudit();
+    const scores = [{ id: 'ponder', score: 0.3 }];
+    audit.observeDecision(person, selection(person), scores, scores, scores, 'ponder');
+    person.chronic.warmth = 0.8;
+    audit.observeDecision(person, selection(person, { comfortAllowed: false, rawResearch: false }), [], [], [], 'eat');
+    const rows = audit.snapshot().rows;
+    expect(rows.find(row => row.tech === 'cordage')).toMatchObject({ workable: 2, selected: 1, chosen: 1, lostPressure: 1 });
+    expect(rows.find(row => row.tech === 'firemaking')).toMatchObject({ workable: 2, selected: 1, lostTie: 1, comfortBlocked: 1 });
+  });
+  it('separates raw offers, final filters, allowed actions, commitment and actual competition', () => {
+    const { person } = fixture();
+    person.ideas = [idea('cordage')];
+    const audit = new ResearchAttentionAudit();
+    const r = { id: 'ponder', score: 0.2 }, food = { id: 'eat', score: 0.9 };
+    const sel = selection(person);
+    audit.observeDecision(person, sel, [food], [food], [food], 'eat');
+    audit.observeDecision(person, sel, [food, r], [food], [food], 'eat');
+    audit.observeDecision(person, sel, [food, r], [food, r], [food], 'eat');
+    audit.observeDecision(person, sel, [food, r], [food, r], [food, r], 'eat');
+    audit.observeDecision(person, sel, [food, r], [food, r], [food, r], 'ponder');
+    expect(audit.snapshot().rows[0]).toMatchObject({ selected: 5, rawOffered: 5,
+      finalOffered: 4, allowedOffered: 3, decisionOffered: 2,
+      otherChosen: 1, otherHigherScore: 1, chosen: 1 });
+  });
+  it('counts feasible prototypes hidden behind the legacy first candidate, not just insight readiness', () => {
+    const { person } = fixture();
+    const first = idea('firemaking'), second = idea('cordage');
+    first.stage = second.stage = 'researching'; first.insight = second.insight = 0.6;
+    person.ideas = [first, second];
+    for (const [id, count] of person.inventory.entries()) person.inventory.remove(id, count);
+    person.inventory.add('thatch', 3);
+    const audit = new ResearchAttentionAudit();
+    audit.observeDecision(person, selection(person, { buildable: first }), [], [], [], null);
+    expect(audit.snapshot().rows.find(row => row.tech === 'firemaking')).toMatchObject({
+      readyByInsight: 1, materialsReady: 0, prototypeSelected: 1 });
+    expect(audit.snapshot().rows.find(row => row.tech === 'cordage')).toMatchObject({
+      readyByInsight: 1, materialsReady: 1, viableHiddenByFirst: 1 });
+  });
+  it('keeps real effort and failed rolls separate from decision intentions and interruption reasons', () => {
+    const { person } = fixture();
+    const first = idea('cordage');
+    person.ideas = [first];
+    const audit = new ResearchAttentionAudit();
+    audit.recordEffort(first, 'ponder'); audit.recordEffort(first, 'discuss');
+    audit.recordRoll(first, false); audit.recordRoll(first, true);
+    audit.recordEnd('ponder', 'no_insight', 'nothing_came_of_it');
+    audit.recordEnd('discuss', 'interruption', 'hungry');
+    audit.recordEnd('prototype', 'refusal', 'lack_materials');
+    audit.recordEnd('eat', 'refusal', 'nothing_to_eat');
+    expect(audit.snapshot()).toMatchObject({ decisions: 0,
+      rows: [{ samples: 0, ponderTicks: 1, discussTicks: 1, successfulRolls: 1, failedRolls: 1 }],
+      ends: { 'ponder:no_insight:nothing_came_of_it': 1, 'discuss:interruption:hungry': 1,
+        'prototype:refusal:lack_materials': 1 } });
+    expect(Object.keys(audit.snapshot().ends)).toHaveLength(3);
+  });
+});
+
+describe('blocking attention intervals (#143)', () => {
+  it('links only complete preceding intervals of the same idea to actual blocked samples', () => {
+    const { person } = fixture();
+    const first = idea('cordage'), second = idea('firemaking');
+    person.ideas = [first, second];
+    person.chronic.warmth = 0;
+    const audit = new ResearchAttentionAudit();
+    const sel: ResearchSelection = { idea: first, buildable: null, comfortAllowed: true,
+      partnerFound: false, rawResearch: true, rawPrototype: false };
+    const scores = [{ id: 'ponder', score: 0.3 }];
+    audit.observeDecision(person, sel, scores, scores, scores, 'ponder');
+    audit.observeDay(person, 10, true); // Partial first interval, never included.
+    audit.observeDecision(person, sel, scores, scores, scores, 'ponder');
+    audit.recordEffort(first, 'ponder');
+    audit.observeDay(person, 20, true);
+    audit.observeDay(person, 30, false); // Reset even if not blocking.
+    const replacement = idea('firemaking');
+    person.ideas = [first, replacement];
+    audit.observeDay(person, 40, true);
+    const rows = audit.snapshot().blockingWindows;
+    expect(rows.find(row => row.tech === 'cordage')).toMatchObject({
+      samples: 3, firstSamples: 1, observedWindows: 2, ticks: 20,
+      noDecisions: 1, noEffort: 1, totals: { samples: 1, selected: 1, ponderTicks: 1 } });
+    expect(rows.find(row => row.tech === 'firemaking')).toMatchObject({
+      samples: 3, firstSamples: 2, observedWindows: 1, neverSelected: 1, noEffort: 1,
+      totals: { samples: 1, lostTie: 1, selected: 0 } });
+  });
+
+  it('observes real decisions with extant ideas without changing a checkpoint', () => {
+    const config = {
+      seed: 'research-attention-parity',
+      world: { width: 48, height: 48, berryBushes: 40, flintOutcrops: 10, deadwood: 20, gameHerds: 4 },
+      population: { bands: 1, peoplePerBand: 6 },
+    };
+    const run = () => {
+      const sim = new Simulation(config);
+      for (const p of sim.people) if (!p.isChild && !p.isPlayer) p.ideas = [idea('cordage'), idea('clothing')];
+      for (let i = 0; i < 1200; i++) sim.step();
+      return toCheckpointRecord(sim);
+    };
+    const off = run();
+    const { result, audit } = withDiscoveryAudit('division_of_labour', run);
+    expect(audit.researchAttention.decisions).toBeGreaterThan(0);
+    expect(result).toEqual(off);
+    expect(audit.researchAttention.blockingWindows.reduce((sum, row) => sum + row.samples, 0))
+      .toBe(audit.researchSlots.rows.reduce((sum, row) => sum + row.blockingSamples, 0));
   });
 });
