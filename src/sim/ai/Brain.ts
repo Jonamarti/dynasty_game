@@ -4526,7 +4526,15 @@ export class Brain {
     const shore = visible && remembered
       ? person.distanceTo(visible) <= person.distanceTo(remembered) ? visible : remembered
       : visible ?? remembered;
-    if (visible) telemetry.count('water_visible_candidate');
+    if (visible) {
+      telemetry.count('water_visible_candidate');
+      // Audit the offered shore independently of the executor: refusing a
+      // stale/invalid freshwater arrival must not hide a corrupted shore hash.
+      if (telemetry.isEnabled() && ctx.world.waterKind !== undefined &&
+          ctx.world.isSaltShore(visible.x, visible.y) && !ctx.world.isFreshShore(visible.x, visible.y)) {
+        telemetry.count('water_salt_only_visible_candidate');
+      }
+    }
     if (remembered) telemetry.count('water_memory_candidate');
 
     // `well`: open to anyone the way natural water is — see

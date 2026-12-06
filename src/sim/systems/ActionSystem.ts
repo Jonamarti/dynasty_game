@@ -1197,7 +1197,7 @@ export class ActionSystem {
     // A changed shore must not silently change the source the player chose.
     // Check the requested salt source first; if it disappeared, refuse visibly.
     const freshWithinReach = !orderedToSalt && this.waterWithinReach(person.x, person.y, ctx);
-    if ((!freshWithinReach || orderedToSalt) && this.saltWaterWithinReach(person.x, person.y, ctx)) {
+    if (orderedToSalt && this.saltWaterWithinReach(person.x, person.y, ctx)) {
         // Salt water is available to a person the player explicitly sends to
         // it, but it worsens thirst and harms them. The action ends after one
         // attempt so a standing order cannot turn that warning into repeated

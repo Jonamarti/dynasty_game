@@ -1807,8 +1807,10 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
     const wading = tel.frontier_cohort_wading_steps ?? 0;
     add('continental-water-is-used', sim.world.freshShore.length > 0 && fresh > 0,
       fresh + ' actual freshwater drinking ticks; dehydration deaths=' + (tel.death_dehydration ?? 0));
-    add('continental-sea-is-avoided', saltSeen > 0 && sea === 0,
-      saltSeen + ' autonomous coastal opportunities, ' + sea + ' autonomous sea drinking ticks');
+    const saltOffers = tel.water_salt_only_visible_candidate ?? 0;
+    add('continental-sea-is-avoided', saltSeen > 0 && sea === 0 && saltOffers === 0,
+      saltSeen + ' autonomous coastal opportunities, ' + sea + ' autonomous sea drinking ticks, ' +
+      saltOffers + ' salt-only visible shore offers');
     add('continental-fords-are-used', wading > 0,
       wading + ' autonomous shallow-river observations; proven crossings=' + (tel.frontier_cohort_bank_to_bank ?? 0));
   }
