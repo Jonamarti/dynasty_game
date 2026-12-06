@@ -85,7 +85,10 @@ describe('autonomous continental cohort fixture', () => {
       sim.peopleHash.rebuild(sim.livingPeople());
     } }, 400);
     expect(report.telemetry.frontier_cohort_salt_visible_people).toBeGreaterThan(0);
-    expect(report.telemetry.drink_sea_ai).toBeGreaterThan(0);
+    // A corrupted decision input must fail the check even when the action
+    // executor safely refuses the bad target instead of drinking seawater.
+    expect(report.telemetry.water_salt_only_visible_candidate ?? 0).toBeGreaterThan(0);
+    expect(report.telemetry.drink_sea_ai ?? 0).toBe(0);
     expect(report.checks.find(check => check.id === 'continental-sea-is-avoided')).toMatchObject({ ok: false });
   }, 15000);
 
