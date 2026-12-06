@@ -54,7 +54,7 @@ import { Brain, type BrainContext } from '../ai/Brain.ts';
 import { hasRoomFor, syncShelterArrival } from '../ai/Occupancy.ts';
 import { carerOf, childRadius } from '../ai/Anchor.ts';
 import { drivePressures, DRIVES } from '../ai/Drives.ts';
-import { carriesEdibleFood, commitmentGoal, shouldBreakCommitment } from '../ai/Commitment.ts';
+import { commitmentGoal, shouldBreakCommitment } from '../ai/Commitment.ts';
 import { babyToCarry, infantNeedingNursing, infantOutsideHome, mayNurse, nurslingHungerFactor } from '../ai/Nursing.ts';
 import { starvingInCare } from '../ai/Feeding.ts';
 import { canCrawl, canWalk, isBabyInArms, isLactating, isNursling } from '../entities/LifeStage.ts';
@@ -6184,11 +6184,18 @@ export class Simulation {
       // hand, `bring_food` takes it back; left on, this kept them picking
       // until the sighting went stale and nobody ever arrived (`lean`: 31 of
       // 46 walks back given up for `forage`, none finished).
-      dependentHunger: (person: Person) => person.childIds.reduce((highest, id) => {
-        const child = this.peopleById.get(id);
-        if (!child?.alive || !child.isChild || isNursling(child, this.config.childhood)) return highest;
-        return Math.max(highest, child.needs.hunger);
-      }, person.inventory.bestFood() === null ? this.freshStarvingSeen(person)?.hunger ?? 0 : 0),
+      dependentHunger: (person: Person) => {
+        const seen = this.freshStarvingSeen(person);
+        // Remembered care still motivates fetching food if the only stock is
+        // something the donor would refuse to offer. Preserve the child rule.
+        const remembered = seen && bestFoodFor(person, undefined,
+          this.config.motivation.cravings, this.config.motivation.beliefChoice) === null ? seen.hunger : 0;
+        return person.childIds.reduce((highest, id) => {
+          const child = this.peopleById.get(id);
+          if (!child?.alive || !child.isChild || isNursling(child, this.config.childhood)) return highest;
+          return Math.max(highest, child.needs.hunger);
+        }, remembered);
+      },
       starvingSeen: (person: Person) => this.freshStarvingSeen(person),
       motivation: this.config.motivation,
       persuasionAuthority: (sponsor: Person, listener: Person) =>
@@ -6243,16 +6250,18 @@ export class Simulation {
         if (!baby) return false;
         const carriesEdible = (itemId: string) => person.inventory.count(itemId) > 0 &&
           (ITEMS[itemId]?.nutrition ?? 0) > 0;
+        const hasRation = () => bestFoodFor(person, undefined,
+          this.config.motivation.cravings, this.config.motivation.beliefChoice) !== null;
         if (person.action === 'give') {
           // An explicit gift must itself be food; otherwise a stone gift to a
           // baby would accidentally exempt unrelated work from the cry check.
           const itemId = person.targetItemId;
           const carriesFood = itemId === null
-            ? carriesEdibleFood(person)
+            ? hasRation()
             : carriesEdible(itemId);
           return carriesFood && person.targetPersonId === baby.id;
         }
-        const carriesFood = carriesEdibleFood(person);
+        const carriesFood = hasRation();
         return person.action === 'bring_food' && carriesFood && person.starvingSeen?.id === baby.id &&
           person.targetX === person.starvingSeen.x && person.targetY === person.starvingSeen.y;
       },
