@@ -1,7 +1,7 @@
 {
   "name": "dynasty",
   "private": true,
-  "version": "0.16.57-alpha",
+  "version": "0.16.58-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",

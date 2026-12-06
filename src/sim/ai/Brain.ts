@@ -106,7 +106,7 @@ import {
 import { drivePressures, urgencyCurve, type DrivePressures } from './Drives.ts';
 import { actionsForDrive, carriesEdibleFood, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
 import { purposeAppetite, sensitivity } from './Temperament.ts';
-import { appealOf, bestFoodFor, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';
+import { appealOf, bestFoodFor, cravings, hydrationOf, knowsPoisonous, VARIETY_WEIGHT } from '../core/Macros.ts';
 import type { ChildhoodConfig, MotivationConfig } from '../core/Config.ts';
 import { anchorOf, childRadius, reachOf, withinReach, type Anchor } from './Anchor.ts';
 import { cryOf, infantNeedingNursing } from './Nursing.ts';
@@ -1147,7 +1147,9 @@ export class Brain {
     let hydratingFood: string | null = null;
     let hydration = 0;
     for (const [itemId, count] of person.inventory.entries()) {
-      const candidate = count > 0 ? hydrationOf(itemId, ctx.world.waterKind !== undefined) : 0;
+      // Thirst may change food preference, but not the actor's plant knowledge.
+      const candidate = count > 0 && !knowsPoisonous(person, itemId)
+        ? hydrationOf(itemId, ctx.world.waterKind !== undefined) : 0;
       if (candidate > hydration) {
         hydration = candidate;
         hydratingFood = itemId;

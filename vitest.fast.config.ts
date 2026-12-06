@@ -15,6 +15,7 @@ export default defineConfig({
       'src/sim/__tests__/m16-75-physical-stow.test.ts',
       'src/sim/__tests__/m16-full-hands-pantry.test.ts',
       'src/sim/ai/__tests__/FoodChoice.test.ts',
+      'src/sim/__tests__/m16-known-poison-hydration.test.ts',
       'src/sim/__tests__/m16-known-well.test.ts',
       'src/sim/__tests__/profile-stats.test.ts',
       'src/sim/__tests__/baseline-diff.test.ts',
