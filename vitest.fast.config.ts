@@ -10,6 +10,7 @@ export default defineConfig({
       'src/sim/__tests__/carry.test.ts',
       'src/sim/__tests__/m16-fractional-intake.test.ts',
       'src/sim/__tests__/m16-meal-outcome-evidence.test.ts',
+      'src/sim/__tests__/m16-food-decision-evidence.test.ts',
       'src/sim/__tests__/m16-debug-session.test.ts',
       'src/sim/__tests__/m16-zero-hunger-nursling.test.ts',
       'src/sim/__tests__/m16-ground-pile-bounds.test.ts',
