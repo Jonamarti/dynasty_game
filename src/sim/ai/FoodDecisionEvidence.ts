@@ -13,7 +13,7 @@ export interface FoodDecisionTargets {
   readonly foodToEat: string | null;
   readonly water: Position | null;
   readonly foodNode: { readonly itemId: string } | null;
-  readonly fruitTree: { readonly def: { readonly fruitItem?: string } } | null;
+  readonly fruitTree: object | null;
   readonly pickupPile: object | null;
   readonly pickupItem: string | null;
   readonly larderTarget: object | null;
