@@ -20,6 +20,7 @@ import { expectedFood } from '../ai/Beliefs.ts';
 import { isRisky, sicken } from '../entities/Body.ts';
 import type { RNG } from './RNG.ts';
 import { t } from '../../i18n/i18n.ts';
+import { captureMealEvidence, recordMealOutcome, type MealOutcome } from './MealOutcomeEvidence.ts';
 
 export type Macro = 'fat' | 'protein' | 'carb';
 export const MACROS: readonly Macro[] = ['fat', 'protein', 'carb'];
@@ -177,17 +178,19 @@ function illnessText(itemId: string): string {
  * `sickRng` is optional so a caller with no `healthRng` (a unit test) eats
  * without risk; every real path passes it, and nothing is drawn for a safe food.
  */
-function fallIll(person: Person, itemId: string, eaten: number, tick: number, sickRng: RNG | undefined): void {
-  if (!sickRng || !isRisky(itemId)) return;
+function fallIll(person: Person, itemId: string, eaten: number, tick: number, sickRng: RNG | undefined): MealOutcome {
+  if (!isRisky(itemId)) return 'no_modelled_risk';
+  if (!sickRng) return 'unassessed';
   telemetry.count('risky_meals_' + itemId);
   const ill = sicken(person.conditions, itemId, sickRng);
-  if (!ill) return;
+  if (!ill) return 'no_new_illness';
   telemetry.count('poisoned_' + itemId);
   telemetry.count('poison_grade_' + ill.severity);
   person.needs.hunger = Math.min(100, person.needs.hunger + eaten);
   person.needs.thirst = Math.min(100, person.needs.thirst + 10 * (1 + ['mild', 'moderate', 'severe'].indexOf(ill.severity)));
   person.beliefs.learn('sick:' + itemId, 1, 0.7, 'own', tick);
   person.chronicle.push({ tick, ageDays: person.age, kind: 'suffered', text: illnessText(itemId) });
+  return 'poisoning_event';
 }
 
 function eatFoodUnit(
@@ -202,6 +205,10 @@ function eatFoodUnit(
   if (!Number.isFinite(portion) || portion <= 0 || portion > 1) return false;
   const amount = fromPack ? person.inventory.remove(itemId, portion) : portion;
   if (amount <= 0) return false;
+  // Observe only actual debited meals, before learning or physiological relief.
+  const evidence = telemetry.isEnabled()
+    ? captureMealEvidence(person, itemId, amount, fromPack, knowsPoisonous(person, itemId))
+    : null;
   // These historic counters count events, not item units. The diet ledger
   // and all physiological relief below account for the actual portion.
   telemetry.count('ate_' + itemId);
@@ -261,7 +268,8 @@ function eatFoodUnit(
   }
   // Keep the existing risk per eating event and RNG contract. A fractional
   // dose-response model would be a separate design change (M16 #76).
-  fallIll(person, itemId, eaten, tick, sickRng);
+  const outcome = fallIll(person, itemId, eaten, tick, sickRng);
+  if (evidence) recordMealOutcome(evidence, outcome, person);
   return true;
 }
 
