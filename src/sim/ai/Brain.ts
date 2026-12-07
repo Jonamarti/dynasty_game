@@ -107,7 +107,7 @@ import {
 import { drivePressures, urgencyCurve, type DrivePressures } from './Drives.ts';
 import { actionsForDrive, carriesEdibleFood, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
 import { purposeAppetite, sensitivity } from './Temperament.ts';
-import { appealOf, bestFoodFor, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';
+import { appealOf, bestFoodFor, cravings, hydrationOf, knowsPoisonous, VARIETY_WEIGHT } from '../core/Macros.ts';
 import type { ChildhoodConfig, MotivationConfig } from '../core/Config.ts';
 import { anchorOf, childRadius, reachOf, withinReach, type Anchor } from './Anchor.ts';
 import { cryOf, infantNeedingNursing } from './Nursing.ts';
@@ -1151,12 +1151,31 @@ export class Brain {
     const winterReserveFood = this.winterReserveFood(person, ctx);
     let hydratingFood: string | null = null;
     let hydration = 0;
+    let emergencyHydratingFood: string | null = null;
+    let emergencyHydration = 0;
     for (const [itemId, count] of person.inventory.entries()) {
       const candidate = count > 0 ? hydrationOf(itemId, ctx.world.waterKind !== undefined) : 0;
-      if (candidate > hydration) {
+      if (candidate <= 0) continue;
+      if (knowsPoisonous(person, itemId)) {
+        if (candidate > emergencyHydration) {
+          emergencyHydration = candidate;
+          emergencyHydratingFood = itemId;
+        }
+      } else if (candidate > hydration) {
         hydration = candidate;
         hydratingFood = itemId;
       }
+    }
+    // A recognised poison is not an ordinary drink substitute. Preserve a
+    // desperate gamble only at the existing physiological damage threshold,
+    // with no found water or non-recognised hydrating portion in the pack.
+    // Unknown danger is not knowledge; do not read physical poisoning odds.
+    const riskyWaterBridge = hydratingFood === null && emergencyHydratingFood !== null &&
+      water === null && person.needs.thirst >= ctx.needs.criticalThreshold &&
+      !person.conditions.some(c => c.kind === 'poisoning');
+    if (riskyWaterBridge) {
+      hydratingFood = emergencyHydratingFood;
+      hydration = emergencyHydration;
     }
     const foodToEat = thirst > hunger && person.needs.hunger < 25 && hydratingFood
       ? hydratingFood : winterReserveFood ?? carriedFood;
@@ -1519,7 +1538,7 @@ export class Brain {
     // continental traveller kept a hydrating apple while searching for water.
     // Spend the carried food bridge first; once consumed, the next plan can
     // seek a lasting source. Preserve the classic scorer's seeded choices.
-    const carriedWaterBridge = ctx.world.waterKind !== undefined && hydratingFood !== null;
+    const carriedWaterBridge = ctx.world.waterKind !== undefined && hydratingFood !== null && !riskyWaterBridge;
     const thirstyWithoutWater = drive.thirst > 0.35 && water === null && !carriedWaterBridge;
     const waterQuestionPeers = thirstyWithoutWater
       ? neighbours.filter(other => other.bandId === person.bandId &&
