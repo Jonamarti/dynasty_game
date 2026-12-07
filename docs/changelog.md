@@ -1,3 +1,7 @@
+## 2026-12-07 — M16 #170 — isolated browser developer laboratory
+
+- DEV-only ?debug=1 entry, F2 and optional ?debugTools=1 touch launcher in normal development tabs, separate manually stepped simulation and bilingual console/inspector; window.DynastyDebug API shares the session, reports export detached checkpoints and bounded history. No normal save reads/writes, no live-world mutation or production toolkit; Vite build guard checks emitted markers. Three browser tests registered in the existing E2E command. No gameplay/version or baseline change. Exact CI required; no local run.
+
 ## 2026-12-07 — M16 #170 — isolated developer command core (QA only)
 
 - Standalone DebugSession with detached canonical checkpoints, registered commands for NPC listing/inspection, five needs, positive health, ordinary food stack add/remove with exact capacity checks, real bounded stepping, named snapshots and canonical validation. Candidate edits validate before owner swap; same checkpoint + command runner, seven tests registered fast. No browser integration, save-slot changes, lifecycle edits, world-root support or game behavior/version change. Global diagnostics are not transactional; see docs/qa/m16-developer-toolkit.md. Exact CI required, no local execution.
