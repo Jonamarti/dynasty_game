@@ -49,6 +49,7 @@ import type { BandRelations } from '../social/BandRelations.ts';
 import type { Tree } from '../entities/Tree.ts';
 import type { Animal } from '../entities/Animal.ts';
 import { chooseCravingFood } from './FoodChoice.ts';
+import { observeFoodDecision } from './FoodDecisionEvidence.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { GARMENT_SLOTS } from '../entities/Equipment.ts';
 import { houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
@@ -913,7 +914,11 @@ export class Brain {
     const tieMargin = ctx.commitmentTieMargin ?? DEFAULT_CONFIG.ai.commitmentTieMargin;
     const pressures = lastDrives.get(person.id);
     let decisionPool = pool;
-    const observeResearchDecision = (action: string | null) => {
+    const observeDecision = (action: string | null) => {
+      if (telemetry.isEnabled()) {
+        observeFoodDecision(person, found, scores, pool, decisionPool, action,
+          ctx.world.waterKind !== undefined, allowed !== undefined);
+      }
       if (attention && selection) {
         attention.observeDecision(person, selection, scores, pool, decisionPool, action);
         // Observe actual choices only, before setup changes targets. A matching
@@ -1023,7 +1028,7 @@ export class Brain {
     if (urgentDrink || urgentFoodAction || urgentFoodExplore || continuingRoute) {
       const chosen = urgentDrink ? 'drink' : urgentFoodAction ? urgentFoodRow!.id :
         urgentFoodExplore ? 'explore' : person.action;
-      observeResearchDecision(chosen);
+      observeDecision(chosen);
       this.setup(person, chosen, ctx, found);
       saveCommitment(chosen);
       return recordDecision(chosen);
@@ -1035,7 +1040,7 @@ export class Brain {
     // rather than in `score`.
     const chosen = chooseAmongBest(decisionPool, ctx.choiceRng, ctx.choiceSpread)?.id
       ?? (allowed ? null : 'wander');
-    observeResearchDecision(chosen);
+    observeDecision(chosen);
     if (chosen === null) return recordDecision(null);
     this.setup(person, chosen, ctx, found);
     saveCommitment(chosen);
