@@ -1,0 +1,199 @@
+/** Isolated QA session. No DOM, no access to the live browser world.
+ * All edits take place on a candidate reconstructed from a canonical checkpoint. */
+import { Simulation } from '../sim/core/Simulation.ts';
+import { toCheckpointRecord, type CheckpointRecord } from '../sim/persistence/CheckpointRecords.ts';
+import { canTake } from '../sim/core/Carry.ts';
+import { ITEMS } from '../sim/entities/Item.ts';
+import type { Person } from '../sim/entities/Person.ts';
+
+const NEEDS = ['hunger', 'thirst', 'fatigue', 'cold', 'company'] as const;
+type Need = typeof NEEDS[number];
+const MAX_STEPS = 1000;
+const MAX_SNAPSHOTS = 4;
+const MAX_HISTORY = 100;
+const MAX_COMMAND_LENGTH = 256;
+
+const HELP = {
+  'help': 'help',
+  'npc.list': 'npc.list',
+  'npc.inspect': 'npc.inspect <id>',
+  'npc.need.set': 'npc.need.set <id> <hunger|thirst|fatigue|cold|company> <0..100>',
+  'npc.health.set': 'npc.health.set <id> <1..100>',
+  'inventory.add': 'inventory.add <id> <food> <positive amount>',
+  'inventory.remove': 'inventory.remove <id> <food> <positive amount>',
+  'time.step': 'time.step <1..1000>',
+  'snapshot.save': 'snapshot.save <name>',
+  'snapshot.load': 'snapshot.load <name>',
+  'world.validate': 'world.validate',
+} as const;
+type Command = keyof typeof HELP;
+export type DebugResult = { ok: true; value: unknown } | { ok: false; error: string };
+export interface DebugEntry { command: string; tickBefore: number; tickAfter: number; result: DebugResult }
+
+function requireValue(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new RangeError(message);
+}
+function numberArg(raw: string | undefined, min: number, max: number, integer = false): number {
+  requireValue(raw !== undefined && /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(raw), 'Invalid numeric argument');
+  const n = Number(raw);
+  requireValue(Number.isFinite(n) && n >= min && n <= max && (!integer || Number.isSafeInteger(n)), 'Number outside allowed range');
+  return n;
+}
+function nameArg(raw: string | undefined): string {
+  requireValue(raw !== undefined && /^[a-zA-Z0-9_-]{1,32}$/.test(raw), 'Invalid snapshot name');
+  return raw;
+}
+function arity(args: string[], n: number): void { requireValue(args.length === n, 'Incorrect number of arguments'); }
+function actor(sim: Simulation, raw: string | undefined, living = false): Person {
+  const id = numberArg(raw, 1, Number.MAX_SAFE_INTEGER, true);
+  const p = sim.peopleById.get(id);
+  requireValue(p && (!living || (p.alive && sim.people.includes(p))), 'No matching active living person');
+  return p;
+}
+function describe(p: Person) {
+  return {
+    id: p.id, name: p.name, alive: p.alive, age: p.age,
+    bandId: p.bandId, householdId: p.householdId, x: p.x, y: p.y,
+    health: p.health, needs: { ...p.needs },
+    inventory: p.inventory.entries(), action: p.action, order: p.order,
+    targetItemId: p.targetItemId, targetX: p.targetX, targetY: p.targetY,
+    commitment: p.commitment === null ? null : { ...p.commitment },
+    knownTech: [...p.knownTech], conditions: p.conditions.map(c => ({ ...c })),
+    beliefs: [...p.beliefs.entries()].map(([key, value]) => [key, { ...value }]),
+    causeOfDeath: p.causeOfDeath,
+  };
+}
+
+/** Owns a separate simulation, never a reference to a caller's live game.
+ * Construct only from a new standalone config or an explicitly supplied standalone fixture.
+ * Browser save separation and world-root support are separate integration tasks. */
+export class DebugSession {
+  #sim: Simulation;
+  #snapshots = new Map<string, CheckpointRecord>();
+  #history: DebugEntry[] = [];
+  private constructor(sim: Simulation) { this.#sim = sim; }
+  static fromCheckpoint(record: unknown): DebugSession {
+    return new DebugSession(Simulation.fromCheckpointRecord(structuredClone(record)));
+  }
+  static create(config: ConstructorParameters<typeof Simulation>[0] = {}): DebugSession {
+    return new DebugSession(new Simulation(config));
+  }
+  get tick(): number { return this.#sim.time.tick; }
+  listCommands(): string[] { return Object.values(HELP); }
+  checkpoint(): CheckpointRecord { return structuredClone(toCheckpointRecord(this.#sim)); }
+  history(): DebugEntry[] { return structuredClone(this.#history); }
+  inspect(id: number) { return describe(actor(this.#sim, String(id))); }
+  private edit(fn: (candidate: Simulation) => unknown): unknown {
+    const candidate = Simulation.fromCheckpointRecord(this.checkpoint());
+    const value = fn(candidate);
+    // Canonical cross-record validation before swapping the private owner.
+    toCheckpointRecord(candidate);
+    this.#sim = candidate;
+    return value;
+  }
+  execute(command: string): DebugResult {
+    const tickBefore = this.tick;
+    let result: DebugResult;
+    try {
+      requireValue(typeof command === 'string' && command.length <= MAX_COMMAND_LENGTH, 'Invalid command length');
+      const [verb, ...args] = command.trim().split(/\s+/);
+      requireValue(verb !== undefined && Object.hasOwn(HELP, verb), 'Unknown command');
+      result = { ok: true, value: this.run(verb as Command, args) };
+    } catch (error) {
+      result = { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+    const entry = { command: typeof command === 'string' ? command.slice(0, MAX_COMMAND_LENGTH) : '[invalid]', tickBefore, tickAfter: this.tick, result };
+    this.#history.push(structuredClone(entry));
+    if (this.#history.length > MAX_HISTORY) this.#history.shift();
+    return structuredClone(result);
+  }
+  private run(verb: Command, args: string[]): unknown {
+    switch (verb) {
+      case 'help': arity(args, 0); return this.listCommands();
+      case 'npc.list':
+        arity(args, 0);
+        return [...this.#sim.peopleById.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, bandId: p.bandId }));
+      case 'npc.inspect': arity(args, 1); return describe(actor(this.#sim, args[0]));
+      case 'npc.need.set': {
+        arity(args, 3);
+        requireValue(NEEDS.includes(args[1] as Need), 'Unknown need');
+        const need = args[1] as Need, value = numberArg(args[2], 0, 100);
+        actor(this.#sim, args[0], true);
+        return this.edit(sim => {
+          const p = actor(sim, args[0], true), before = p.needs[need];
+          p.needs[need] = value;
+          return { id: p.id, need, before, after: value, forced: true };
+        });
+      }
+      case 'npc.health.set': {
+        arity(args, 2);
+        // Zero health and death are distinct lifecycle operations, not a scalar edit.
+        const value = numberArg(args[1], 1, 100);
+        actor(this.#sim, args[0], true);
+        return this.edit(sim => {
+          const p = actor(sim, args[0], true), before = p.health;
+          p.health = value;
+          return { id: p.id, before, after: value, forced: true };
+        });
+      }
+      case 'inventory.add':
+      case 'inventory.remove': {
+        arity(args, 3);
+        const item = args[1]!;
+        requireValue(Object.hasOwn(ITEMS, item) && ITEMS[item]!.nutrition > 0 &&
+          !ITEMS[item]!.garment && !ITEMS[item]!.container, 'Initial toolkit accepts ordinary food stacks only');
+        const amount = numberArg(args[2], 0.000001, 1000);
+        actor(this.#sim, args[0], true);
+        return this.edit(sim => {
+          const p = actor(sim, args[0], true), before = p.inventory.count(item);
+          // No silent partial transfers or equipment side effects.
+          if (verb === 'inventory.add') {
+            requireValue(canTake(p, sim.config.carry, item, amount), 'Insufficient carrying capacity');
+            p.inventory.add(item, amount);
+          } else {
+            requireValue(before >= amount, 'Insufficient food in inventory');
+            requireValue(p.inventory.remove(item, amount) === amount, 'Unexpected partial removal');
+          }
+          return { id: p.id, item, before, after: p.inventory.count(item), amount, forced: true };
+        });
+      }
+      case 'time.step': {
+        arity(args, 1);
+        const steps = numberArg(args[0], 1, MAX_STEPS, true);
+        return this.edit(sim => {
+          for (let i = 0; i < steps; i++) sim.step();
+          return { steps, tick: sim.time.tick };
+        });
+      }
+      case 'snapshot.save': {
+        arity(args, 1);
+        const name = nameArg(args[0]);
+        requireValue(this.#snapshots.has(name) || this.#snapshots.size < MAX_SNAPSHOTS, 'Snapshot limit reached');
+        this.#snapshots.set(name, this.checkpoint());
+        return { name, tick: this.tick };
+      }
+      case 'snapshot.load': {
+        arity(args, 1);
+        const name = nameArg(args[0]), record = this.#snapshots.get(name);
+        requireValue(record, 'Unknown snapshot');
+        this.#sim = Simulation.fromCheckpointRecord(structuredClone(record));
+        return { name, tick: this.tick };
+      }
+      case 'world.validate': arity(args, 0); this.checkpoint(); return { valid: true, scope: 'canonical checkpoint contracts' };
+    }
+  }
+}
+
+/** Replay from an explicit checkpoint; stop at first refusal. No ordinary
+ * gameplay occurs between commands, so this trace is reproducible. */
+export function runDebugScenario(record: unknown, commands: readonly string[]) {
+  requireValue(Array.isArray(commands) && commands.length <= MAX_HISTORY, 'Too many scenario commands');
+  const session = DebugSession.fromCheckpoint(record);
+  const results: DebugResult[] = [];
+  for (const command of commands) {
+    const result = session.execute(command);
+    results.push(result);
+    if (!result.ok) break;
+  }
+  return { results, checkpoint: session.checkpoint(), history: session.history() };
+}
