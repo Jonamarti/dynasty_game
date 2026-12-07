@@ -1,3 +1,7 @@
+## 2026-12-07 — M16 #170 — isolated browser developer laboratory
+
+- DEV-only ?debug=1 entry, F2 and optional ?debugTools=1 touch launcher in normal development tabs, separate manually stepped simulation and bilingual console/inspector; window.DynastyDebug API shares the session, reports export detached checkpoints and bounded history. No normal save reads/writes, no live-world mutation or production toolkit; Vite build guard checks emitted markers. Three browser tests registered in the existing E2E command. No gameplay/version or baseline change. Exact CI required; no local run.
+
 ## 2026-12-07 — M16 #167 — contextual food decision evidence (shadow, no gameplay change)
 
 - At both actual Brain.think decision exits (including urgent and continuing-route choices), compare the risky carried-food target with other positive inventory stacks and actual scored food/water/preparation routes. Distinguish no known warning from no modelled risk, raw nutrition and hydration separately, candidate/allowed/commitment pools, explicit allowed filtering and player autonomy. Record need/health sums, selection vs avoidance, and route offers (not guaranteed feasible arrivals). No new search, action, score, knowledge, RNG, persistence, balance or version change; do not infer desperation from missing offers. Seven controlled tests including actual think, known-vs-physical risk, thirst suitability, route gates, preparation, rejected candidates and disabled observation. See docs/qa/m16-food-decision-evidence.md; full exact CI required.

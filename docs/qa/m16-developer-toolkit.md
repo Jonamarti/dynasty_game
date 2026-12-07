@@ -22,3 +22,17 @@ Commands return discriminated success/error results; inspection/history/checkpoi
 runDebugScenario(checkpoint, commands) executes at most 100 commands, stops at first failure and returns final checkpoint/results/history. Reproducibility requires the same build and initial checkpoint. Seven focused tests registered fast, including snapshot continuation and exact repeat. Full CI pending; no local run.
 
 Next: browser QA adapter with separate saves and F2/mobile UI; CLI fixture file runner, structured reports, watches; expanded state mutations with subsystem-specific invariants. Normal game rules, public bundle and version are unchanged by this slice.
+
+## Slice 2 — browser laboratory (DEV builds only)
+
+Run `npm run dev` and open `/?debug=1&seed=survival-test&lang=es`. This opens the independent laboratory directly, without booting the normal game or reading/writing its saves. In the normal Vite DEV game press F2 to open the lab in a new tab; add `?debugTools=1` (or append it to existing URL parameters) for the visible touch-friendly DEV launcher. The normal tab continues according to its own pause state. Use the lab's return link or close its tab to return. The lab uses a small standalone detailed world, one band, four founders, no predators/game herds; it is manually stepped and does not render the normal map. Default seed is `developer-lab`; explicit seed from the URL is retained. The command console and inspector share the same session and update after API or UI commands. UI language is Spanish or English.
+
+```js
+DynastyDebug.listPeople()
+DynastyDebug.execute('npc.need.set 1 hunger 95') // use a real living ID from the list
+DynastyDebug.inspect(1)
+DynastyDebug.execute('time.step 20')
+DynastyDebug.report()
+```
+
+The API exists only in the isolated lab, exposes no mutable references and has no access to the normal simulation or localStorage. Report export is JSON with build identity, seed, initial and final checkpoints and up to 100 command history entries. The bounded history is not a guaranteed complete replay; the final checkpoint reproduces final state. In-memory snapshots disappear on reload; import/persistent debug slots and live-world editing remain future work. No normal game's save, renderer or execution owner is replaced. Production Vite build ignores the debug parameters; a build-time guard rejects emitted command API/launcher markers. Three browser tests registered: real console/API and snapshot continuation, storage isolation, normal-to-lab F2/touch launcher. Full CI pending.

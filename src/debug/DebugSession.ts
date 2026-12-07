@@ -80,6 +80,9 @@ export class DebugSession {
   }
   get tick(): number { return this.#sim.time.tick; }
   listCommands(): string[] { return Object.values(HELP); }
+  listPeople() {
+    return [...this.#sim.peopleById.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, bandId: p.bandId }));
+  }
   checkpoint(): CheckpointRecord { return structuredClone(toCheckpointRecord(this.#sim)); }
   history(): DebugEntry[] { return structuredClone(this.#history); }
   inspect(id: number) { return describe(actor(this.#sim, String(id))); }
@@ -112,7 +115,7 @@ export class DebugSession {
       case 'help': arity(args, 0); return this.listCommands();
       case 'npc.list':
         arity(args, 0);
-        return [...this.#sim.peopleById.values()].map(p => ({ id: p.id, name: p.name, alive: p.alive, bandId: p.bandId }));
+        return this.listPeople();
       case 'npc.inspect': arity(args, 1); return describe(actor(this.#sim, args[0]));
       case 'npc.need.set': {
         arity(args, 3);
