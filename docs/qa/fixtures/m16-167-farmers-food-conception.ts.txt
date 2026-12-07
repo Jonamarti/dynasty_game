@@ -1,0 +1,151 @@
+/** Observe exact farmers conception decisions, not a second implementation.
+ * Run twice per exact SHA, with and without observation; compare full hashes. */
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
+import {Simulation} from '../src/sim/core/Simulation.ts';
+import {telemetry} from '../src/sim/core/Telemetry.ts';
+import {LifeSystem,roofOverSleeper,roofOverPrivateRest,isUnderRoof,type LifeContext} from '../src/sim/systems/LifeSystem.ts';
+import {hasRoomFor,occupantsOf} from '../src/sim/ai/Occupancy.ts';
+import type {Person} from '../src/sim/entities/Person.ts';
+import {Brain} from '../src/sim/ai/Brain.ts';
+import {SCENARIOS} from './simcheck.ts';
+import {toCheckpointRecord} from '../src/sim/persistence/CheckpointRecords.ts';
+import {stableJson} from './checkpoint-fingerprint.ts';
+
+const traced=process.env.TRACE==='1';
+const output=process.env.TRACE_OUTPUT;
+if(!output)throw new Error('TRACE_OUTPUT required');
+const scenario=SCENARIOS.farmers!;
+telemetry.reset();telemetry.enable();
+const sim:Simulation=scenario.create?.(scenario.config)??new Simulation(scenario.config);
+scenario.setup?.(sim);
+if(!sim.player)sim.headlessFocusBand??=sim.livingPeople()[0]?.bandId??null;
+const hash=()=>createHash('sha256').update(stableJson(toCheckpointRecord(sim))).digest('hex');
+const initial=hash(),dayLength=sim.config.time.ticksPerDay;
+const counts:Record<string,number>={};
+const increment=(key:string,n=1)=>{counts[key]=(counts[key]??0)+n;};
+const eventKeys=['conception_opportunity','conception_block_spacing','conception_block_partner','conception_block_hunger',
+ 'conception_block_health','conception_attempt','conception_expected_rolls','conception_roll_miss','conception_no_roof','conception'];
+const candidateRoof=(p:Person)=>p.action==='sleep'?roofOverSleeper(p,sim.buildingsById):p.action==='rest'?
+ roofOverPrivateRest(p,sim.buildingsById,(x,y)=>sim.buildingAt(x,y),b=>
+ sim.peopleHash.queryRadius(b.centerX,b.centerY,Math.max(b.def.width,b.def.height)).filter(other=>isUnderRoof(b,other.x,other.y))):null;
+const admittedRoof=(p:Person)=>{const b=candidateRoof(p);return b&&hasRoomFor(b,p,sim.peopleHash)?b.id:null;};
+function personRow(p:Person){
+ const at=sim.buildingAt(p.x,p.y),target=p.targetBuildingId===null?null:sim.buildingsById.get(p.targetBuildingId)??null;
+ const covered=sim.buildings.filter(b=>b.complete&&!b.ruined&&b.def.places!==undefined&&b.def.shelter>0&&isUnderRoof(b,p.x,p.y));
+ const candidate=candidateRoof(p);
+ return {id:p.id,name:p.name,alive:p.alive,spouse:p.spouseId,household:p.householdId,band:p.bandId,
+  home:p.householdId===null?null:sim.householdsById.get(p.householdId)?.homeBuildingId??null,
+  action:p.action,x:p.x,y:p.y,needs:{...p.needs},health:p.health,age:p.years,target:p.targetBuildingId,
+  targetType:target?.def.id??null,targetUnder:target?isUnderRoof(target,p.x,p.y):false,
+  at:at?{id:at.id,type:at.def.id,host:at.hostId}:null,
+  candidate:candidate?.id??null,admitted:candidate?hasRoomFor(candidate,p,sim.peopleHash):false,
+  covered:covered.map(b=>({id:b.id,type:b.def.id,places:b.def.places,admitted:hasRoomFor(b,p,sim.peopleHash),
+   occupants:occupantsOf(b,sim.peopleHash).map(o=>({id:o.id,action:o.action,household:o.householdId}))}))};
+}
+type PersonRow=ReturnType<typeof personRow>;
+function absence(p:PersonRow|null):string{
+ if(!p||!p.alive)return 'absent_or_dead';
+ if(p.action!=='sleep'&&p.action!=='rest')return 'active_'+p.action;
+ if(p.candidate!==null&&!p.admitted)return 'capacity_denied';
+ if(p.action==='sleep')return p.target===null?'sleep_no_target':!p.targetUnder?'sleep_not_arrived':'sleep_invalid_roof';
+ if(p.at?.host!==null&&p.at?.host!==undefined&&p.covered.some(b=>b.id===p.at?.host&&b.admitted))
+  return 'rest_furniture_masks_host';
+ return p.covered.length?'rest_privacy_or_lookup':'rest_outside';
+}
+type Window={samples:number;shared:number;bothPhysicallyUnderSameRoof:number;nightSamples:number;nightShared:number};
+const windows=new Map<string,Window>();
+function observeWindow(){
+ if(sim.time.tick%dayLength===0)return;
+ const day=Math.ceil(sim.time.tick/dayLength);
+ for(const mother of sim.livingPeople()){
+  if(!mother.canBearChildren||mother.spouseId===null)continue;
+  const father=sim.peopleById.get(mother.spouseId);
+  if(!father?.alive||father.isChild)continue;
+  const key=day+':'+mother.id;
+  const row=windows.get(key)??{samples:0,shared:0,bothPhysicallyUnderSameRoof:0,nightSamples:0,nightShared:0};
+  const roof=admittedRoof(mother),same=roof!==null&&roof===admittedRoof(father);
+  row.samples++;if(same)row.shared++;
+  if(sim.time.isNight){row.nightSamples++;if(same)row.nightShared++;}
+  if(sim.buildings.some(b=>b.complete&&!b.ruined&&b.def.places!==undefined&&b.def.shelter>0&&
+    isUnderRoof(b,mother.x,mother.y)&&isUnderRoof(b,father.x,father.y)))row.bothPhysicallyUnderSameRoof++;
+  windows.set(key,row);
+ }
+}
+const events:unknown[]=[];
+let midnight=new Map<number,PersonRow>();
+const simProto=Simulation.prototype as unknown as {shareTheHearth(this:Simulation):void};
+const lifeProto=LifeSystem.prototype as unknown as {tryConceive(this:LifeSystem,mother:Person,ctx:LifeContext):void};
+const originalShare=simProto.shareTheHearth,originalConceive=lifeProto.tryConceive;
+assert.equal(typeof originalShare,'function');assert.equal(typeof originalConceive,'function');
+const foodEvents:unknown[]=[];
+const originalScore=Brain.prototype.score, originalThink=Brain.prototype.think;
+let thinking=false;
+let currentFoodEvent:{input:unknown;output:unknown;chosen?:unknown}|null=null;
+if(traced){
+ Brain.prototype.score=function(...args:Parameters<Brain['score']>){
+  const [p,ctx]=args;
+  const input=thinking&&p.knownTech.has('plant_lore')&&p.inventory.count('toxic_berries')>0?
+   {tick:ctx.time.tick,id:p.id,x:p.x,y:p.y,action:p.action,target:p.targetItemId,
+    needs:{...p.needs},health:p.health,inventory:p.inventory.entries(),
+    conditions:p.conditions.map(c=>({...c})),knownTech:[...p.knownTech]}:null;
+  const result=originalScore.apply(this,args);
+  if(input){
+   currentFoodEvent={input,output:{water:result.found.water?{x:result.found.water.x,y:result.found.water.y}:null,
+    foodToEat:result.found.foodToEat,scores:result.scores.map(row=>({...row})),
+    waterExplorePoint:result.found.waterExplorePoint,askWater:result.found.waterQuestionPeer?.id??null}};
+   foodEvents.push(currentFoodEvent);
+  }
+  return result;
+ };
+ Brain.prototype.think=function(...args:Parameters<Brain['think']>){
+  thinking=true;currentFoodEvent=null;
+  try{
+   const chosen=originalThink.apply(this,args);
+   const event=currentFoodEvent as {input:unknown;output:unknown;chosen?:unknown}|null;
+   if(event)event.chosen={action:chosen,target:args[0].targetItemId};
+   return chosen;
+  }finally{thinking=false;currentFoodEvent=null;}
+ };
+ simProto.shareTheHearth=function(){
+  midnight=new Map(this.livingPeople().map(p=>[p.id,personRow(p)] as const));
+  return originalShare.call(this);
+ };
+ lifeProto.tryConceive=function(mother,ctx){
+  const before=Object.fromEntries(eventKeys.map(k=>[k,telemetry.get(k)]));
+  const father=mother.spouseId===null?null:ctx.peopleById.get(mother.spouseId)??null;
+  const m=midnight.get(mother.id)??personRow(mother),f=father?(midnight.get(father.id)??personRow(father)):null;
+  const mr=ctx.roofTonight.get(mother.id)??null,fr=father?ctx.roofTonight.get(father.id)??null:null;
+  const window=windows.get(Math.floor(ctx.tick/dayLength)+':'+mother.id)??null;
+  originalConceive.call(this,mother,ctx);
+  const delta=Object.fromEntries(eventKeys.map(k=>[k,telemetry.get(k)-(before[k]??0)]));
+  const outcome=eventKeys.find(k=>!['conception_opportunity','conception_attempt','conception_expected_rolls'].includes(k)&&delta[k]!>0)??'unclassified';
+  increment(outcome);
+  if(delta.conception_attempt)increment(mr!==null&&mr===fr?'attempts_shared_midnight_roof':'attempts_without_shared_midnight_roof');
+  if(outcome==='conception_no_roof'){
+   increment(mr===null?(fr===null?'both_absent':'mother_absent'):fr===null?'father_absent':'different_roofs');
+   if(mr===null)increment('mother_'+absence(m));if(fr===null)increment('father_'+absence(f));
+   if(window&&window.nightShared>0)increment('no_roof_but_shared_sampled_this_night');
+   if(window&&window.shared>0)increment('no_roof_but_shared_sampled_this_day');
+  }
+  events.push({tick:ctx.tick,day:ctx.day,outcome,delta,mother:m,father:f,actualMotherRoof:mr,actualFatherRoof:fr,priorDaySamples:window});
+ };
+}
+try{
+ for(let i=1;i<=scenario.steps;i++){
+  sim.step();
+  if(traced&&i%4===0)observeWindow();
+ }
+}finally{simProto.shareTheHearth=originalShare;lifeProto.tryConceive=originalConceive;
+ Brain.prototype.score=originalScore;Brain.prototype.think=originalThink;}
+const counters=Object.fromEntries([...eventKeys,'birth','marriage','death_starvation','death_exposure','ate_toxic_wise','ate_toxic_unwise','poisoned_toxic_berries'].map(k=>[k,telemetry.get(k)]));
+if(traced){
+ assert.equal(events.length,counters.conception_opportunity);
+ assert.equal(counts.conception_no_roof??0,counters.conception_no_roof);
+ assert.equal(counts.conception??0,counters.conception);
+}
+const allCountersHash=createHash('sha256').update(stableJson(telemetry.snapshot())).digest('hex');
+const summary={initial,final:hash(),alive:sim.livingPeople().length,counters,counts,steps:scenario.steps,allCountersHash,foodEventCount:foodEvents.length};
+console.log('CONCEPTION_TRACE '+JSON.stringify(summary));
+writeFileSync(output,JSON.stringify({...summary,events,foodEvents},null,2));

@@ -1,0 +1,94 @@
+name: M16 #167 farmers food and conception paired trace (experiment only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-167-farmers-food-conception-pair-20261207'
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: control
+            ref: 8ee10a3460a51f0d8860fe9d838a70001f1a6a7b
+          - arm: candidate
+            ref: 41b9c08ac773cfc1742307d9e197bdd85b228614
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: arm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: arm/.nvmrc
+      - name: Replay exact farmers with and without observation
+        env:
+          EXACT_REF: ${{ matrix.ref }}
+        run: |
+          test "$(git -C arm rev-parse HEAD)" = "$EXACT_REF"
+          cp docs/qa/fixtures/m16-167-farmers-food-conception.ts.txt arm/tools/m16-167-farmers-food-conception.ts
+          cd arm
+          node tools/runtime-contract.mjs assert
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          for trace in 0 1; do
+            TRACE="$trace" TRACE_OUTPUT="conception-$trace.json" ./node_modules/.bin/vite-node tools/m16-167-farmers-food-conception.ts
+          done
+      - name: Require observer neutrality
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const a=JSON.parse(readFileSync('arm/conception-0.json','utf8'));
+          const b=JSON.parse(readFileSync('arm/conception-1.json','utf8'));
+          for(const k of ['initial','final','alive','steps','allCountersHash'])assert.equal(a[k],b[k],k);
+          assert.deepEqual(a.counters,b.counters);
+          console.log('NEUTRAL '+JSON.stringify({initial:b.initial,final:b.final,alive:b.alive,counters:b.counters,foodEventCount:b.foodEventCount}));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: farmers-${{ matrix.arm }}
+          path: arm/conception-*.json
+          if-no-files-found: warn
+  compare:
+    needs: trace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: farmers-*
+          path: evidence
+      - name: Compare exact trajectories and locate first differing observed score
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const load=arm=>JSON.parse(readFileSync('evidence/farmers-'+arm+'/conception-1.json','utf8'));
+          const a=load('control'),b=load('candidate');
+          assert.equal(a.initial,b.initial,'different starting state');
+          assert.equal(a.counters.birth,1,'control birth no longer matches prior CI');
+          for(const [key,value] of Object.entries({conception_attempt:700,conception_no_roof:66,conception_block_partner:16,conception:0,birth:0}))
+            assert.equal(b.counters[key],value,key);
+          assert.equal(b.alive,24);
+          const n=Math.min(a.foodEvents.length,b.foodEvents.length);
+          let i=0;
+          while(i<n&&JSON.stringify(a.foodEvents[i])===JSON.stringify(b.foodEvents[i]))i++;
+          const first=i===n&&a.foodEvents.length===b.foodEvents.length?null:
+            {index:i,sameRecordedInput:!!a.foodEvents[i]&&!!b.foodEvents[i]&&
+             JSON.stringify(a.foodEvents[i].input)===JSON.stringify(b.foodEvents[i].input),
+             control:a.foodEvents[i]??null,candidate:b.foodEvents[i]??null};
+          console.log('FIRST_OBSERVED_FOOD_DIFFERENCE '+JSON.stringify(first));
+          console.log('FARMERS_CONCEPTION_PAIR '+JSON.stringify({
+            control:{alive:a.alive,counters:a.counters,counts:a.counts,foodEventCount:a.foodEventCount},
+            candidate:{alive:b.alive,counters:b.counters,counts:b.counts,foodEventCount:b.foodEventCount},
+            observerNeutral:true}));
+          JS
