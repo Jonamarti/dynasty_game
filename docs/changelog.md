@@ -1,3 +1,7 @@
+## 2026-12-07 — M16 #170 — developer knowledge and real meal commands
+
+- Add registered skill adjustment, prerequisite-checked technology grant, synthetic told food belief observations, and real Simulation.eatItem command with normal health RNG, effects and learning. Inspect skills, refinement and ideas via detached deep copy. Four new focused tests in the existing fast suite. No discovery event for grants, no forced illness, no gameplay/version or baseline change. Exact CI required, no local execution.
+
 ## 2026-12-07 — M16 #170 — isolated developer command core (QA only)
 
 - Standalone DebugSession with detached canonical checkpoints, registered commands for NPC listing/inspection, five needs, positive health, ordinary food stack add/remove with exact capacity checks, real bounded stepping, named snapshots and canonical validation. Candidate edits validate before owner swap; same checkpoint + command runner, seven tests registered fast. No browser integration, save-slot changes, lifecycle edits, world-root support or game behavior/version change. Global diagnostics are not transactional; see docs/qa/m16-developer-toolkit.md. Exact CI required, no local execution.

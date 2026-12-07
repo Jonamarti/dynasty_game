@@ -4,7 +4,8 @@ import { Simulation } from '../sim/core/Simulation.ts';
 import { toCheckpointRecord, type CheckpointRecord } from '../sim/persistence/CheckpointRecords.ts';
 import { canTake } from '../sim/core/Carry.ts';
 import { ITEMS } from '../sim/entities/Item.ts';
-import type { Person } from '../sim/entities/Person.ts';
+import { SKILLS, type Person, type Skill } from '../sim/entities/Person.ts';
+import { TECH, prerequisitesMet, type Tech } from '../sim/knowledge/Tech.ts';
 
 const NEEDS = ['hunger', 'thirst', 'fatigue', 'cold', 'company'] as const;
 type Need = typeof NEEDS[number];
@@ -19,6 +20,10 @@ const HELP = {
   'npc.inspect': 'npc.inspect <id>',
   'npc.need.set': 'npc.need.set <id> <hunger|thirst|fatigue|cold|company> <0..100>',
   'npc.health.set': 'npc.health.set <id> <1..100>',
+  'npc.skill.set': 'npc.skill.set <id> <skill> <0..100>',
+  'npc.tech.grant': 'npc.tech.grant <id> <tech>',
+  'npc.belief.observe': 'npc.belief.observe <id> <eat:food|sick:food> <value> <alpha>',
+  'npc.eat': 'npc.eat <id> <food>',
   'inventory.add': 'inventory.add <id> <food> <positive amount>',
   'inventory.remove': 'inventory.remove <id> <food> <positive amount>',
   'time.step': 'time.step <1..1000>',
@@ -58,7 +63,8 @@ function describe(p: Person) {
     inventory: p.inventory.entries(), action: p.action, order: p.order,
     targetItemId: p.targetItemId, targetX: p.targetX, targetY: p.targetY,
     commitment: p.commitment === null ? null : { ...p.commitment },
-    knownTech: [...p.knownTech], conditions: p.conditions.map(c => ({ ...c })),
+    skills: { ...p.skills }, knownTech: [...p.knownTech], techLevel: [...p.techLevel],
+    ideas: p.ideas.map(idea => ({ ...idea })), conditions: p.conditions.map(c => ({ ...c })),
     beliefs: [...p.beliefs.entries()].map(([key, value]) => [key, { ...value }]),
     causeOfDeath: p.causeOfDeath,
   };
@@ -82,7 +88,7 @@ export class DebugSession {
   listCommands(): string[] { return Object.values(HELP); }
   checkpoint(): CheckpointRecord { return structuredClone(toCheckpointRecord(this.#sim)); }
   history(): DebugEntry[] { return structuredClone(this.#history); }
-  inspect(id: number) { return describe(actor(this.#sim, String(id))); }
+  inspect(id: number) { return structuredClone(describe(actor(this.#sim, String(id)))); }
   private edit(fn: (candidate: Simulation) => unknown): unknown {
     const candidate = Simulation.fromCheckpointRecord(this.checkpoint());
     const value = fn(candidate);
@@ -134,6 +140,66 @@ export class DebugSession {
           const p = actor(sim, args[0], true), before = p.health;
           p.health = value;
           return { id: p.id, before, after: value, forced: true };
+        });
+      }
+      case 'npc.skill.set': {
+        arity(args, 3);
+        requireValue(SKILLS.includes(args[1] as Skill), 'Unknown skill');
+        const skill = args[1] as Skill, value = numberArg(args[2], 0, 100);
+        actor(this.#sim, args[0], true);
+        return this.edit(sim => {
+          const p = actor(sim, args[0], true), before = p.skills[skill];
+          p.skills[skill] = value;
+          return { id: p.id, skill, before, after: value, forced: true };
+        });
+      }
+      case 'npc.tech.grant': {
+        arity(args, 2);
+        requireValue(args[1] !== undefined && Object.hasOwn(TECH, args[1]), 'Unknown technology');
+        const tech = args[1] as Tech;
+        actor(this.#sim, args[0], true);
+        return this.edit(sim => {
+          const p = actor(sim, args[0], true);
+          const alreadyKnown = p.knownTech.has(tech);
+          if (!alreadyKnown) {
+            requireValue(prerequisitesMet(tech, p.knownTech), 'Grant prerequisites first');
+            // Fixture preparation, not a discovery, lesson or recovered record.
+            p.knownTech.add(tech);
+            if (!p.techLevel.has(tech)) p.techLevel.set(tech, 0);
+            p.ideas = p.ideas.filter(idea => idea.tech !== tech);
+          }
+          return { id: p.id, tech, alreadyKnown, forced: true };
+        });
+      }
+      case 'npc.belief.observe': {
+        arity(args, 4);
+        const key = args[1] ?? '';
+        const match = /^(eat|sick):([a-z_]+)$/.exec(key);
+        requireValue(match && Object.hasOwn(ITEMS, match[2]!) && ITEMS[match[2]!]!.nutrition > 0,
+          'Only food expectation and illness observations are supported');
+        const observed = numberArg(args[2], 0, match[1] === 'sick' ? 1 : 1000);
+        const alpha = numberArg(args[3], 0.000001, 1);
+        actor(this.#sim, args[0], true);
+        return this.edit(sim => {
+          const p = actor(sim, args[0], true);
+          const before = structuredClone(p.beliefs.get(key) ?? null);
+          // Synthetic evidence is tagged told, not a personal meal or witness event.
+          p.beliefs.learn(key, observed, alpha, 'told', sim.time.tick);
+          return { id: p.id, key, before, after: { ...p.beliefs.get(key) }, forced: true };
+        });
+      }
+      case 'npc.eat': {
+        arity(args, 2);
+        const item = args[1] ?? '';
+        requireValue(Object.hasOwn(ITEMS, item) && ITEMS[item]!.nutrition > 0, 'Unknown food');
+        actor(this.#sim, args[0], true);
+        return this.edit(sim => {
+          const p = actor(sim, args[0], true);
+          const before = { amount: p.inventory.count(item), needs: { ...p.needs },
+            conditions: p.conditions.map(c => ({ ...c })) };
+          requireValue(sim.eatItem(p, item), 'Meal refused: no available portion');
+          return { id: p.id, item, before, after: { amount: p.inventory.count(item),
+            needs: { ...p.needs }, conditions: p.conditions.map(c => ({ ...c })) }, forced: false };
         });
       }
       case 'inventory.add':
