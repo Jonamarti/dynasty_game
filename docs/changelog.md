@@ -1,3 +1,7 @@
+## 2026-12-07 — M16 #170 — developer knowledge and real meal commands
+
+- Add registered skill adjustment, prerequisite-checked technology grant, synthetic told food belief observations, and real Simulation.eatItem command with normal health RNG, effects and learning. Inspect skills, refinement and ideas via detached deep copy. Four new focused tests in the existing fast suite. No discovery event for grants, no forced illness, no gameplay/version or baseline change. Exact CI required, no local execution.
+
 ## 2026-12-07 — M16 #170 — isolated browser developer laboratory
 
 - DEV-only ?debug=1 entry, F2 and optional ?debugTools=1 touch launcher in normal development tabs, separate manually stepped simulation and bilingual console/inspector; window.DynastyDebug API shares the session, reports export detached checkpoints and bounded history. No normal save reads/writes, no live-world mutation or production toolkit; Vite build guard checks emitted markers. Three browser tests registered in the existing E2E command. No gameplay/version or baseline change. Exact CI required; no local run.
