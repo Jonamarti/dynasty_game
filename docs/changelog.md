@@ -1,3 +1,7 @@
+## 2026-12-08 — M16 #170 — controlled pantry preparation in the developer lab
+
+- Add storage.list/inspect and atomic food-only storage.add/remove on completed sound ordinary stores. Keep pens and traps read-only; no capacity or reservation bypass, no fabricated NPC transfer or production. Four tests in the existing fast toolkit suite, docs and headless replay. Isolated QA only; no gameplay version, RNG, baseline or public build changes. Full exact CI required, no local execution.
+
 ## 2026-12-07 — M16 #170 — developer knowledge and real meal commands
 
 - Add registered skill adjustment, prerequisite-checked technology grant, synthetic told food belief observations, and real Simulation.eatItem command with normal health RNG, effects and learning. Inspect skills, refinement and ideas via detached deep copy. Four new focused tests in the existing fast suite. No discovery event for grants, no forced illness, no gameplay/version or baseline change. Exact CI required, no local execution.

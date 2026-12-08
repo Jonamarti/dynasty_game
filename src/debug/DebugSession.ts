@@ -4,6 +4,7 @@ import { Simulation } from '../sim/core/Simulation.ts';
 import { toCheckpointRecord, type CheckpointRecord } from '../sim/persistence/CheckpointRecords.ts';
 import { canTake } from '../sim/core/Carry.ts';
 import { ITEMS } from '../sim/entities/Item.ts';
+import { isHerd, isTrap, type Building } from '../sim/entities/Building.ts';
 import { SKILLS, type Person, type Skill } from '../sim/entities/Person.ts';
 import { TECH, prerequisitesMet, type Tech } from '../sim/knowledge/Tech.ts';
 
@@ -26,6 +27,10 @@ const HELP = {
   'npc.eat': 'npc.eat <id> <food>',
   'inventory.add': 'inventory.add <id> <food> <positive amount>',
   'inventory.remove': 'inventory.remove <id> <food> <positive amount>',
+  'storage.list': 'storage.list',
+  'storage.inspect': 'storage.inspect <building id>',
+  'storage.add': 'storage.add <building id> <food> <positive amount>',
+  'storage.remove': 'storage.remove <building id> <food> <positive amount>',
   'time.step': 'time.step <1..1000>',
   'snapshot.save': 'snapshot.save <name>',
   'snapshot.load': 'snapshot.load <name>',
@@ -54,6 +59,25 @@ function actor(sim: Simulation, raw: string | undefined, living = false): Person
   const p = sim.peopleById.get(id);
   requireValue(p && (!living || (p.alive && sim.people.includes(p))), 'No matching active living person');
   return p;
+}
+function storage(sim: Simulation, raw: string | undefined): Building {
+  const id = numberArg(raw, 1, Number.MAX_SAFE_INTEGER, true);
+  const building = sim.buildingsById.get(id);
+  requireValue(building && building.def.storage > 0, 'No matching storage building');
+  return building;
+}
+function editableStorage(building: Building): boolean {
+  // Pens and traps have living stock, draft reservations and production
+  // contracts. Fixture injection must not bypass those systems.
+  return building.complete && !building.ruined && !isHerd(building.def) && !isTrap(building.def);
+}
+function describeStorage(building: Building) {
+  return {
+    id: building.id, type: building.def.id, ownerBandId: building.ownerBandId,
+    x: building.x, y: building.y, complete: building.complete, ruined: building.ruined,
+    capacity: building.def.storage, free: building.storageFree,
+    editable: editableStorage(building), contents: building.store.entries(),
+  };
 }
 function describe(p: Person) {
   return {
@@ -224,6 +248,36 @@ export class DebugSession {
             requireValue(p.inventory.remove(item, amount) === amount, 'Unexpected partial removal');
           }
           return { id: p.id, item, before, after: p.inventory.count(item), amount, forced: true };
+        });
+      }
+      case 'storage.list':
+        arity(args, 0);
+        return this.#sim.buildings.filter(b => b.def.storage > 0).map(describeStorage);
+      case 'storage.inspect':
+        arity(args, 1);
+        return describeStorage(storage(this.#sim, args[0]));
+      case 'storage.add':
+      case 'storage.remove': {
+        arity(args, 3);
+        const item = args[1] ?? '';
+        requireValue(Object.hasOwn(ITEMS, item) && ITEMS[item]!.nutrition > 0 &&
+          !ITEMS[item]!.garment && !ITEMS[item]!.container, 'Only ordinary food stacks are supported');
+        const amount = numberArg(args[2], 0.000001, 1000);
+        requireValue(editableStorage(storage(this.#sim, args[0])), 'Storage is not editable');
+        return this.edit(sim => {
+          const building = storage(sim, args[0]), before = building.store.count(item);
+          requireValue(editableStorage(building), 'Storage is not editable');
+          if (verb === 'storage.add') {
+            requireValue(amount <= building.storageFree, 'Insufficient storage capacity');
+            building.store.add(item, amount);
+          } else {
+            requireValue(before >= amount, 'Insufficient food in storage');
+            requireValue(building.store.remove(item, amount) === amount, 'Unexpected partial removal');
+          }
+          // This is synthetic fixture preparation, not a transfer or a real
+          // delivery. No actor, permission, production or meal is fabricated.
+          return { id: building.id, item, before, after: building.store.count(item),
+            amount, forced: true };
         });
       }
       case 'time.step': {
