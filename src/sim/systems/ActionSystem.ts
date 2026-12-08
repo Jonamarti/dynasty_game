@@ -3286,7 +3286,17 @@ export class ActionSystem {
       return;
     }
 
-    const itemId = requested ?? store.store.bestFood() ?? store.store.entries()[0]?.[0];
+    // Unnamed autonomous non-herd trips are planned for food (larder or
+    // trap). Another actor may empty the edible stock during the journey.
+    // Do not turn that failed food errand into an unrelated material pickup.
+    // Explicit orders still permit the historical generic shelf withdrawal;
+    // named errands and the multi-product herd round above are unchanged.
+    const food = requested === null ? store.store.bestFood() : null;
+    if (requested === null && person.order === null && food === null && store.store.total > 0) {
+      this.abandon(person, 'no_food', ctx);
+      return;
+    }
+    const itemId = requested ?? food ?? store.store.entries()[0]?.[0];
     if (!itemId || store.store.count(itemId) === 0) {
       this.abandon(person, requested !== null ? 'take_item_gone' : 'store_empty', ctx);
       return;

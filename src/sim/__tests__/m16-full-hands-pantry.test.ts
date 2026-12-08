@@ -132,3 +132,70 @@ describe('M16: food access from the only known pantry with occupied hands', () =
     expect(score.scores.some(r => r.id === 'store')).toBe(false);
   });
 });
+
+describe('M16 #67: a stale food errand does not become a material withdrawal', () => {
+  function plannedFoodTrip() {
+    const f = fixture(false);
+    expect(f.brain.think(f.person, f.ctx)).toBe('take');
+    expect(f.person.targetBuildingId).toBe(f.store.id);
+    expect(f.person.targetItemId).toBeNull();
+    expect(f.person.order).toBeNull();
+    return f;
+  }
+
+  it('refuses material-only stock after food disappears from the chosen pantry', () => {
+    const { person, store, actions, actionCtx, stopped } = plannedFoodTrip();
+    store.store.remove('berries', 12);
+    store.store.add('sticks', 3);
+    actions.execute(person, actionCtx);
+    expect(stopped).toHaveBeenCalledWith(person, 'take', 'no_food');
+    expect(person.inventory.count('sticks')).toBe(0);
+    expect(store.store.count('sticks')).toBe(3);
+    expect(person.action).toBe('idle');
+  });
+
+  it('still takes food newly delivered during the trip', () => {
+    const { person, store, actions, actionCtx, stopped } = plannedFoodTrip();
+    store.store.remove('berries', 12);
+    store.store.add('sticks', 3);
+    store.store.add('fish', 1);
+    actions.execute(person, actionCtx);
+    expect(stopped).not.toHaveBeenCalled();
+    expect(person.inventory.count('fish')).toBe(1);
+    expect(store.store.count('fish')).toBe(0);
+    expect(store.store.count('sticks')).toBe(3);
+  });
+
+  it('preserves the empty-store refusal when all stock disappears', () => {
+    const { person, store, actions, actionCtx, stopped } = plannedFoodTrip();
+    store.store.remove('berries', 12);
+    actions.execute(person, actionCtx);
+    expect(stopped).toHaveBeenCalledWith(person, 'take', 'store_empty');
+    expect(person.inventory.total).toBe(0);
+  });
+
+  it('preserves a player-ordered unnamed material withdrawal', () => {
+    const { person, store, actions, actionCtx, stopped } = plannedFoodTrip();
+    store.store.remove('berries', 12);
+    store.store.add('sticks', 1);
+    person.order = 'take';
+    actions.execute(person, actionCtx);
+    expect(stopped).not.toHaveBeenCalled();
+    expect(person.inventory.count('sticks')).toBe(1);
+    expect(store.store.count('sticks')).toBe(0);
+  });
+
+  it('preserves a named fat errand even when no other food is present', () => {
+    const { person, store, actions, actionCtx, stopped } = plannedFoodTrip();
+    store.store.remove('berries', 12);
+    store.store.add('fat', 1);
+    store.store.add('sticks', 3);
+    person.targetItemId = 'fat';
+    person.targetItemCount = 1;
+    actions.execute(person, actionCtx);
+    expect(stopped).not.toHaveBeenCalled();
+    expect(person.inventory.count('fat')).toBe(1);
+    expect(store.store.count('fat')).toBe(0);
+    expect(store.store.count('sticks')).toBe(3);
+  });
+});

@@ -1,3 +1,7 @@
+## 2026-12-08 — 0.16.59-alpha — M16 #67 — stale food withdrawal without material substitution
+
+- Narrow executor-only slice of #67: if an unnamed autonomous non-herd food trip reaches a nonempty shelf whose food has disappeared, refuse with the existing no_food reason rather than picking up unrelated material. Empty stores, explicit orders, named lamp errands, herd rounds, food ranking, capacity and knowledge/risk policy are unchanged. Five focused tests added to the existing fast pantry suite; actual Brain.think and executor, controlled pantry and stock changes. No RNG, baseline, global rates or save schema changes. Full exact CI and paired evidence required before integration; no local execution. The remaining #67 viability, poison policy (#167), and divisible transfers (#75) are not solved by this change.
+
 ## 2026-12-07 — M16 #170 — developer knowledge and real meal commands
 
 - Add registered skill adjustment, prerequisite-checked technology grant, synthetic told food belief observations, and real Simulation.eatItem command with normal health RNG, effects and learning. Inspect skills, refinement and ideas via detached deep copy. Four new focused tests in the existing fast suite. No discovery event for grants, no forced illness, no gameplay/version or baseline change. Exact CI required, no local execution.
