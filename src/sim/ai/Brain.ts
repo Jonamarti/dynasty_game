@@ -37,6 +37,7 @@ import { SOW_SEED, SPREAD_LOAD } from '../entities/Field.ts';
 import { ORCHARD_SPACING, findPlantingSpot, plantable } from '../entities/Orchard.ts';
 import type { Building } from '../entities/Building.ts';
 import { hasRoomFor } from './Occupancy.ts';
+import { coupleRestPreference, coupleRoofBonus } from './CoupleRest.ts';
 import { hasFellingAxe } from '../knowledge/Felling.ts';
 import { averageRenown, type Household } from '../entities/Household.ts';
 import { statusPressure } from './Status.ts';
@@ -3578,6 +3579,13 @@ export class Brain {
           piece => (piece.def.restQuality ?? 1) * 10 -
             person.distanceTo({ x: piece.centerX, y: piece.centerY }));
       }
+      // A family preference only re-ranks existing usable sleep destinations.
+      // No new search, remote partner target, mandatory return, or reserved bed.
+      const couplePreference = ctx.motivation.homePressure && calm > 0 &&
+          !pressedByNeed(person, ctx.needs.workLimits) && !isCaptive(person)
+        ? coupleRestPreference(person, ctx.peopleById, neighbours, ctx.relationships,
+          homeId, nightNow * calm)
+        : null;
       restShelter = this.pickBest(ctx.buildingHash.queryRadius(person.x, person.y, ctx.sightRadius + 4)
         .filter(b => b.complete && !b.ruined && b.def.shelter > 0.2 &&
           hasRoomFor(b, person, ctx.peopleHash) && person.distanceTo({ x: b.centerX, y: b.centerY }) <= ctx.sightRadius &&
@@ -3603,7 +3611,8 @@ export class Brain {
           return b.def.shelter * 40 + roomQuality *
             (10 + (ctx.motivation.sleepQualityEffectsEnabled ? drive.comfort : 0)) -
             person.distanceTo({ x: b.centerX, y: b.centerY }) +
-            company * 2 * nightNow * sensitivity(person, 'belonging');
+            company * 2 * nightNow * sensitivity(person, 'belonging') +
+            coupleRoofBonus(couplePreference, b, ctx.peopleHash);
         });
       if (restShelter && !(urgentFoodSearch && curiosityExplorePoint)) {
         const nearness = this.proximityBonus(person,

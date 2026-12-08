@@ -1,3 +1,7 @@
+## 2026-12-08 — 0.16.59-alpha — M16 #175 A1: contextual shared-rest destination preference
+
+- Re-rank only the already eligible local sleeping refuges for a reciprocal adult couple: small bounded preference for the shared household's recorded home and for the roof under which the visible spouse is physically resting/admitted. Scale by dusk, calm, own regard, dread and loyalty; suppress for urgent needs, orders, recent harm/care pressure and captivity. Existing distance, quality, property, capacity, path-region and fatigue checks remain; no forced sleep/return, no new RNG, state or conception changes. Eight focused tests including actual Brain score, full/ruined exclusion and no effect in daylight; no baseline changes. Prior exact #174 farmers pair confirms sparse shared midnight roof (10 vs 9), not a demonstrated fertility defect. Validate separately from #174; both candidates use next alpha version and must reconcile if one integrates first. Full CI required, no local execution.
+
 ## 2026-12-07 — M16 #170 — developer knowledge and real meal commands
 
 - Add registered skill adjustment, prerequisite-checked technology grant, synthetic told food belief observations, and real Simulation.eatItem command with normal health RNG, effects and learning. Inspect skills, refinement and ideas via detached deep copy. Four new focused tests in the existing fast suite. No discovery event for grants, no forced illness, no gameplay/version or baseline change. Exact CI required, no local execution.
