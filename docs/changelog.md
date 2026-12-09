@@ -1,3 +1,7 @@
+## 2026-12-09 — 0.16.59-alpha — M16 #180 — exclude futile rest when a scored intake answer exists (candidate)
+
+- Observed in the paired craft trace: actor 21 repeatedly chose rest at hunger 57.425–58.195, immediately stopped hungry with no fatigue recovery, despite a positive forage offer. Share the existing wake intake predicate (thirst >45, then hunger >50) with Brain.think. For autonomous adults only, filter rest before commitment selection when a pertinent positive self-intake offer survives the allowed-action filter; do not retune scores, change executor stop precedence, add RNG, or alter sleep, shelter, player, child, orders, care or no-answer policy. Keep raw score and allowed-pool evidence distinct from the final decision pool. Six controlled fixtures registered fast, including real stop/meal and selected forage target. No local execution, no baseline changes; exact CI, original-red/candidate-green capability and paired replay still required. No claim about overall survival. Refs #93/#58/#177.
+
 ## 2026-12-09 — M16 #170 — bounded survival watches in the developer lab
 
 - Add time.until.need (inclusive at-least/at-most) and time.until.action for registered survival verbs. Check the initial and completed tick boundaries, stop at match/death/unavailable or explicit limit, return actual ticks and target. Extend detached actor inspection with real target IDs, timers and carrying capacity. Six tests in the existing fast toolkit suite. No normal gameplay, save schema, RNG, baseline or public build changes. No local execution; exact CI required.
