@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../core/Simulation.ts';
+import { configFor } from '../core/Difficulty.ts';
+import { isFoodKind } from '../entities/ResourceNode.ts';
 import { World } from '../core/World.ts';
 import { WorldState } from '../world/WorldState.ts';
 import { toCheckpointRecord } from '../persistence/CheckpointRecords.ts';
@@ -93,5 +95,55 @@ describe('m16-random-island-founders-accessible', () => {
     // Swimming, gathering and travelling are legitimate after founding;
     // do not assert that every person must stay on the original component.
     expect(checkpoint(restored)).toEqual(checkpoint(sim));
+  });
+});
+
+describe('M16 #184 actual UI settings bounds and resource access diagnostics', () => {
+  // UI range: 64..256 tiles, 1..8 bands, 2..30 members. Fix string seeds
+  // beforehand: an explicit browser URL supplies strings, unlike numeric seeds.
+  const profiles = [
+    { label: 'small-minimum', width: 64, bands: 1, people: 2 },
+    { label: 'small-maximum', width: 64, bands: 8, people: 30 },
+    { label: 'default-size-maximum', width: 128, bands: 8, people: 30 },
+    { label: 'large-minimum', width: 256, bands: 1, people: 2 },
+    { label: 'large-maximum', width: 256, bands: 8, people: 30 },
+  ];
+  const cases = profiles.flatMap(profile => ['11', '19', '40', '99'].map(seed => ({ ...profile, seed })));
+  it.each(cases)('$label seed $seed: physical founding and read-only resource census', ({ label, width, bands, people, seed }) => {
+    const settings = { 'world.width': width, 'population.bands': bands, 'population.peoplePerBand': people };
+    const sim = new WorldState({ ...configFor('normal', settings), seed }).current;
+    expect(sim.time.tick).toBe(0);
+    expect([sim.world.width, sim.world.height]).toEqual([width, width]);
+    const census = sim.bands.filter(b => !b.outcast).map(band => {
+      const reached = dryReachable(sim.world, band.homeX, band.homeY);
+      const distance = (x: number, y: number) => sim.world.inBounds(x, y)
+        ? reached.get(sim.world.index(x, y)) : undefined;
+      const nearest = (values: number[]) => values.length ? Math.min(...values) : null;
+      const members = sim.people.filter(p => p.bandId === band.id);
+      const foods = sim.nodes.filter(n => n.amount >= 1 && isFoodKind(n) && distance(n.x, n.y) !== undefined);
+      const sticks = sim.nodes.filter(n => n.kind === 'sticks' && n.amount >= 1 && distance(n.x, n.y) !== undefined);
+      const shore = [...reached].filter(([i]) => sim.world.isFreshShore(i % width, Math.floor(i / width)));
+      return {
+        id: band.id,
+        home: [band.homeX, band.homeY],
+        members: members.length,
+        invalidMembers: members.filter(p => distance(p.x, p.y) === undefined).map(p => p.id),
+        dryArea: reached.size,
+        localDryArea: [...reached.keys()].filter(i => Math.abs(i % width - band.homeX) <= 7 &&
+          Math.abs(Math.floor(i / width) - band.homeY) <= 7).length,
+        distinctMemberTiles: new Set(members.map(p => sim.world.index(p.x, p.y))).size,
+        shoreDistance: nearest(shore.map(([, d]) => d)),
+        foodNodes: foods.length,
+        foodUnits: foods.reduce((sum, n) => sum + n.amount, 0),
+        nearestFood: nearest(foods.map(n => distance(n.x, n.y)!)),
+        stickNodes: sticks.length,
+        nearestSticks: nearest(sticks.map(n => distance(n.x, n.y)!)),
+      };
+    });
+    console.log('M16_184_UI_PROFILE ' + JSON.stringify({ label, seed, width, bands, people, census }));
+    // This is a geometric census, not proof of dietary safety, permission,
+    // season, knowledge, available tools, or carrying capacity. No invented
+    // survival threshold for intentionally crowded or food-scarce settings.
+    checkFounders(sim, bands, people);
   });
 });

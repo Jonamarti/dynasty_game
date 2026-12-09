@@ -5,6 +5,8 @@
  * this file's own "no water, no dry ground either" test below for the one case that is still a hard refusal.
  */
 import { test, expect, type Page } from '@playwright/test';
+import type { Simulation } from '../src/sim/core/Simulation.ts';
+import type { WorldState } from '../src/sim/world/WorldState.ts';
 
 const SHOTS = process.env.DYNASTY_CAPTURE_DIR ?? 'artifacts/playwright/captures/world-picker/m15-phase33-earth-start-2026-10-07';
 
@@ -103,5 +105,90 @@ test('a random island is the other door, and the Spanish picker reads in Spanish
   await expect(page.locator('.settings')).toBeVisible();
   await expect(picker).toBeHidden();
   expect((await freshWater(page)).kind).toBe('legacyIsland');
+  expect(errors).toEqual([]);
+});
+
+/** Inspect the real pre-start world, without moving characters or asking the
+ * production founding helper whether its own result is correct. */
+async function islandFounders(page: Page) {
+  return page.evaluate(() => {
+    const d = (window as unknown as { __dynasty: { sim: Simulation; worldState: WorldState } }).__dynasty;
+    const sim = d.sim, world = sim.world;
+    const bands = sim.bands.filter(b => !b.outcast);
+    const invalid: string[] = [];
+    const dry = (x: number, y: number) => world.inBounds(x, y) && world.isWalkable(x, y) && !world.isWater(x, y);
+    const populations: number[] = [];
+    for (const band of bands) {
+      const seen = new Set<number>();
+      if (dry(band.homeX, band.homeY)) {
+        const queue = [world.index(band.homeX, band.homeY)];
+        seen.add(queue[0]!);
+        for (let head = 0; head < queue.length; head++) {
+          const i = queue[head]!, x = i % world.width, y = Math.floor(i / world.width);
+          for (const [tx, ty] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]] as const) {
+            if (!dry(tx, ty)) continue;
+            const at = world.index(tx, ty);
+            if (!seen.has(at)) { seen.add(at); queue.push(at); }
+          }
+        }
+      }
+      const connected = (x: number, y: number) => dry(x, y) && seen.has(world.index(x, y));
+      const members = sim.people.filter(p => p.bandId === band.id);
+      populations.push(members.length);
+      if (!seen.size) invalid.push('camp:' + band.id);
+      if (![...seen].some(i => world.isFreshShore(i % world.width, Math.floor(i / world.width)))) invalid.push('water:' + band.id);
+      for (const p of members) if (!connected(p.x, p.y)) invalid.push('person:' + p.id);
+      for (const s of sim.buildings.filter(b => b.ownerBandId === band.id)) {
+        for (let dy = 0; dy < s.def.height; dy++) {
+          for (let dx = 0; dx < s.def.width; dx++) {
+            if (!connected(s.x + dx, s.y + dy)) invalid.push('site:' + s.id);
+          }
+        }
+      }
+    }
+    return {
+      kind: d.worldState.geography.kind, tick: sim.time.tick,
+      width: world.width, height: world.height, bands: bands.length,
+      requestedPeople: sim.config.population.peoplePerBand, populations, invalid,
+    };
+  });
+}
+
+test('M16 #184 random island founders stay dry and connected through the actual pre-start population rebuild', async ({ page }) => {
+  const errors = guardErrors(page);
+  await page.goto('/?seed=19&defaults=1&lang=en');
+  const picker = page.locator('.worldpicker');
+  await expect(picker.locator('.worldpicker-canvas')).toBeVisible({ timeout: 20_000 });
+  await picker.locator('.worldpicker-island').click();
+  await expect(page.locator('.settings')).toBeVisible();
+  await page.locator('.settings button', { hasText: 'Begin' }).click();
+  const creation = page.locator('.newgame');
+  await expect(creation).toBeVisible();
+  const initial = await islandFounders(page);
+  expect(initial.kind).toBe('legacyIsland');
+  expect(initial.tick).toBe(0);
+  expect(initial.bands).toBe(3);
+  expect(initial.invalid).toEqual([]);
+
+  async function setNumber(label: string, value: number) {
+    const field = creation.locator('.settings-row').filter({ hasText: label }).locator('.settings-number');
+    await field.fill(String(value));
+    await field.press('Tab');
+  }
+  await setNumber('Island size', 64);
+  await expect.poll(async () => (await islandFounders(page)).width).toBe(64);
+  await setNumber('Tribes', 8);
+  await expect(creation.locator('[data-act="band"]')).toHaveCount(8);
+  await setNumber('People per tribe', 30);
+  await expect.poll(async () => (await islandFounders(page)).requestedPeople).toBe(30);
+  const changed = await islandFounders(page);
+  expect(changed.kind).toBe('legacyIsland');
+  expect(changed.tick).toBe(0);
+  expect([changed.width, changed.height, changed.bands]).toEqual([64, 64, 8]);
+  expect(changed.invalid).toEqual([]);
+  expect(changed.populations).toHaveLength(8);
+  expect(changed.populations.every(n => n >= 30 && n <= 31)).toBe(true);
+  await page.screenshot({ path: (process.env.DYNASTY_CAPTURE_DIR ??
+    'artifacts/playwright/captures/world-picker/m16-184-island-founding-2026-12-09') + '/random-island-before-start.png' });
   expect(errors).toEqual([]);
 });
