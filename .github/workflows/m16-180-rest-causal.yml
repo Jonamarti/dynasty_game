@@ -1,0 +1,104 @@
+name: M16 180 exact rest red-green and paired causal replay (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-180-rest-causal-proof-20261209'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    if: github.ref == 'refs/heads/experiment/m16-180-rest-causal-proof-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: probe
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '54a34ecb1948626c7a96dd0cf292ea0f090a5bb4'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '279985395cb1c4dc8e72b5402d8b5f8d6c4c50a5'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.3'
+      - name: Exact control-red / candidate-green (same test file)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '54a34ecb1948626c7a96dd0cf292ea0f090a5bb4'
+          test "$(git -C candidate rev-parse HEAD)" = '279985395cb1c4dc8e72b5402d8b5f8d6c4c50a5'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          file=src/sim/__tests__/m16-rest-intake-loop.test.ts
+          cp "candidate/$file" "control/$file"
+          for arm in control candidate; do
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps))
+            set +e
+            (cd "$arm" && npx --no-install vitest run "$file" --reporter=json --outputFile="$GITHUB_WORKSPACE/results/$arm-tests.json")
+            status=$?
+            set -e
+            if [ "$arm" = control ]; then test "$status" -eq 1; else test "$status" -eq 0; fi
+          done
+          node probe/tools/m16-180-rest-compare.mjs focused "$GITHUB_WORKSPACE/results"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-180-focused
+          path: results/
+          if-no-files-found: warn
+  paired:
+    if: github.ref == 'refs/heads/experiment/m16-180-rest-causal-proof-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [band-1, craft]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: probe
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '54a34ecb1948626c7a96dd0cf292ea0f090a5bb4'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '279985395cb1c4dc8e72b5402d8b5f8d6c4c50a5'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.3'
+      - name: Replay exact sources and prove neutral observation
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '54a34ecb1948626c7a96dd0cf292ea0f090a5bb4'
+          test "$(git -C candidate rev-parse HEAD)" = '279985395cb1c4dc8e72b5402d8b5f8d6c4c50a5'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            cp probe/tools/m16-180-rest-probe.ts "$arm/tools/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps))
+            for mode in clean observed; do
+              (cd "$arm" && npx --no-install vite-node tools/m16-180-rest-probe.ts -- "$SCENARIO" "$mode" "$GITHUB_WORKSPACE/results/$arm-$mode.json")
+            done
+          done
+          node probe/tools/m16-180-rest-compare.mjs "$SCENARIO" "$GITHUB_WORKSPACE/results"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-180-${{ matrix.scenario }}
+          path: results/
+          if-no-files-found: warn
