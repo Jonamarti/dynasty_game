@@ -632,6 +632,15 @@ export function pressedByNeed(
     person.needs.cold > workLimit(person, 'cold', limits, answers);
 }
 
+/** The intake part of waking from rest/sleep. Keep entry and continuation
+ * on the same physical thresholds and preserve the original thirst priority.
+ * Danger, care and fatigue checks still belong to wakeReason. */
+export function restIntakeWakeReason(person: Person): 'thirsty' | 'hungry' | null {
+  if (person.needs.thirst > 45) return 'thirsty';
+  if (person.needs.hunger > 50) return 'hungry';
+  return null;
+}
+
 /** Ticks to take something that is not yours without being obvious about it. */
 const STEAL_TICKS = 30;
 
@@ -4708,8 +4717,8 @@ export class ActionSystem {
   private wakeReason(person: Person, ctx: ActionContext): string | null {
     const interrupted = this.interruption(person, ctx, { ignoreLaden: true, ignoreNeeds: true });
     if (interrupted) return interrupted;
-    if (person.needs.thirst > 45) return 'thirsty';
-    if (person.needs.hunger > 50) return 'hungry';
+    const intakeWake = restIntakeWakeReason(person);
+    if (intakeWake) return intakeWake;
     // Cold is deliberately absent. The roof overhead is the thing that fixes
     // cold, and throwing somebody out of the hut for being cold in it is a
     // circle. `NeedsSystem.shelterAt` warms them where they lie.
