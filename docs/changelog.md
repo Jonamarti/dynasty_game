@@ -1,3 +1,7 @@
+## 2026-12-09 — 0.16.59-alpha — M16 #184 — founding families on connected dry island ground (draft)
+
+- Separate temporary dry-land founding components from wadeable movement regions. Preserve adequate classic camp choices, otherwise prefer a sufficiently large dry component with a reachable shore and local room; snap all founding family positions onto that component, and restrict starter footprints to it. Geographic starts and runtime movement unchanged; no new random draws or persistent state. Add three controlled terrain tests (fast) and a 100-seed classic constructor suite plus a WorldState/checkpoint 77-step replay. No local execution: exact baseline reproduction, full CI, UI confirmation and review of impossible configurations are required. No change to emergence policy, historical references or starter-site count. See #184.
+
 ## 2026-12-09 — M16 #170 — bounded survival watches in the developer lab
 
 - Add time.until.need (inclusive at-least/at-most) and time.until.action for registered survival verbs. Check the initial and completed tick boundaries, stop at match/death/unavailable or explicit limit, return actual ticks and target. Extend detached actor inspection with real target IDs, timers and carrying capacity. Six tests in the existing fast toolkit suite. No normal gameplay, save schema, RNG, baseline or public build changes. No local execution; exact CI required.
