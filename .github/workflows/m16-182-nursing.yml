@@ -1,0 +1,45 @@
+name: M16 182 autonomous nursing pilot (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-182-autonomous-nursing-20261209'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nursing:
+    if: github.ref == 'refs/heads/experiment/m16-182-autonomous-nursing-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [feed-parent, m16-care-1, m16-care-2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci || npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - name: Observe actual nursing decisions, physiology and recurrent cries
+        env:
+          SEED: ${{ matrix.seed }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          for variant in hungry thirsty sated-short recurring; do
+            for mode in clean observed; do
+              npx --no-install vite-node tools/m16-182-nursing-pilot.ts -- "$SEED" "$variant" "$mode" "results/$variant-$mode.json"
+            done
+          done
+          node tools/m16-182-nursing-compare.mjs "$SEED" results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-nursing-${{ matrix.seed }}
+          path: results/
+          if-no-files-found: warn
