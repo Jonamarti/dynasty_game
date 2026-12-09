@@ -1,0 +1,65 @@
+name: M16 182 five-couple autonomous reproduction pilot (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-182-five-couple-reproduction-20261209'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reproduction:
+    if: github.ref == 'refs/heads/experiment/m16-182-five-couple-reproduction-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        seed: [m16-family-1, m16-family-2, m16-family-3, m16-family-4, m16-family-5, m16-family-6, m16-family-7, m16-family-8]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci || npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - name: Observe fixed five-couple cohort and no-roof control
+        env:
+          SEED: ${{ matrix.seed }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          for variant in private-homes no-roof; do
+            for mode in clean observed; do
+              npx --no-install vite-node tools/m16-182-reproduction-pilot.ts -- "$SEED" "$variant" "$mode" "results/$variant-$mode.json"
+            done
+          done
+          node tools/m16-182-reproduction-compare.mjs "$SEED" results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reproduction-${{ matrix.seed }}
+          path: results/
+          if-no-files-found: warn
+  cohort:
+    needs: reproduction
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: reproduction-m16-family-*
+          path: results
+      - run: node tools/m16-182-reproduction-cohort.mjs results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reproduction-cohort
+          path: results/cohort.json
