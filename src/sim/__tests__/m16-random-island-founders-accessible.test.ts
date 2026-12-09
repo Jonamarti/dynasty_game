@@ -76,6 +76,40 @@ describe('m16-random-island-founders-accessible', () => {
       .toEqual([[88, 46], [92, 57], [99, 105]]);
   });
 
+
+  it('repairs the adjacent wet camp in millers without rerolling valid sites or the founding roster', () => {
+    // Measured on 54a34ec in diagnostic run 48408517365. The original
+    // camp (45,107) was not dry. A one-tile correction must not cause
+    // unnecessary changes to the random building proposal stream.
+    const sim = new Simulation({
+      seed: 'quern', time: { startDay: 10 },
+      population: { bands: 2, peoplePerBand: 8, startingTech: ['stoneworking', 'grinding', 'cordage'] },
+    });
+    checkFounders(sim, 2, 8);
+    const band = sim.bands.find(b => b.id === 1)!;
+    expect([band.homeX, band.homeY]).toEqual([45, 106]);
+    expect(sim.people.filter(p => p.bandId === band.id).map(p => [p.id, p.name, p.sex, p.age]))
+      .toEqual([[9,"Coria","male",1136.7870780057751],[10,"Ara","female",1236.9523942540877],[11,"Garok","female",86.25722877071439],[12,"Halor","male",1117.7428277061233],[13,"Velul","female",1174.4310898278752],[14,"Dunok","female",508.4698041675961],[15,"Rhaok","male",92.74762049153331],[16,"Othon","male",491.17886480452853]]);
+    expect(sim.buildings.filter(b => b.ownerBandId === band.id).map(b => [b.id, b.def.id, b.x, b.y]))
+      .toEqual([[4,"mud_hut",49,102],[5,"mud_hut",40,102],[6,"storage_pit",47,106]]);
+  });
+
+  it('repairs the disconnected members in generations without moving the already connected members or sites', () => {
+    // Same exact baseline diagnostic. Six people required repair, not
+    // an entirely new camp or a new random founding population.
+    const sim = new Simulation({ seed: 'generations' });
+    checkFounders(sim, 3, 10);
+    const band = sim.bands.find(b => b.id === 1)!;
+    expect([band.homeX, band.homeY]).toEqual([78, 118]);
+    expect(sim.people.filter(p => p.bandId === band.id).map(p => [p.id, p.name, p.sex, p.age]))
+      .toEqual([[11,"Ungsh","male",939.8228289583807],[12,"Esken","female",1089.562555451516],[13,"Lorra","male",43.73097451716163],[14,"Othak","male",1198.4805295013427],[15,"Ungva","female",1143.650574586594],[16,"Moran","female",332.45616850570275],[17,"Pyrra","male",437.95066834340645],[18,"Ithik","male",2036.5106881596148],[19,"Hala","male",1179.1219850251607],[20,"Garra","female",1245.587842389398]]);
+    const unchanged = [[11,78,122],[12,78,119],[13,78,122],[20,78,114]];
+    const ids = new Set(unchanged.map(p => p[0]));
+    expect(sim.people.filter(p => ids.has(p.id)).map(p => [p.id,p.x,p.y])).toEqual(unchanged);
+    expect(sim.buildings.filter(b => b.ownerBandId === band.id).map(b => [b.id, b.def.id, b.x, b.y]))
+      .toEqual([[4,"mud_hut",75,117],[5,"mud_hut",74,121],[6,"storage_pit",73,114]]);
+  });
+
   it('uses the same founding rules on the classic WorldState start and through a current-build checkpoint', () => {
     const config = { seed: 'island-founding-184', population: { bands: 3, peoplePerBand: 10 } };
     const sim = new WorldState(config).current;
