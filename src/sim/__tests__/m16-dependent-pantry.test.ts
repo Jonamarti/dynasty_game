@@ -24,6 +24,22 @@ describe('M16 #188 dependent-driven pantry acquisition',()=>{
     expect(w.order).toBeNull();
     expect(w.target).toBe(r.before.pantry.id);
    }
+   for(const d of r.deposits){
+    expect(d.debited,'actual donor debit for each deposit').toBe(d.credit);
+    expect(d.order).toBeNull();
+    expect(d.target).toBe(r.before.pantry.id);
+   }
+   expect(r.unexplainedPantryChanges).toHaveLength(0);
+   const withdrawn=r.withdrawals.reduce((sum,w)=>sum+w.debit,0);
+   const deposited=r.deposits.reduce((sum,d)=>sum+d.credit,0);
+   if(variant==='hungry-stocked')
+    console.log('FAMILY_PANTRY_LEDGER '+JSON.stringify({seed,
+     initial:r.before.pantry.berries,final:r.after.pantry.berries,withdrawn,deposited,
+     withdrawals:r.withdrawals,deposits:r.deposits,meals,childHunger:child.needs.hunger}));
+   // Include actual, independently observed returns to the pantry, not an
+   // assumed residual. Any unexplained final delta remains a test failure.
+   expect(r.before.pantry.berries+deposited-withdrawn,'stock conservation across the whole trial')
+    .toBe(r.after.pantry.berries);
    if(variant==='hungry-stocked'){
     expect(r.takeOffers,'parent has dependent-driven take offer').toBeGreaterThan(0);
     expect(r.takeChoices,'real autonomous withdrawal').toBeGreaterThan(0);
@@ -32,8 +48,7 @@ describe('M16 #188 dependent-driven pantry acquisition',()=>{
      w.item==='berries'&&w.ownHunger<25&&w.childHunger>=r.childFeedAt))).toBe(true);
     expect(child.needs.hunger).toBeLessThan(60);
     expect(r.after.pantry.berries).toBeLessThan(r.before.pantry.berries);
-    expect(r.before.pantry.berries-r.after.pantry.berries).toBe(
-      r.withdrawals.reduce((sum,w)=>sum+w.debit,0));
+
    }else if(variant==='adult-hungry-stocked'){
     expect(r.selfMeals.some(m=>m.hungerAfter<m.hungerBefore&&
       r.withdrawals.some(w=>w.actor===m.actor&&w.tick<=m.tick&&w.item===null))).toBe(true);
