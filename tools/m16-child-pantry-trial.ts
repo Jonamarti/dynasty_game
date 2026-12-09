@@ -121,6 +121,9 @@ const meals:{tick:number;actor:number;order:Person['order'];target:Person['targe
  hungerBefore:number;hungerAfter:number;childPackBefore:number;childPackAfter:number}[]=[];
 const withdrawals:{tick:number;actor:number;order:Person['order'];target:Person['targetBuildingId'];
  item:Person['targetItemId'];ownHunger:number;childHunger:number;debit:number;received:number}[]=[];
+const deposits:{tick:number;actor:number;order:Person['order'];target:Person['targetBuildingId'];
+ credit:number;debited:number}[]=[];
+const unexplainedPantryChanges:{tick:number;actor:number;action:Person['action'];delta:number}[]=[];
 const selfMeals:{tick:number;actor:number;order:Person['order'];debit:number;hungerBefore:number;hungerAfter:number}[]=[];
 const scoreEvidence:{tick:number;actor:number;ownHunger:number;dependentHunger:number;pantryFood:number;
  carriedFood:number;takeScore:number|null;target:number|null;scores:{id:string;score:number}[]}[]=[];
@@ -166,9 +169,15 @@ if(mode==='observed'){
     berries=p.inventory.count('berries'),hunger=child.needs.hunger,held=child.inventory.count('berries'),
     ownHunger=p.needs.hunger,stored=pantry.store.count('berries');
   execute(p,ctx);
-  if(action==='take'&&building===pantry.id&&pantry.store.count('berries')<stored)
+  const delta=pantry.store.count('berries')-stored;
+  if(action==='take'&&building===pantry.id&&delta<0)
    withdrawals.push({tick:ctx.tick,actor:p.id,order,target:building,item,ownHunger,childHunger:hunger,
-     debit:stored-pantry.store.count('berries'),received:p.inventory.count('berries')-berries});
+     debit:-delta,received:p.inventory.count('berries')-berries});
+  else if(action==='store'&&building===pantry.id&&delta>0)
+   deposits.push({tick:ctx.tick,actor:p.id,order,target:building,
+     credit:delta,debited:berries-p.inventory.count('berries')});
+  else if(delta!==0)
+   unexplainedPantryChanges.push({tick:ctx.tick,actor:p.id,action,delta});
   if(action==='eat'&&p!==child&&p.inventory.count('berries')<berries)
    selfMeals.push({tick:ctx.tick,actor:p.id,order,debit:berries-p.inventory.count('berries'),
      hungerBefore:ownHunger,hungerAfter:p.needs.hunger});
@@ -189,7 +198,7 @@ try{
  const after=snapshot(),final=canonical(),counts=telemetry.snapshot();
  const result={seed,variant,mode,initial,final,before,after,limit,childId:child.id,
   motherId:mother.id,fatherId:father.id,childFeedAt:CHILD_FEED_AT,choiceCount,feedChoices,histogram,
-  choices,meals,withdrawals,selfMeals,scoreEvidence,parentScoreCount,takeOffers,takeChoices,telemetry:counts,
+  choices,meals,withdrawals,deposits,unexplainedPantryChanges,selfMeals,scoreEvidence,parentScoreCount,takeOffers,takeChoices,telemetry:counts,
   limitations:'Weaned child, two parents, real accessible band-owned stockpile only, empty initial packs. Actual hunger and health; other need drains neutralized. No natural food, rivals, bandmates or daily planning. Not a survival or nursing test.'};
  return result;
 }finally{
