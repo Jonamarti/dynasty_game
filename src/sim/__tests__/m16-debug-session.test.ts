@@ -227,3 +227,95 @@ describe('M16 #170: isolated storage fixture controls', () => {
     expect(session.checkpoint()).toEqual(record);
   });
 });
+
+describe('M16 #170: bounded end-of-tick survival watches', () => {
+  it('exposes actual action target IDs, timer and capacity without leaking mutable state', () => {
+    const { sim, session, id, record } = fixture();
+    const p = sim.peopleById.get(id)!;
+    expect(session.inspect(id)).toMatchObject({
+      targetBuildingId: p.targetBuildingId, targetNodeId: p.targetNodeId,
+      targetPersonId: p.targetPersonId, targetItemCount: p.targetItemCount,
+      actionTimer: p.actionTimer, carrying: p.carrying, capacity: p.carryCapacity,
+    });
+    expect(session.checkpoint()).toEqual(record);
+  });
+
+  it('returns immediately if a need threshold is already satisfied', () => {
+    const { session, id } = fixture();
+    expect(session.execute('npc.need.set '+id+' hunger 95').ok).toBe(true);
+    const before = session.checkpoint(), tick = session.tick;
+    expect(session.execute('time.until.need '+id+' hunger at-least 95 20')).toMatchObject({
+      ok: true, value: { status: 'matched', steps: 0, tick, observed: 95 },
+    });
+    expect(session.execute('time.until.need '+id+' hunger at-most 95 20')).toMatchObject({
+      ok: true, value: { status: 'matched', steps: 0, tick, observed: 95 },
+    });
+    expect(session.checkpoint()).toEqual(before);
+  });
+
+  it('stops at the first qualifying hunger boundary and matches ordinary stepping', () => {
+    const { session, id } = fixture();
+    expect(session.execute('npc.need.set '+id+' hunger 0').ok).toBe(true);
+    const reference = Simulation.fromCheckpointRecord(session.checkpoint());
+    const limit = 80, threshold = 0.001;
+    let steps = 0;
+    while (steps < limit && reference.peopleById.get(id)!.needs.hunger < threshold) {
+      reference.step(); steps++;
+    }
+    expect(steps).toBeGreaterThan(0);
+    expect(steps).toBeLessThan(limit);
+    expect(reference.peopleById.get(id)!.needs.hunger).toBeGreaterThanOrEqual(threshold);
+    expect(session.execute('time.until.need '+id+' hunger at-least 0.001 80')).toMatchObject({
+      ok: true, value: { status: 'matched', steps, tick: reference.time.tick,
+        observed: reference.peopleById.get(id)!.needs.hunger },
+    });
+    expect(session.checkpoint()).toEqual(toCheckpointRecord(reference));
+  });
+
+  it('returns an honest limit and advances exactly the requested ticks', () => {
+    const { session, id } = fixture();
+    expect(session.execute('npc.need.set '+id+' hunger 0').ok).toBe(true);
+    const reference = Simulation.fromCheckpointRecord(session.checkpoint());
+    reference.step();
+    expect(reference.peopleById.get(id)!.needs.hunger).toBeLessThan(100);
+    expect(session.execute('time.until.need '+id+' hunger at-least 100 1')).toMatchObject({
+      ok: true, value: { status: 'limit', steps: 1, tick: reference.time.tick },
+    });
+    expect(session.checkpoint()).toEqual(toCheckpointRecord(reference));
+  });
+
+  it('observes an actual food withdrawal action or the exact limit without forcing a decision', () => {
+    const { session, id } = fixture();
+    const reference = Simulation.fromCheckpointRecord(session.checkpoint());
+    let steps = 0;
+    while (steps < 40 && reference.peopleById.get(id)!.action !== 'take') {
+      reference.step(); steps++;
+    }
+    const p = reference.peopleById.get(id)!;
+    expect(session.execute('time.until.action '+id+' take 40')).toMatchObject({
+      ok: true, value: { status: p.action === 'take' ? 'matched' : 'limit',
+        steps, tick: reference.time.tick, action: p.action, targetBuildingId: p.targetBuildingId },
+    });
+    expect(session.checkpoint()).toEqual(toCheckpointRecord(reference));
+  });
+
+  it('rejects invalid watches atomically, and replays bounded watches identically', () => {
+    const { session, record, id } = fixture();
+    for (const command of [
+      'time.until.need '+id+' __proto__ at-least 90 10',
+      'time.until.need '+id+' thirst greater 90 10',
+      'time.until.need '+id+' thirst at-most NaN 10',
+      'time.until.need '+id+' thirst at-most 100 0',
+      'time.until.need '+id+' thirst at-most 100 1001',
+      'time.until.action '+id+' fake_action 20',
+      'time.until.action '+id+' take 1.5',
+      'time.until.action 999999 take 20',
+    ]) expect(session.execute(command).ok, command).toBe(false);
+    expect(session.checkpoint()).toEqual(record);
+    const commands = ['npc.need.set '+id+' thirst 80',
+      'time.until.need '+id+' thirst at-most 0 20', 'time.until.action '+id+' drink 20'];
+    const a = runDebugScenario(record, commands), b = runDebugScenario(record, commands);
+    expect(a.results.map(r => r.ok)).toEqual([true, true, true]);
+    expect(a).toEqual(b);
+  });
+});

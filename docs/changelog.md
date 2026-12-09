@@ -1,3 +1,7 @@
+## 2026-12-09 — M16 #170 — bounded survival watches in the developer lab
+
+- Add time.until.need (inclusive at-least/at-most) and time.until.action for registered survival verbs. Check the initial and completed tick boundaries, stop at match/death/unavailable or explicit limit, return actual ticks and target. Extend detached actor inspection with real target IDs, timers and carrying capacity. Six tests in the existing fast toolkit suite. No normal gameplay, save schema, RNG, baseline or public build changes. No local execution; exact CI required.
+
 ## 2026-12-08 — M16 #170 — controlled pantry preparation in the developer lab
 
 - Add storage.list/inspect and atomic food-only storage.add/remove on completed sound ordinary stores. Keep pens and traps read-only; no capacity or reservation bypass, no fabricated NPC transfer or production. Four tests in the existing fast toolkit suite, docs and headless replay. Isolated QA only; no gameplay version, RNG, baseline or public build changes. Full exact CI required, no local execution.
