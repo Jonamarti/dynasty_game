@@ -1,0 +1,32 @@
+name: M16 182 isolated construction pilot (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-182-autonomous-construction-20261209'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  construction:
+    if: github.ref == 'refs/heads/experiment/m16-182-autonomous-construction-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci || npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - name: Controlled planner, real autonomous work, cancellation ledger
+        run: |
+          mkdir -p results
+          npx --no-install vitest run src/sim/__tests__/m16-construction-pilot.test.ts --reporter=default --reporter=json --outputFile=results/construction.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-construction
+          path: results/
+          if-no-files-found: warn
