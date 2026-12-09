@@ -17,6 +17,8 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **09-12-2026 (#187):** candidata independiente de continuidad de la orden de construcción raíz del jugador durante recogida/transporte/excavación y destino exacto al buscar material. Comprobar pruebas focales, caso de carga/descarga actual y CI; no confundir con caducidad #193 ni con la investigación autónoma #190/#192. No se ha reproducido la partida original.
+
 - **29-11-2026 (#68):** reconciliado presupuesto de comida compartida sobre #65 y #71; validar las cuotas, conservación y continuidad JSON en CI completo una vez integrada #65. No modificar la baseline.
 
 - **29-11-2026 (#65):** reconciliar admisión de hogares fuera del mapa sobre #70 y #71, sin restaurar los cambios detallados de #63. Validar CI y cohortes, mantener referencia y conservar la dependencia de #71 hasta su integración. #68 requerirá actualización posterior.

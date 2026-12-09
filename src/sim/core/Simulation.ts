@@ -3673,24 +3673,32 @@ export class Simulation {
     // still fully described. Reasons that are not needs — the tree is gone, the
     // bush is empty — are not worth coming back to.
     if (!RESUMABLE_STOPS.has(reason)) return;
+    // The controlled builder temporarily executes gather/haul/earthwork under
+    // the original build order. Resuming the sub-action as an independent order
+    // loses that intent (and a gather's node when order() handles buildingId
+    // first). Return to the exact project, rechecking the remaining materials
+    // and ground work. Keep the actual stopped verb in the notice above.
+    const buildStep = person.isPlayer && person.order === 'build' &&
+      person.targetBuildingId !== null &&
+      (action === 'gather' || action === 'haul' || action === 'dig' || action === 'pile');
     person.resume = {
-      action,
+      action: buildStep ? 'build' : action,
       expiresAt: this.time.tick + RESUME_WINDOW,
-      nodeId: person.targetNodeId,
-      treeId: person.targetTreeId,
+      nodeId: buildStep ? null : person.targetNodeId,
+      treeId: buildStep ? null : person.targetTreeId,
       buildingId: person.targetBuildingId,
-      personId: person.targetPersonId,
-      animalId: person.targetAnimalId,
-      recipe: person.targetRecipe,
-      inscriptionId: person.targetInscriptionId,
-      pileId: person.targetPileId,
-      tech: person.targetTech,
-      itemId: person.targetItemId,
-      count: person.targetItemCount,
-      garmentUnitId: person.targetGarmentUnitId,
-      garmentMendingMethod: person.targetGarmentMendingMethod,
-      x: person.targetX,
-      y: person.targetY,
+      personId: buildStep ? null : person.targetPersonId,
+      animalId: buildStep ? null : person.targetAnimalId,
+      recipe: buildStep ? null : person.targetRecipe,
+      inscriptionId: buildStep ? null : person.targetInscriptionId,
+      pileId: buildStep ? null : person.targetPileId,
+      tech: buildStep ? null : person.targetTech,
+      itemId: buildStep ? null : person.targetItemId,
+      count: buildStep ? null : person.targetItemCount,
+      garmentUnitId: buildStep ? null : person.targetGarmentUnitId,
+      garmentMendingMethod: buildStep ? null : person.targetGarmentMendingMethod,
+      x: buildStep ? null : person.targetX,
+      y: buildStep ? null : person.targetY,
       ...(person.saltDrinkTarget === true ? { saltDrinkTarget: true } : {}),
     };
   }
@@ -6217,10 +6225,12 @@ export class Simulation {
       placeFurniture: (person: Person, host: Building, itemId: string) =>
         this.placeFurniture(person, host, itemId),
       takeFurniture: (person: Person, furniture: Building) => this.takeFurniture(person, furniture),
-      onBuildNeedsMaterials: (person: Person) => {
+      onBuildNeedsMaterials: (person: Person, site: Building) => {
         if (!person.isPlayer) return null;
-        return this.brain.think(person, brainCtx, new Set(['gather_for_site'])) === 'gather_for_site'
-          ? 'started' : 'unavailable';
+        // An explicit work order is not permission to choose a different site
+        // just because the character once backed it or it lies slightly nearer.
+        return this.brain.think(person, { ...brainCtx, orderedConstructionSiteId: site.id },
+          new Set(['gather_for_site'])) === 'gather_for_site' ? 'started' : 'unavailable';
       },
       onEarthworkCutOff: (person: Person, site: Building, reason: string) => {
         this.removeBuilding(site);

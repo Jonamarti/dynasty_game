@@ -1,3 +1,7 @@
+## 2026-12-09 — M16 #187 — retain the root player construction order across material errands
+
+- Independent candidate 0.16.59-alpha on a0d8466 (reconcile version if #193 lands first). Preserve the explicit build order and exact construction ID when a controlled character's temporary gather/haul/earthwork stops for a resumable need. Re-enter construction through its normal validation and choose materials for that named site only, not a closer historical project or unrelated fireplace. The stopped action remains truthful in the interruption notice. Existing direct gather orders, explicit replacement orders, resource transfers, autonomous NPC decisions, RNG and checkpoint schema are unchanged. Six focused cases use the real build/gather/stop/resume paths, partial carried material, competing site, current checkpoint, cancellation and superseding order. Need relief is staged, not a drinking test. Real interruption during haul/earthwork and expired source remain follow-up coverage. No local execution or paired red/green yet; no policy/reference edits.
+
 ## 2026-12-09 — M16 #182 — permanent isolated capability regressions
 
 - Promote verified autonomous sowing and weaned-child feeding pilots to 18 ordinary Vitest cases, 36 bounded engine executions, with same-build canonical and telemetry parity and matched prerequisite controls. Exact original head f4578cac passed 18/18 new tests in 2.149 s and all five workflows. Preserve normal gameplay, historical reference and default rates. Integrate with the temporary emergence policy #183; combined-head CI required.
