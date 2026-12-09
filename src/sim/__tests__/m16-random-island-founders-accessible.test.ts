@@ -147,3 +147,37 @@ describe('M16 #184 actual UI settings bounds and resource access diagnostics', (
     checkFounders(sim, bands, people);
   });
 });
+
+describe('M16 #184 initial-state evidence for blocked scenario checks (read only)', () => {
+  // Exact configs of the two affected named scenarios in tools/simcheck.ts.
+  const cases = [
+    { name: 'millers', config: { seed: 'quern', time: { startDay: 10 },
+      population: { bands: 2, peoplePerBand: 8, startingTech: ['stoneworking', 'grinding', 'cordage'] } } },
+    { name: 'generations', config: { seed: 'generations' } },
+  ];
+  it.each(cases)('prints $name founding state without changing the engine', ({ name, config }) => {
+    const sim = new Simulation(config);
+    const bands = sim.bands.filter(b => !b.outcast).map(band => {
+      const reached = dryReachable(sim.world, band.homeX, band.homeY);
+      const connected = (x: number, y: number) => sim.world.inBounds(x, y) && reached.has(sim.world.index(x, y));
+      const distance = [...reached].filter(([i]) =>
+        sim.world.isFreshShore(i % sim.world.width, Math.floor(i / sim.world.width))).map(([, d]) => d);
+      return {
+        id: band.id, name: band.name, home: [band.homeX, band.homeY],
+        localDry: [...reached.keys()].filter(i =>
+          Math.abs(i % sim.world.width - band.homeX) <= 7 &&
+          Math.abs(Math.floor(i / sim.world.width) - band.homeY) <= 7).length,
+        drySize: reached.size, shoreDistance: distance.length ? Math.min(...distance) : null,
+        members: sim.people.filter(p => p.bandId === band.id).map(p =>
+          ({ id: p.id, name: p.name, sex: p.sex, age: p.age, x: p.x, y: p.y, connected: connected(p.x, p.y) })),
+        sites: sim.buildings.filter(s => s.ownerBandId === band.id).map(s =>
+          ({ id: s.id, kind: s.def.id, x: s.x, y: s.y, connected:
+            Array.from({ length: s.def.width * s.def.height }, (_, i) =>
+              connected(s.x + i % s.def.width, s.y + Math.floor(i / s.def.width))).every(Boolean) })),
+      };
+    });
+    console.log('M16_184_MATRIX_START ' + JSON.stringify({ name, seed: sim.config.seed, bands }));
+    expect(sim.time.tick).toBe(0);
+    expect(bands.length).toBeGreaterThan(0);
+  });
+});
