@@ -21,3 +21,18 @@ Child feeding concerns a weaned three-year-old and food already in hands,
 not fetching from pantry, lactation, or long-term infant survival. Neutralized
 unrelated needs and startup module ablations are recorded in the helpers;
 neither test orders a character, changes the scorer, or writes an outcome.
+
+
+# #182 — second batch of isolated capability regressions
+
+Diagnostic evidence (before latest random-island founding fix #185):
+- Harvest 48400521598: 18/18 executions, 9 matched pairs; 3 ripe + farming and 3 ripe without farming all harvested, 3 immature did not. Actual 208 grain, 60 in hands and 148 on ground, nutrient costs.
+- Nursing 48408275919: 24/24 executions, 12 matched pairs. Hungry and thirsty infant held by mother received actual milk; short sated controls no feeding; natural recurrent feeding. Mother hunger rate cost remains higher.
+- Defence 48410378522: 24/24 executions, 12 matched pairs. All six actual attacks elicited effective counterattack or retreat; neutral controls held. Hostility without an initial order stays descriptive.
+- Construction 48411411134: 24/24 tests, 48 executions, 24 matched pairs. Roof proposal with uncovered need, no redundant shelter when covered; actual completion with materials; missing sticks blocks progress; stale 6-day retirement, progress resets deadline, player-marked sites protected; exact local refunds. Direct planner cadence calls are not a full scheduler test.
+
+These four capabilities now have 57 ordinary Vitest cases (114 engine/policy replays), in addition to the 18 cases previously merged in #186. New same-process parity and current-master validation are required. No historical timing, population or yield amounts are re-pinned. No new fast subset until actual timing is measured.
+
+Reproduction: 48409687696 completed 32 executions; 8/8 worlds with roofs and 33/40 original couples had births, 0/40 without roofs; 1004 shared nights, 861 assigned nights, 338 shared eligible attempts. Retain the exact predeclared cohort and comparisons in repository as explicit `npm run lab:reproduction -- <new-output-directory>`, outside normal CI because 230400 ticks across 32 simulations need separate budgeting. This longer cohort is descriptive, not a calibrated fertility threshold. Re-run after changes to founding/sleep/reproduction; do not tune seeds or fertility to reach 33/40. Existing direct conception and gestation tests remain strict.
+
+Limits: prepared crop, carried infant, actual initial attack stimulus, prepared construction materials and direct planning-policy calls; no assertion of global survival or integrated society outcomes. All source pilots remain documented. Supply still separate: 9/12 first results; 3 pile cases invalid due static index fixture; rerun before promotion. No gameplay or reference changes. Current base b0697ae1a34db94b8aacde0bc925324b3b7dcdb6 includes #185, so verify all these cases on this exact base before integration.

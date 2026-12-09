@@ -15,6 +15,7 @@
     "baseline:diff": "vite-node tools/baseline-diff.ts --",
     "matrix:classify": "vite-node tools/matrix-classify.ts --",
     "matrix:gate": "vite-node tools/matrix-gate.ts --",
+    "lab:reproduction": "node tools/m16-reproduction-cohort-run.mjs",
     "baseline:pin": "vite-node tools/baseline-pin.ts",
     "baseline:matrix-pin": "vite-node tools/matrix-baseline-pin.ts --",
     "fixtures:build": "vite-node tools/fixtures-build.ts",

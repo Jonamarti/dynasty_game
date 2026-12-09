@@ -1,3 +1,7 @@
+## 2026-12-09 — M16 #182 — second batch of isolated capability regressions
+
+- Promote previously observed harvest, nursing, adult defence and construction/cancellation to 57 ordinary tests, 114 paired replays; add explicit reproducible longer five-couple cohort command. Retain all original predeclared seeds, real outcome checks and negative controls. Exact current-master CI pending; no gameplay, version, reference, CI-policy or RNG changes. See docs/qa/m16-isolated-capability-evidence.md.
+
 ## 2026-12-09 — M16 #184 — owner-authorized integration of 0.16.61-alpha with recorded matrix blockers
 
 - The owner explicitly requested integration of the tested random-island physical repair despite the remaining long-run matrix differences. Exact source revision 0b9ec8c: full unit 2,847 passed, 1 skipped; 104 targeted founding tests, 291 fast tests, all four browser shards, matrices 2/4–4/4, R13 historical fingerprints and cross-runtime comparison passed. Diagnostic revision 516623c: 417/417, including 100 fixed seeds and 20 UI population/size profiles (104 bands, zero disconnected founders); the original physical defect was reproduced in 18/100. Millers' one-tile anchor repair retains its original people and sites; generations moves only six originally disconnected founders.
