@@ -11,7 +11,7 @@ import { techPower, type Tech } from '../knowledge/Tech.ts';
 import { moistureClassOf } from '../world/ResourceProfile.ts';
 import { telemetry } from '../core/Telemetry.ts';
 
-type ConstructionContext = Pick<BandContext, 'buildings' | 'rng' | 'place' | 'personById' | 'world' | 'buildingHash' | 'freshShoreHash' | 'day' | 'abandonSite'>;
+type ConstructionContext = Pick<BandContext, 'buildings' | 'rng' | 'place' | 'personById' | 'world' | 'buildingHash' | 'freshShoreHash' | 'day' | 'tick' | 'abandonSite'>;
 
 /** Hostile cross-band deeds that can give a witnessed band a security reason to dig. */
 const SECURITY_INCIDENTS = new Set(['theft', 'sabotage', 'assault', 'murder', 'abduction']);
@@ -27,8 +27,8 @@ const SECURITY_MEMORY_SALIENCE = 0.15;
 const STORE_PRESSURE = 0.6;
 
 /**
- * Days a site can go with no work done and nothing delivered before the band
- * gives up on it.
+ * Days a site can go without observed work, deliveries or a live assignment
+ * before the band gives up on it.
  *
  * Without this, `underway >= MAX_SITES` deadlocks the planner behind a hut
  * nobody will ever haul timber to: the band is permanently "already building"
@@ -108,7 +108,7 @@ export function planBuildings(band: Band, members: Person[], ctx: ConstructionCo
       site.sponsorId = projectSponsor(site.def.id, members, chiefByBand)?.id ?? null;
     }
   }
-  dropStaleSites(theirs, ctx, siteProgress);
+  dropStaleSites(theirs, members, ctx, siteProgress);
 
   const live = ctx.buildings.filter(b => b.ownerBandId === band.id);
   // Ground being moved is not a hut going up: it neither fills the band's
@@ -619,15 +619,32 @@ function bestBy(
   return best;
 }
 
-/**
- * Forgets sites nobody is working on.
- *
- * A site counts as moving if work has gone in or materials have arrived. One
- * that has done neither for `STALE_SITE_DAYS` is a foundation in a field, and
- * holding a build slot open for it stops the band from planning anything
- * else.
+/** A real current action or a need-interrupted order, not a historical backer.
+ * Brain.setup records gather_for_site as gather with the destination site ID;
+ * that trip may take time without changing delivered stock or work progress.
+ * Other gathering, sleeping, proposals and unrelated orders must not renew
+ * the deadline merely because the same person once backed the project.
  */
-function dropStaleSites(theirs: Building[], ctx: ConstructionContext, siteProgress: Map<number, { mark: number; day: number }>): void {
+const SITE_WORK_ACTIONS = new Set(['build', 'haul', 'dig', 'pile', 'gather', 'gather_for_site']);
+
+function hasSiteWork(site: Building, members: readonly Person[], tick: number): boolean {
+  return members.some(person => {
+    if (!person.alive || person.bandId !== site.ownerBandId || person.carriedBy !== null) return false;
+    if (person.targetBuildingId === site.id && SITE_WORK_ACTIONS.has(person.action)) return true;
+    const pending = person.resume;
+    return pending !== null && pending.expiresAt >= tick && pending.buildingId === site.id &&
+      SITE_WORK_ACTIONS.has(pending.action);
+  });
+}
+
+/**
+ * Forgets sites nobody is working on. A site with an active targeted action
+ * or a still-resumable order renews its last observed activity at the existing
+ * planning cadence, even before the next delivery or lift of earth. Once all
+ * such evidence stops, the ordinary stale-site timeout can retire it.
+ */
+function dropStaleSites(theirs: Building[], members: readonly Person[], ctx: ConstructionContext,
+  siteProgress: Map<number, { mark: number; day: number }>): void {
   for (const site of theirs) {
     if (site.complete || site.playerPlaced) {
       // A site the player marked out is theirs to cancel (`cancelConstruction`),
@@ -644,7 +661,7 @@ function dropStaleSites(theirs: Building[], ctx: ConstructionContext, siteProgre
     const dug = site.earth?.reduce((sum, tile) => sum + tile.progress, 0) ?? 0;
     const mark = site.progress + site.delivered.total + dug;
     const seen = siteProgress.get(site.id);
-    if (!seen || seen.mark !== mark) {
+    if (!seen || seen.mark !== mark || hasSiteWork(site, members, ctx.tick)) {
       siteProgress.set(site.id, { mark, day: ctx.day });
       continue;
     }

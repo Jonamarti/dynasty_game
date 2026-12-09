@@ -1,3 +1,7 @@
+## 2026-12-09 — M16 #187 — protect active NPC construction from stale retirement
+
+- At the existing three-day planning cadence, refresh the six-day stale-site observation if a living same-band worker has a targeted build, haul, earthwork or site-gather action, or a still-valid interrupted order for that exact site. Historical sponsors/backers alone do not keep a stalled project forever. Retain player-marked-site protection, cancellation messages, terrain changes and the existing per-material ground returns; add focused partial-work, conservation, reuse and checkpoint regression tests. No RNG, scoring, baseline or emergence-policy change. Untargeted pickup/felling/cutting tasks cannot establish site intent; physical earthwork cutoff is separate. Candidate 0.16.59-alpha; exact CI and original-red/candidate-green required; no local run.
+
 ## 2026-12-09 — M16 #182 — temporary isolated-capability CI policy
 
 - Owner direction: temporarily make only emergence-layer adverse historical transitions non-blocking, retain all actual statuses and raw reports, validate complete matrix and measurement inventory before acceptance. New separate gate and seven focused policy tests; no gameplay, version, reference, RNG, R13, E2E or global proof change. Mixed interaction predicates and fixture aborts remain blocking. Document phased isolated capability, autonomy, probabilistic and integration plan; #94 long-term reference review deferred. No local execution; exact CI required.
