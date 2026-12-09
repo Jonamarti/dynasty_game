@@ -9,7 +9,7 @@ import {RNG} from '../src/sim/core/RNG.ts';
 import type {Building} from '../src/sim/entities/Building.ts';
 import type {Person} from '../src/sim/entities/Person.ts';
 import {ResourceNode} from '../src/sim/entities/ResourceNode.ts';
-import {ItemPile} from '../src/sim/entities/ItemPile.ts';
+import type {ItemPile} from '../src/sim/entities/ItemPile.ts';
 import {Brain,type BrainContext,lastScores} from '../src/sim/ai/Brain.ts';
 import {ActionSystem,type ActionContext} from '../src/sim/systems/ActionSystem.ts';
 import {PlaceMemory} from '../src/sim/social/PlaceMemory.ts';
@@ -100,9 +100,14 @@ export function runSupplyTrial(seed:Seed,variant:Variant,mode:Mode){
   assert.equal(node.def.maxAmount,12);
   sim.nodes.push(node);sim.nodesById.set(node.id,node);
  }else if(variant==='ground-stocked'){
-  pile=new ItemPile(point.x,point.y,null,sim.time.tick,sim.ids);
-  pile.contents.add('sticks',12);
-  sim.piles.push(pile);sim.pilesById.set(pile.id,pile);
+  // Static piles must enter the real spatial index. rebuildHashes only
+  // refreshes moving actors/nodes, not piles. Use the actual deposit path.
+  sim.dropAt(point.x,point.y,'sticks',12);
+  pile=sim.piles.find(p=>p.contents.count('sticks')===12)??null;
+  assert(pile&&pile.ownerId===null,'Fixture deposit not created');
+  assert(sim.pilesById.get(pile.id)===pile);
+  assert(sim.pileHash.queryRadius(sponsor.x,sponsor.y,sim.config.sightRadius,[]).includes(pile),
+   'Fixture pile must be physically indexed and visible');
  }
  internal.rebuildHashes();
  assert.equal(sim.config.world.regrowthRate,0);

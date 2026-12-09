@@ -25,3 +25,5 @@ This is acquisition for a known, partially supplied project, not the full
 planner-to-proposal-to-sponsor-to-materials chain, and not a test of remote
 memory, forests, tool prerequisites, multiple sites or autonomous chief
 direction. Follow with those only after this evidence is understood.
+
+Initial run 48412085586: 9/12 green; ground-stocked failed in every seed. The fixture inserted a pile only into arrays/maps, not the static pileHash; rebuildHashes does not rebuild piles. Correct preparation via Simulation.dropAt and require indexed visibility before measurement. Keep seeds, arms, duration, and all test requirements unchanged. No production bug established by the first result.
