@@ -17,6 +17,8 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **09-12-2026 (#187):** candidata aislada de caducidad de obra NPC con actividad dirigida o reanudación vigente; conservar los seis días y los materiales físicos. Validar regresiones focales y continuidad en la versión actual, sin reactivar emergencia ni cambiar referencias. No atribuir aún el reporte de la partida a una causa reproducida.
+
 - **29-11-2026 (#68):** reconciliado presupuesto de comida compartida sobre #65 y #71; validar las cuotas, conservación y continuidad JSON en CI completo una vez integrada #65. No modificar la baseline.
 
 - **29-11-2026 (#65):** reconciliar admisión de hogares fuera del mapa sobre #70 y #71, sin restaurar los cambios detallados de #63. Validar CI y cohortes, mantener referencia y conservar la dependencia de #71 hasta su integración. #68 requerirá actualización posterior.
