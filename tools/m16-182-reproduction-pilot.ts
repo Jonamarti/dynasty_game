@@ -101,7 +101,7 @@ for(const c of couples)c.home=placeNearCamp('mud_hut');
 const pantry=placeNearCamp('stockpile');
 assert(pantry.complete&&pantry.def.storage>=24);
 pantry.store.add('berries',24);
-const assigned=[];
+const assigned:{household:number;mother:number;father:number;house:number;motherPosition:{x:number;y:number};fatherPosition:{x:number;y:number}}[]=[];
 for(const c of couples){
  const h=c.home!;
  assert(h.def.interior&&h.def.places!==undefined&&h.def.places>=2);
