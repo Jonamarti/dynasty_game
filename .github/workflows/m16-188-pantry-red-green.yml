@@ -1,0 +1,67 @@
+name: M16 188 exact dependent pantry red green (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-188-pantry-red-green-20261209'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    if: github.ref == 'refs/heads/experiment/m16-188-pantry-red-green-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ae45f3706de00a542902fdd7d3bfb8697bc62620'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '2ed4f6d852f5dcbff6cf864a3028d3ebc32ab40a'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Same exact tests against original and corrected engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'ae45f3706de00a542902fdd7d3bfb8697bc62620'
+          test "$(git -C candidate rev-parse HEAD)" = '2ed4f6d852f5dcbff6cf864a3028d3ebc32ab40a'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          file=src/sim/__tests__/m16-dependent-pantry.test.ts
+          cp "candidate/$file" "control/$file"
+          cp candidate/tools/m16-child-pantry-trial.ts control/tools/
+          for arm in control candidate; do
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps))
+            set +e
+            (cd "$arm" && npx --no-install vitest run "$file" --reporter=json --outputFile="$GITHUB_WORKSPACE/results/$arm.json")
+            status=$?
+            set -e
+            if [ "$arm" = control ]; then test "$status" -eq 1; else test "$status" -eq 0; fi
+          done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const rows=arm=>JSON.parse(readFileSync('results/'+arm+'.json','utf8')).testResults.flatMap(r=>r.assertionResults);
+          const control=rows('control'), candidate=rows('candidate');
+          assert.equal(control.length,21);assert.equal(candidate.length,21);
+          const failures=control.filter(t=>t.status==='failed');
+          assert.equal(failures.length,3,'Expected exactly three dependent hunger failures, not fixture errors');
+          for(const row of failures){
+            assert(row.title.endsWith('/ hungry-stocked'));
+            assert(row.failureMessages.join(' ').includes('parent has dependent-driven take offer'));
+          }
+          assert(control.filter(t=>t.status==='passed').length===18);
+          assert(candidate.every(t=>t.status==='passed'));
+          console.log(JSON.stringify({controlRed:failures.map(t=>t.title),controlOtherGreen:18,candidateGreen:21}));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-188-focused
+          path: results/
+          if-no-files-found: warn
