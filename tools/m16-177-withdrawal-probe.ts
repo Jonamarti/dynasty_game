@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { Simulation } from '../src/sim/core/Simulation.ts';
 import { toCheckpointRecord } from '../src/sim/persistence/CheckpointRecords.ts';
 import { ActionSystem, type ActionContext } from '../src/sim/systems/ActionSystem.ts';
+import { Brain, lastScores, lastDrives, type BrainContext } from '../src/sim/ai/Brain.ts';
 import type { Person } from '../src/sim/entities/Person.ts';
 import { isHerd, type Building } from '../src/sim/entities/Building.ts';
 import { telemetry } from '../src/sim/core/Telemetry.ts';
@@ -46,7 +47,29 @@ const beforeEvent = (p: Person, b: Building, tick: number) => ({
 type EventState = ReturnType<typeof beforeEvent>;
 const opportunities: { before: EventState; after: EventState }[] = [];
 const MAX_EVENTS = 128;
-const AFTER_FIRST = 480;
+const AFTER_FIRST = 960;
+let trackedId: number | null = null;
+const followup = (p: Person) => ({
+  ...actor(p), bandId: p.bandId, targetNodeId: p.targetNodeId, targetTreeId: p.targetTreeId,
+  targetPersonId: p.targetPersonId, targetPileId: p.targetPileId, targetAnimalId: p.targetAnimalId,
+  targetX: p.targetX, targetY: p.targetY, targetRecipe: p.targetRecipe,
+  commitment: structuredClone(p.commitment), eatenToday: [...p.eatenToday],
+  conditions: structuredClone(p.conditions), causeOfDeath: p.causeOfDeath,
+});
+type ActorState = ReturnType<typeof followup>;
+const followupTicks: { tick: number; day: number; actor: ActorState | null }[] = [];
+const decisions: { tick: number; before: ActorState; chosen: string | null;
+  after: ActorState; scores: unknown; drives: unknown }[] = [];
+const executions: { tick: number; executorId: number; action: string;
+  before: ActorState; after: ActorState; portions: [string, number][] }[] = [];
+function inWindow(tick: number): boolean {
+  return firstTick !== null && trackedId !== null && tick >= firstTick && tick <= firstTick + AFTER_FIRST;
+}
+function dietDelta(before: ActorState, after: ActorState): [string, number][] {
+  const prior = new Map(before.eatenToday);
+  return after.eatenToday.map(([id,n]): [string,number] => [id, n - (prior.get(id) ?? 0)])
+    .filter(([,n]) => n > 0);
+}
 let opportunityCount = 0;
 let firstTick: number | null = null;
 const projections: { tick: number; digest: string }[] = [];
@@ -63,6 +86,8 @@ const proto = ActionSystem.prototype as unknown as TakeInternals;
 const originalTake = proto.doTake;
 const originalReach = proto.reachBuilding;
 const originalStep = Simulation.prototype.step;
+const originalThink = Brain.prototype.think;
+const originalExecute = ActionSystem.prototype.execute;
 if (typeof originalTake !== 'function' || typeof originalReach !== 'function') {
   throw new Error('Pinned executor no longer has the expected methods');
 }
@@ -78,9 +103,38 @@ Simulation.prototype.step = function (this: Simulation): void {
       this.buildings.map(b => shelf(b)),
     ];
     projections.push({ tick: this.time.tick, digest: sha256(JSON.stringify(state)) });
+    if (inWindow(this.time.tick)) {
+      const p = this.peopleById.get(trackedId!);
+      followupTicks.push({ tick: this.time.tick, day: this.time.day, actor: p ? followup(p) : null });
+    }
   }
 };
 if (mode === 'observed') {
+  // Read the table produced by the real decision; never call score again.
+  Brain.prototype.think = function (person: Person, ctx: BrainContext, allowed?: ReadonlySet<string>) {
+    if (person.id !== trackedId || !inWindow(ctx.time.tick)) return originalThink.call(this, person, ctx, allowed);
+    const before = followup(person);
+    const chosen = originalThink.call(this, person, ctx, allowed);
+    decisions.push({ tick: ctx.time.tick, before, chosen, after: followup(person),
+      scores: structuredClone(lastScores.get(person.id) ?? []),
+      drives: structuredClone(lastDrives.get(person.id) ?? null) });
+    return chosen;
+  };
+  // Capture real action transactions, including another actor directly
+  // feeding the tracked person. Ledger deltas are within one execute call,
+  // not differences across midnight; no extra meal or decision is invoked.
+  ActionSystem.prototype.execute = function (person: Person, ctx: ActionContext) {
+    if (!inWindow(ctx.tick)) return originalExecute.call(this, person, ctx);
+    const watched = ctx.peopleById.get(trackedId!);
+    if (!watched) return originalExecute.call(this, person, ctx);
+    const before = followup(watched), action = person.action;
+    originalExecute.call(this, person, ctx);
+    const after = followup(watched);
+    const portions = dietDelta(before, after);
+    if (person.id === trackedId || portions.length > 0) {
+      executions.push({ tick: ctx.tick, executorId: person.id, action, before, after, portions });
+    }
+  };
   proto.doTake = function (this: TakeInternals, p: Person, c: ActionContext): void {
     let captured: { before: EventState; building: Building } | null = null;
     this.reachBuilding = function (person, ctx, ...rest) {
@@ -89,7 +143,10 @@ if (mode === 'observed') {
           !isHerd(building.def) && building.store.total > 0 &&
           building.store.bestFood() === null) {
         opportunityCount++;
-        firstTick ??= ctx.tick;
+        if (firstTick === null) {
+          firstTick = ctx.tick;
+          trackedId = p.id;
+        }
         if (opportunities.length < MAX_EVENTS) {
           captured = { before: beforeEvent(p, building, ctx.tick), building };
         }
@@ -120,7 +177,8 @@ try {
     matrix: scenarioMatrixRecord(name, report.checks),
     samples: report.samples, telemetry: report.telemetry,
     opportunityCount, truncated: opportunityCount > opportunities.length,
-    opportunities, projections, firstTick,
+    opportunities, projections, firstTick, trackedId,
+    followupTicks, decisions, executions, followupWindow: AFTER_FIRST,
   };
   writeFileSync(output, JSON.stringify(result) + '\n', 'utf8');
   console.log(JSON.stringify({ scenario: name, mode, checkpoint: result.checkpoint,
@@ -128,5 +186,7 @@ try {
 } finally {
   Simulation.prototype.step = originalStep;
   proto.doTake = originalTake;
+  Brain.prototype.think = originalThink;
+  ActionSystem.prototype.execute = originalExecute;
   telemetry.disable();
 }

@@ -1,4 +1,4 @@
-name: M16 177 paired withdrawal diagnostic (branch only)
+name: M16 177 paired withdrawal follow-up (branch only)
 on:
   push:
     branches:
@@ -43,7 +43,7 @@ jobs:
             cp probe/tools/m16-177-withdrawal-probe.ts "$arm/tools/"
             (cd "$arm" && (npm ci || npm ci --legacy-peer-deps))
           done
-      - name: Run exact clean and observed historical arms
+      - name: Follow first affected actor and verify prior clean checkpoints
         env:
           SCENARIO: ${{ matrix.scenario }}
         shell: bash
@@ -51,9 +51,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/results"
           for arm in control candidate; do
-            for mode in clean observed; do
-              (cd "$arm" && npx --no-install vite-node tools/m16-177-withdrawal-probe.ts -- "$SCENARIO" "$mode" "$GITHUB_WORKSPACE/results/$arm-$mode.json")
-            done
+            (cd "$arm" && npx --no-install vite-node tools/m16-177-withdrawal-probe.ts -- "$SCENARIO" observed "$GITHUB_WORKSPACE/results/$arm-observed.json")
           done
           node probe/tools/m16-177-withdrawal-compare.mjs "$SCENARIO" "$GITHUB_WORKSPACE/results"
       - name: Preserve paired evidence
