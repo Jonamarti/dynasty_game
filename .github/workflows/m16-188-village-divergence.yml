@@ -1,0 +1,56 @@
+name: M16 188 exact village fixture divergence (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-188-village-fixture-causality-20261209'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-188-village-fixture-causality-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ae45f3706de00a542902fdd7d3bfb8697bc62620'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'efb860e8e13c41db319e0f64dd002128901edee3'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Replay original fixture, verify observer parity and compare first divergence
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'ae45f3706de00a542902fdd7d3bfb8697bc62620'
+          test "$(git -C candidate rev-parse HEAD)" = 'efb860e8e13c41db319e0f64dd002128901edee3'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            cp lab/tools/m16-188-village-divergence.ts "$arm/tools/"
+            (
+              cd "$arm"
+              npm ci || npm ci --legacy-peer-deps
+              npm run typecheck
+              for mode in clean observed; do
+                npx --no-install vite-node tools/m16-188-village-divergence.ts -- "$arm" "$mode" "$GITHUB_WORKSPACE/results/$arm-$mode.json"
+              done
+            )
+          done
+          node lab/tools/m16-188-village-compare.mjs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: village-divergence
+          path: results/
+          if-no-files-found: warn
