@@ -1,0 +1,45 @@
+name: M16 182 autonomous adult defence pilot (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-182-autonomous-defence-20261209'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  defence:
+    if: github.ref == 'refs/heads/experiment/m16-182-autonomous-defence-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [defence-test, m16-defence-1, m16-defence-2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci || npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - name: Observe actual blow and autonomous response
+        env:
+          SEED: ${{ matrix.seed }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          for variant in strong-defender weak-defender neutral-no-attack hostile-no-order; do
+            for mode in clean observed; do
+              npx --no-install vite-node tools/m16-182-defence-pilot.ts -- "$SEED" "$variant" "$mode" "results/$variant-$mode.json"
+            done
+          done
+          node tools/m16-182-defence-compare.mjs "$SEED" results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-defence-${{ matrix.seed }}
+          path: results/
+          if-no-files-found: warn
