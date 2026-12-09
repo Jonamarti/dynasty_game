@@ -17,6 +17,8 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **09-12-2026 (#187):** candidata separada solo para la obra NPC en la que trabaja el jugador; mantiene los seis días y la protección vigente de obras propias. No integrar las candidatas generales #190/#192 sin resolver sus regresiones de interacción/cobertura; reconciliar sobre la reparación mínima si se valida. No se renuncia al objetivo de proteger a los NPC realmente activos.
+
 - **29-11-2026 (#68):** reconciliado presupuesto de comida compartida sobre #65 y #71; validar las cuotas, conservación y continuidad JSON en CI completo una vez integrada #65. No modificar la baseline.
 
 - **29-11-2026 (#65):** reconciliar admisión de hogares fuera del mapa sobre #70 y #71, sin restaurar los cambios detallados de #63. Validar CI y cohortes, mantener referencia y conservar la dependencia de #71 hasta su integración. #68 requerirá actualización posterior.

@@ -1,3 +1,7 @@
+## 2026-12-09 — M16 #187 — isolate the reported player construction bug
+
+- Candidate 0.16.59-alpha based on a0d8466. Refresh the existing six-day retirement observation for an NPC-origin site while the currently controlled character is actually assigned to its construction/haul/earthwork/site gathering or has a live resumable order for it. Keep playerPlaced, expiry after stopping, resource drops and autonomous NPC-only behavior unchanged. No new persisted fields, score or RNG changes. Tests include a real planning-day boundary, isolated expiry, negatives, cancellation at half progress, reuse and same-build persistence. This is a staged alternative to #190/#192, not their replacement for autonomous crews. The larger fix remains blocked by mixed/conditional historical regressions; no local run or verified red/green here.
+
 ## 2026-12-09 — M16 #182 — permanent isolated capability regressions
 
 - Promote verified autonomous sowing and weaned-child feeding pilots to 18 ordinary Vitest cases, 36 bounded engine executions, with same-build canonical and telemetry parity and matched prerequisite controls. Exact original head f4578cac passed 18/18 new tests in 2.149 s and all five workflows. Preserve normal gameplay, historical reference and default rates. Integrate with the temporary emergence policy #183; combined-head CI required.
