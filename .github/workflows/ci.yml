@@ -111,9 +111,9 @@ jobs:
       # The inherited matrix is red on purpose (M16 rule R21: "done" means no new
       # failure, not a green matrix). So a failing check is not the verdict; a
       # check that passed in fixtures/matrix-baseline.json and now fails (or goes
-      # n/a) is. Re-pin that file when a phase moves the baseline on purpose, only
-      # with `npm run baseline:matrix-pin` and the artifacts of one run, never by
-      # transcribing annotations: GitHub caps those per level and per step.
+      # n/a) is a historical regression. #182 temporarily pauses blocking only
+      # for the emergence layer, never missing coverage or other layers. Keep
+      # raw comparison and all measurements. No reference advancement here.
       - name: Scenarios (shard ${{ matrix.shard }}/4)
         run: |
           set +e
@@ -122,8 +122,17 @@ jobs:
           set -e
           # 1 = some inherited reds; anything above is a crash or a usage error.
           if [ "$code" -gt 1 ]; then exit "$code"; fi
-      - name: Compare with the baseline
-        run: npm run baseline:diff -- fixtures/matrix-baseline.json matrix-shard.json --shard ${{ matrix.shard }}/4 --json matrix-diff.json --md matrix-diff.md
+      - name: Compare with the historical baseline (diagnostic)
+        run: |
+          set +e
+          npm run baseline:diff -- fixtures/matrix-baseline.json matrix-shard.json --shard ${{ matrix.shard }}/4 --json matrix-diff.json --md matrix-diff.md
+          code=$?
+          set -e
+          # Preserve the exact raw comparison. Only its completed regression
+          # verdict is deferred to the explicit policy below; invalid data blocks.
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
+      - name: Apply temporary capability-first matrix policy (#182)
+        run: npm run matrix:gate -- fixtures/matrix-baseline.json matrix-shard.json matrix-details.json fixtures/matrix-check-classification.json matrix-gate.json matrix-gate.md --shard ${{ matrix.shard }}/4
       - name: Join regressions with their measurements
         if: always()
         run: |
@@ -147,6 +156,8 @@ jobs:
             matrix-measurements.md
             matrix-classification.json
             matrix-classification.md
+            matrix-gate.json
+            matrix-gate.md
           if-no-files-found: warn
           retention-days: 14
 

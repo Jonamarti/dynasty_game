@@ -273,9 +273,12 @@ string to express that opinion yourself.
 simulation; do not add decision randomness during the basic-mechanics repair.
 See [M16 mechanism-first verification](docs/qa/m16-mechanism-first-verification.md)
 for the complete matrix classification and shadow diagnostics. A changed history
-is not by itself a functional bug, nor is N/A a pass. Existing strict CI,
-reference policy and integration requirements remain active until a separately
-reviewed policy change; never use the classification to waive a failed gate.
+is not by itself a functional bug, nor is N/A a pass. **Owner direction
+2026-12-09 (#182):** during isolated capability repair, CI reports but does not
+block on historical adverse transitions in the emergence layer. All other
+layers, full coverage, actual unit/controlled tests, E2E, pinned R13 and full
+job proof remain required. Do not waive mixed interaction failures or re-pin.
+See the isolated capability plan; reactivate emergence by explicit owner review.
 
 **Commit every functional change separately.** Use an `m16:` prefix for M16 work,
 and keep each commit focused on one feature, instrument or measured fix. After
