@@ -1,0 +1,65 @@
+name: M16 177 paired withdrawal diagnostic (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-177-withdrawal-trace-20261209'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-177-withdrawal-trace-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [century, farmers, craft]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: probe
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '94e48337dfc508ed129adb0e155e0d4829006a90'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '6999112c5aa9013c3c846cfa26332a2ffdd8b43c'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.3'
+      - name: Verify exact sources and install
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '94e48337dfc508ed129adb0e155e0d4829006a90'
+          test "$(git -C candidate rev-parse HEAD)" = '6999112c5aa9013c3c846cfa26332a2ffdd8b43c'
+          for arm in control candidate; do
+            cp probe/tools/m16-177-withdrawal-probe.ts "$arm/tools/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps))
+          done
+      - name: Run exact clean and observed historical arms
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            for mode in clean observed; do
+              (cd "$arm" && npx --no-install vite-node tools/m16-177-withdrawal-probe.ts -- "$SCENARIO" "$mode" "$GITHUB_WORKSPACE/results/$arm-$mode.json")
+            done
+          done
+          node probe/tools/m16-177-withdrawal-compare.mjs "$SCENARIO" "$GITHUB_WORKSPACE/results"
+      - name: Preserve paired evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m16-177-${{ matrix.scenario }}
+          path: results/
+          if-no-files-found: warn
