@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '2ed4f6d852f5dcbff6cf864a3028d3ebc32ab40a'
+          ref: 'efb860e8e13c41db319e0f64dd002128901edee3'
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C control rev-parse HEAD)" = 'ae45f3706de00a542902fdd7d3bfb8697bc62620'
-          test "$(git -C candidate rev-parse HEAD)" = '2ed4f6d852f5dcbff6cf864a3028d3ebc32ab40a'
+          test "$(git -C candidate rev-parse HEAD)" = 'efb860e8e13c41db319e0f64dd002128901edee3'
           mkdir -p "$GITHUB_WORKSPACE/results"
           file=src/sim/__tests__/m16-dependent-pantry.test.ts
           cp "candidate/$file" "control/$file"
@@ -38,7 +38,7 @@ jobs:
           for arm in control candidate; do
             (cd "$arm" && (npm ci || npm ci --legacy-peer-deps))
             set +e
-            (cd "$arm" && npx --no-install vitest run "$file" --reporter=json --outputFile="$GITHUB_WORKSPACE/results/$arm.json")
+            (cd "$arm" && npx --no-install vitest run "$file" --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/$arm.json")
             status=$?
             set -e
             # Emit bounded failure evidence even if the candidate is red.
