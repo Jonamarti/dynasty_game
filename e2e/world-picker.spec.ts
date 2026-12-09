@@ -171,7 +171,7 @@ test('M16 #184 random island founders stay dry and connected through the actual 
   expect(initial.invalid).toEqual([]);
 
   async function setNumber(label: string, value: number) {
-    const field = creation.locator('.settings-row').filter({ hasText: label }).locator('.settings-number');
+    const field = creation.locator('.settings-row').filter({ has: page.getByText(label, { exact: true }) }).locator('.settings-number');
     await field.fill(String(value));
     await field.press('Tab');
   }

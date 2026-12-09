@@ -8,7 +8,6 @@ export default defineConfig({
       'src/sim/__tests__/spatial.test.ts',
       'src/sim/__tests__/determinism.test.ts',
       'src/sim/__tests__/island-founding-ground.test.ts',
-      'src/sim/__tests__/m16-random-island-founders-accessible.test.ts',
       'src/sim/__tests__/carry.test.ts',
       'src/sim/__tests__/m16-fractional-intake.test.ts',
       'src/sim/__tests__/m16-meal-outcome-evidence.test.ts',
