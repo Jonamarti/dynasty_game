@@ -84,7 +84,7 @@ import { INVESTIGATE, CONCEAL, CONCEAL_WATER_REACH } from '../social/Investigati
 import type { Corpse } from '../entities/Corpse.ts';
 import type { ItemPile } from '../entities/ItemPile.ts';
 import type { CarryConfig } from '../core/Config.ts';
-import { canTake } from '../core/Carry.ts';
+import { canTake, capacityFor, itemCapacityFor } from '../core/Carry.ts';
 import { planPantryUnload } from './PantryAccess.ts';
 import {
   isCaptive, isEscapee, captorWatching, ESCAPE, ESCAPE_HOME, HOME_REACHED, CAPTURE_OVER_PREDATION,
@@ -3339,12 +3339,15 @@ export class Brain {
         this.proximityBonus(person, { x: b.centerX, y: b.centerY }, ctx.sightRadius);
       let bestTake = 0;
       let takeTarget: Building | null = null;
-      const wantTake = (b: Building | null, score: number, itemId: string | null = null, itemCount: number | null = null): void => {
+      let takeForDependent = false;
+      const wantTake = (b: Building | null, score: number, itemId: string | null = null,
+        itemCount: number | null = null, forDependent = false): void => {
         if (b && score > bestTake) {
           bestTake = score;
           takeTarget = b;
           takeItemId = itemId;
           takeItemCount = itemCount;
+          takeForDependent = forDependent;
         }
       };
 
@@ -3391,6 +3394,47 @@ export class Brain {
             hunger * TAKE_APPETITE * (0.4 + 0.6 * this.stocked(larder)) * nearness(larder));
           if (elite) telemetry.count('elite_larder_preferred');
         }
+      } else if (!person.isPlayer && !person.isChild && person.order === null &&
+          carried === 0 && ctx.carry && dependentHunger >= CHILD_FEED_AT) {
+        // #188: forage already accounts for a hungry dependent, but an
+        // ordinary larder was offered only when the parent was hungry.
+        // Start with a visible own weaned child and a visible, accessible
+        // ordinary same-band pantry. Do not fetch an extra ration while
+        // already carrying food, read the child's private food knowledge,
+        // alter the self-hunger route or expand traps/animal-pen rounds.
+        const childHunger = neighbours.reduce((highest, child) =>
+          person.childIds.includes(child.id) && child.bandId === person.bandId &&
+          child.captiveOf === null && child.needs.hunger >= CHILD_FEED_AT &&
+          feederRole(person, child, ctx.childhood, ctx.peopleById, ctx.sightRadius) === 'parent'
+            ? Math.max(highest, child.needs.hunger) : highest, 0);
+        if (childHunger >= CHILD_FEED_AT) {
+          const carry = ctx.carry;
+          const room = Math.min(person.carryCapacity, capacityFor(person, carry)) - person.carrying;
+          let nearest: { building: Building; item: string; count: number; distance: number } | null = null;
+          if (room > 0) for (const b of stores) {
+            if (b.ownerBandId !== person.bandId || b.ruined || isTrap(b.def) ||
+                isHerd(b.def) || isHeap(b.def) || !this.canUse(person, b, ctx)) continue;
+            const distance = person.distanceTo({ x: b.centerX, y: b.centerY });
+            if (distance > ctx.sightRadius || (nearest && distance >= nearest.distance)) continue;
+            // Match the caregiver's current meal eligibility. The separate
+            // risk policy #167 may later change appealOf; no new poison rule.
+            let choice: { item: string; count: number; appeal: number } | null = null;
+            for (const [item, stock] of b.store.entries()) {
+              const amount = Math.min(6, stock, room,
+                itemCapacityFor(person, carry, item) - person.inventory.count(item));
+              if (amount <= 0 || !canTake(person, carry, item, amount)) continue;
+              const appeal = appealOf(person, item, VARIETY_WEIGHT,
+                ctx.motivation.cravings, ctx.motivation.beliefChoice);
+              if (appeal > (choice?.appeal ?? 0)) choice = { item, count: amount, appeal };
+            }
+            if (choice) nearest = { building: b, item: choice.item, count: choice.count, distance };
+          }
+          if (nearest) {
+            const b = nearest.building;
+            wantTake(b, urgencyCurve(childHunger) * TAKE_APPETITE *
+              (0.4 + 0.6 * this.stocked(b)) * nearness(b), nearest.item, nearest.count, true);
+          }
+        }
       }
 
       // 2. The round. Emptying a trap is a chore somebody does because it is
@@ -3427,7 +3471,7 @@ export class Brain {
       if (takeTarget) {
         add('take', bestTake);
         storeTarget = storeTarget ?? takeTarget;
-        if (takeItemId === 'fat') lampFatStore = takeTarget;
+        if (takeItemId === 'fat' && !takeForDependent) lampFatStore = takeTarget;
         else larderTarget = takeTarget;
       }
     }
@@ -5071,7 +5115,10 @@ export class Brain {
             person.targetItemId = found.storeItemId;
             person.targetItemCount = found.storeItemCount;
           }
-          if (action === 'take' && found.lampFatStore === building) {
+          // The family pantry route names a real ration, just as a lamp errand
+          // names its fat. If it disappears en route, doTake rejects rather than
+          // silently substituting construction materials. Legacy unnamed take stays unchanged.
+          if (action === 'take' && found.takeItemId !== null) {
             person.targetItemId = found.takeItemId;
             person.targetItemCount = found.takeItemCount;
           }

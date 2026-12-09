@@ -17,6 +17,7 @@ export default defineConfig({
       'src/sim/__tests__/m16-pickup-mixed-capacity.test.ts',
       'src/sim/__tests__/m16-75-physical-stow.test.ts',
       'src/sim/__tests__/m16-full-hands-pantry.test.ts',
+      'src/sim/__tests__/m16-dependent-pantry.test.ts',
       'src/sim/ai/__tests__/FoodChoice.test.ts',
       'src/sim/__tests__/m16-known-well.test.ts',
       'src/sim/__tests__/m16-explicit-salt-water.test.ts',
