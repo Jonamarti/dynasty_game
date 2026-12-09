@@ -1,3 +1,7 @@
+## 2026-12-13 — 0.16.65-alpha — M16 #188 — dependent hunger can motivate a named pantry withdrawal (reconciled candidate)
+
+- Reconciled onto master 3f1ac97f (after #208), preserving #189's Brain hunk, test and child-pantry trial harness. Reproduced on the original base by 24-run matched diagnostic 48405635970: sated parents offered/chose no pantry take for a hungry own weaned child while forage already read dependent hunger. Narrow route for autonomous adults with no carried food nutrition, a visible hungry own weaned child (`feederRole === 'parent'`, same band, not captive), and a visible accessible ordinary own pantry with a named transportable ration the caregiver can carry; reuses `CHILD_FEED_AT`, `urgencyCurve` and `TAKE_APPETITE`, leaves the self-hunger route and trap/pen rounds untouched, and names the ration so a stale trip rejects instead of silently substituting materials. 21 bounded cases including empty, sated-child, self-hunger, material-only, known-poison and already-supplied controls, with stock conservation accounting for observed deposits. Later paired labour diagnostic 48497081532 (original vs candidate, 12000 ticks) showed divergent population/death trajectories without causal attribution to this route; no survival claim is made. Exact full CI and matrix deltas on this head pending. No new RNG, baseline, gate, threshold or risk-policy (#167) changes.
+
 ## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
 
 - Isolate the verified physical bone/sinew extraction correction from the autonomous hunting and retrieval changes in #206. Exact red 48887603827, green 48888513647, standalone 48891249081 on 040a8f68: 18/18, unchanged three R13 pins and identical ten inherited blocking/five paused rows. Preserve exact code and test blobs; no experimental workflow, yields, decision weights, gate or reference changes. Full PR validation pending; see docs/qa/m16-204-butcher-capacity-evidence.md. Reconcile #206 after integration.
@@ -38,7 +42,6 @@
 ## 2026-12-09 — M16 #182 — permanent isolated capability regressions
 
 - Promote verified autonomous sowing and weaned-child feeding pilots to 18 ordinary Vitest cases, 36 bounded engine executions, with same-build canonical and telemetry parity and matched prerequisite controls. Exact original head f4578cac passed 18/18 new tests in 2.149 s and all five workflows. Preserve normal gameplay, historical reference and default rates. Integrate with the temporary emergence policy #183; combined-head CI required.
-
 ## 2026-12-09 — M16 #182 — temporary isolated-capability CI policy
 
 - Owner direction: temporarily make only emergence-layer adverse historical transitions non-blocking, retain all actual statuses and raw reports, validate complete matrix and measurement inventory before acceptance. New separate gate and seven focused policy tests; no gameplay, version, reference, RNG, R13, E2E or global proof change. Mixed interaction predicates and fixture aborts remain blocking. Document phased isolated capability, autonomy, probabilistic and integration plan; #94 long-term reference review deferred. No local execution; exact CI required.
