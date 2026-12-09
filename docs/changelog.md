@@ -1,3 +1,11 @@
+## 2026-12-09 — M16 #182 — permanent isolated capability regressions
+
+- Promote verified autonomous sowing and weaned-child feeding pilots to 18 ordinary Vitest cases, 36 bounded engine executions, with same-build canonical and telemetry parity and matched prerequisite controls. Exact original head f4578cac passed 18/18 new tests in 2.149 s and all five workflows. Preserve normal gameplay, historical reference and default rates. Integrate with the temporary emergence policy #183; combined-head CI required.
+
+## 2026-12-09 — M16 #182 — temporary isolated-capability CI policy
+
+- Owner direction: temporarily make only emergence-layer adverse historical transitions non-blocking, retain all actual statuses and raw reports, validate complete matrix and measurement inventory before acceptance. New separate gate and seven focused policy tests; no gameplay, version, reference, RNG, R13, E2E or global proof change. Mixed interaction predicates and fixture aborts remain blocking. Document phased isolated capability, autonomy, probabilistic and integration plan; #94 long-term reference review deferred. No local execution; exact CI required.
+
 ## 2026-12-09 — M16 #170 — bounded survival watches in the developer lab
 
 - Add time.until.need (inclusive at-least/at-most) and time.until.action for registered survival verbs. Check the initial and completed tick boundaries, stop at match/death/unavailable or explicit limit, return actual ticks and target. Extend detached actor inspection with real target IDs, timers and carrying capacity. Six tests in the existing fast toolkit suite. No normal gameplay, save schema, RNG, baseline or public build changes. No local execution; exact CI required.
