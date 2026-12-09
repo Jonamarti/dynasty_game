@@ -20,7 +20,8 @@ describe('#182 isolated construction, autonomous work and cancellation',()=>{
     expect(b.work.some(w=>w.order===null&&w.materialsReady&&w.to>w.from),'actual autonomous work').toBe(true);
     expect(b.target!.complete).toBe(true);
     expect(b.work.filter(w=>w.completed)).toHaveLength(1);
-    expect(b.after.stock).toEqual(b.before.stock);
+    expect(b.target!.delivered).toEqual(b.before.buildings.find(p=>p.id===b.target!.id)!.delivered);
+    for(const w of b.work)expect(w.materialsAfter).toEqual(w.materialsBefore);
    }else if(variant==='work-missing-sticks'){
     expect(b.after.tick-b.before.tick).toBe(600);
     expect(b.target!.complete).toBe(false);

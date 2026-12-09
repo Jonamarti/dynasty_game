@@ -12,7 +12,10 @@ and cancellation ledger. No production changes. Separate the three questions:
 2. Actual Simulation.step for a prepared sponsored lean-to, two adults with
    build skill 80 and unrelated need drains zero. All materials already
    delivered versus missing sticks. Require unrestricted build selection,
-   actual work, completion and material ledger, or no progress without sticks.
+   actual work, completion and per-action delivered material ledger, or no progress without sticks.
+   Other legitimate core production (e.g. cut grass) need not preserve total
+   world stocks over 600 ticks; cancellation must preserve them exactly at
+   the removal boundary.
    Fixed bound 600 ticks, positive stops at completion. This deliberately does
    not prove autonomous procurement, multi-building coordination or first
    project through completion in one experiment.

@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {Simulation} from '../src/sim/core/Simulation.ts';
 import {MODULE_IDS} from '../src/sim/core/SimulationModules.ts';
 import type {RNG} from '../src/sim/core/RNG.ts';
-import {BUILDINGS,type Building} from '../src/sim/entities/Building.ts';
+import type {Building} from '../src/sim/entities/Building.ts';
 import type {Person} from '../src/sim/entities/Person.ts';
 import {Brain,type BrainContext,lastScores} from '../src/sim/ai/Brain.ts';
 import {ActionSystem,type ActionContext} from '../src/sim/systems/ActionSystem.ts';
@@ -108,7 +108,7 @@ export function runConstructionTrial(seed:Seed,variant:Variant,mode:Mode){
  const think=brain.think.bind(brain),execute=actionSystem.execute.bind(actionSystem);
  const previousScores=new Map(lastScores);
  const decisions:{tick:number;actor:number;chosen:string|null;order:string|null;target:number|null;allowed:string[]|null}[]=[];
- const work:{tick:number;actor:number;order:string|null;from:number;to:number;completed:boolean;materialsReady:boolean}[]=[];
+ const work:{tick:number;actor:number;order:string|null;from:number;to:number;completed:boolean;materialsReady:boolean;materialsBefore:ReturnType<typeof materialCount>;materialsAfter:ReturnType<typeof materialCount>}[]=[];
  const marks=new Map<number,{mark:number;day:number}>();
  const checks:{day:number;exists:boolean;progress:number;delivered:ReturnType<typeof materialCount>;mark:{mark:number;day:number}|null}[]=[];
  const retirements:{day:number;site:number;before:ReturnType<typeof materialCount>;after:ReturnType<typeof materialCount>;
@@ -153,11 +153,11 @@ export function runConstructionTrial(seed:Seed,variant:Variant,mode:Mode){
   };
   actionSystem.execute=function(p:Person,ctx:ActionContext){
    const b=target!,from=b.progress,ready=b.materialsReady,complete=b.complete,order=p.order,
-    action=p.action,site=p.targetBuildingId;
+    action=p.action,site=p.targetBuildingId,materialsBefore=materialCount(b);
    execute(p,ctx);
    if(action==='build'&&site===b.id&&b.progress>from)
     work.push({tick:ctx.tick,actor:p.id,order,from,to:b.progress,
-     completed:!complete&&b.complete,materialsReady:ready});
+     completed:!complete&&b.complete,materialsReady:ready,materialsBefore,materialsAfter:materialCount(b)});
   };
  }
  telemetry.reset();telemetry.enable();
