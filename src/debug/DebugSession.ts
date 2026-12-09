@@ -11,6 +11,10 @@ import { TECH, prerequisitesMet, type Tech } from '../sim/knowledge/Tech.ts';
 const NEEDS = ['hunger', 'thirst', 'fatigue', 'cold', 'company'] as const;
 type Need = typeof NEEDS[number];
 const MAX_STEPS = 1000;
+// These are actual end-of-tick survival action IDs, not requests to the AI.
+const WATCH_ACTIONS = ['idle', 'eat', 'drink', 'ask_water', 'explore',
+  'forage', 'pick', 'hunt', 'reap', 'pickup', 'take', 'store', 'bring_food',
+  'give', 'nurse', 'sleep', 'rest', 'shelter', 'craft'] as const;
 const MAX_SNAPSHOTS = 4;
 const MAX_HISTORY = 100;
 const MAX_COMMAND_LENGTH = 256;
@@ -32,6 +36,8 @@ const HELP = {
   'storage.add': 'storage.add <building id> <food> <positive amount>',
   'storage.remove': 'storage.remove <building id> <food> <positive amount>',
   'time.step': 'time.step <1..1000>',
+  'time.until.need': 'time.until.need <id> <hunger|thirst|fatigue|cold|company> <at-least|at-most> <0..100> <1..1000>',
+  'time.until.action': 'time.until.action <id> <survival action> <1..1000>',
   'snapshot.save': 'snapshot.save <name>',
   'snapshot.load': 'snapshot.load <name>',
   'world.validate': 'world.validate',
@@ -85,13 +91,41 @@ function describe(p: Person) {
     bandId: p.bandId, householdId: p.householdId, x: p.x, y: p.y,
     health: p.health, needs: { ...p.needs },
     inventory: p.inventory.entries(), action: p.action, order: p.order,
-    targetItemId: p.targetItemId, targetX: p.targetX, targetY: p.targetY,
+    targetItemId: p.targetItemId, targetItemCount: p.targetItemCount,
+    targetX: p.targetX, targetY: p.targetY, targetBuildingId: p.targetBuildingId,
+    targetPersonId: p.targetPersonId, targetNodeId: p.targetNodeId,
+    targetTreeId: p.targetTreeId, targetPileId: p.targetPileId,
+    targetAnimalId: p.targetAnimalId, targetRecipe: p.targetRecipe,
+    actionTimer: p.actionTimer, workedTicks: p.workedTicks,
+    lastActionTick: p.lastActionTick, carrying: p.carrying, capacity: p.carryCapacity,
     commitment: p.commitment === null ? null : { ...p.commitment },
     skills: { ...p.skills }, knownTech: [...p.knownTech], techLevel: [...p.techLevel],
     ideas: p.ideas.map(idea => ({ ...idea })), conditions: p.conditions.map(c => ({ ...c })),
     beliefs: [...p.beliefs.entries()].map(([key, value]) => [key, { ...value }]),
     causeOfDeath: p.causeOfDeath,
   };
+}
+
+/** Observe at the initial boundary and after each real simulation tick.
+ * No scoring, action forcing, extra RNG draws or intermediate checkpoint loads.
+ * A timeout is a valid observation, not an edit failure. */
+function stepUntil(sim: Simulation, id: number, limit: number,
+    matches: (p: Person) => boolean, observed: (p: Person) => number | string) {
+  let steps = 0;
+  while (true) {
+    const p = sim.peopleById.get(id);
+    const status = !p ? 'actor_unavailable' : !p.alive ? 'dead' :
+      !sim.people.includes(p) ? 'actor_unavailable' :
+      matches(p) ? 'matched' : steps === limit ? 'limit' : null;
+    if (status !== null) {
+      return { id, status, steps, tick: sim.time.tick,
+        observed: p ? observed(p) : null, action: p?.action ?? null,
+        targetBuildingId: p?.targetBuildingId ?? null,
+        causeOfDeath: p?.causeOfDeath ?? null };
+    }
+    sim.step();
+    steps++;
+  }
 }
 
 /** Owns a separate simulation, never a reference to a caller's live game.
@@ -287,6 +321,26 @@ export class DebugSession {
           for (let i = 0; i < steps; i++) sim.step();
           return { steps, tick: sim.time.tick };
         });
+      }
+      case 'time.until.need': {
+        arity(args, 5);
+        requireValue(NEEDS.includes(args[1] as Need), 'Unknown need');
+        const need = args[1] as Need, comparison = args[2];
+        requireValue(comparison === 'at-least' || comparison === 'at-most', 'Unknown comparison');
+        const threshold = numberArg(args[3], 0, 100);
+        const limit = numberArg(args[4], 1, MAX_STEPS, true);
+        const id = actor(this.#sim, args[0], true).id;
+        return this.edit(sim => stepUntil(sim, id, limit,
+          p => comparison === 'at-least' ? p.needs[need] >= threshold : p.needs[need] <= threshold,
+          p => p.needs[need]));
+      }
+      case 'time.until.action': {
+        arity(args, 3);
+        const action = args[1] as typeof WATCH_ACTIONS[number];
+        requireValue(WATCH_ACTIONS.includes(action), 'Unknown or unsupported survival action');
+        const limit = numberArg(args[2], 1, MAX_STEPS, true);
+        const id = actor(this.#sim, args[0], true).id;
+        return this.edit(sim => stepUntil(sim, id, limit, p => p.action === action, p => p.action));
       }
       case 'snapshot.save': {
         arity(args, 1);
