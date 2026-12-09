@@ -1698,8 +1698,20 @@ export class Simulation {
         }
       }
       home = home ?? this.world.randomWalkable(rng, 200);
+      const proposedHome = home;
       if (islandGround) home = islandGround.selectCamp(home, minLand, localRoom, waterRadius);
       if (!home) continue;
+
+      // If the original camp merely needs to move off a shore tile to an
+      // adjacent dry tile, the intended settlement has not moved to a new
+      // place. Keep its original layout proposals so a valid starter site
+      // does not acquire a different random retry count (and thereby change
+      // the entire founding family roster). All actual placements are still
+      // checked against the corrected dry anchor. A more distant replacement
+      // needs a genuinely new local layout.
+      const layout = islandGround && proposedHome &&
+        Math.max(Math.abs(proposedHome.x - home.x), Math.abs(proposedHome.y - home.y)) <= 1
+        ? proposedHome : home;
 
       const norms: Norms = { ...DEFAULT_NORMS };
       for (const variable of VARIABLE_NORMS) {
@@ -1727,12 +1739,12 @@ export class Simulation {
       // storage pit marked out at the camp centre, waiting for someone to
       // fetch the wood. This is what makes construction observable in a
       // headless run without the player having to place anything.
-      this.placeCampSites(band, rng, islandGround);
+      this.placeCampSites(band, rng, islandGround, layout);
 
       // The band is filled with families rather than with unrelated adults.
       // See `systems/Founding.ts` — every part of it goes through the same code
       // an in-game marriage, birth or adoption would.
-      const founded = foundBand(band, peoplePerBand, this.foundingContext(rng, islandGround
+      const founded = foundBand({ id: band.id, homeX: layout.x, homeY: layout.y }, peoplePerBand, this.foundingContext(rng, islandGround
         ? (x, y) => islandGround.near({ x: band.homeX, y: band.homeY }, x, y)
         : undefined));
       let adultFounderIndex = 0;
@@ -1818,14 +1830,17 @@ export class Simulation {
   }
 
   /** Marks out a band's first two structures somewhere near their camp. */
-  private placeCampSites(band: Band, rng: RNG, islandGround: IslandFoundingGround | null = null): void {
+  private placeCampSites(
+    band: Band, rng: RNG, islandGround: IslandFoundingGround | null = null,
+    layout = { x: band.homeX, y: band.homeY }
+  ): void {
     // Two huts, because one three-by-three shelter cannot hold a band of
     // fifteen through a winter, and nobody but the player can order a new one
     // built until bands plan for themselves in M3.
     for (const defId of ['mud_hut', 'mud_hut', 'storage_pit']) {
       for (let attempt = 0; attempt < 40; attempt++) {
-        const x = Math.round(band.homeX + rng.range(-6, 6));
-        const y = Math.round(band.homeY + rng.range(-6, 6));
+        const x = Math.round(layout.x + rng.range(-6, 6));
+        const y = Math.round(layout.y + rng.range(-6, 6));
         const def = BUILDINGS[defId]!;
         if (islandGround && !islandGround.footprintOnCamp({ x: band.homeX, y: band.homeY }, x, y, def.width, def.height)) continue;
         if (this.place(defId, x, y, band.id)) break;
