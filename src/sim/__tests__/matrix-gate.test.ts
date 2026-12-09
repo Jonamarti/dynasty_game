@@ -1,7 +1,8 @@
 import {describe,expect,it} from 'vitest';
 import {evaluateMatrixGate,renderMatrixGate} from '../../../tools/matrix-gate-lib.ts';
 import {LAYERS} from '../../../tools/matrix-classification-lib.ts';
-const base=[{name:'world',passed:[...LAYERS],failed:[],na:['other']}];
+import type {ScenarioMatrixRecord} from '../../../tools/baseline-diff-lib.ts';
+const base:ScenarioMatrixRecord[]=[{name:'world',passed:[...LAYERS],failed:[],na:['other']}];
 const catalog={schema:1,mode:'classification-only',reference:'a'.repeat(40),
  checks:[...LAYERS.map(layer=>({id:layer,layer,domain:'fixture',rationale:'test'})),
  {id:'other',layer:'emergence',domain:'fixture',rationale:'test'}]};
