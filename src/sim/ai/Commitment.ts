@@ -48,8 +48,12 @@ export const COMMITMENT_DRIVES: readonly CommitmentDrive[] = [
 
 /** Stable identity for the selected errand; coordinates matter only for point goals. */
 export function commitmentGoal(action: string, target: CommitmentTarget): string {
+  // For material errands the site is a secondary purpose, not the travel
+  // destination. Preserve the previous pile/tree/point route identity, including
+  // coordinate-based grass retargeting, when that purpose is recorded.
+  const sitePurposeOnly = action === 'pickup' || action === 'chop' || action === 'cut_grass';
   const entityIds = [target.targetNodeId, target.targetTreeId, target.targetAnimalId,
-    target.targetBuildingId, target.targetPersonId, target.targetPileId, target.targetInscriptionId,
+    sitePurposeOnly ? null : target.targetBuildingId, target.targetPersonId, target.targetPileId, target.targetInscriptionId,
     target.targetSubjectId, target.targetCorpseId, target.fleeFromId];
   const hasEntity = entityIds.some(id => id !== null);
   return JSON.stringify([action, entityIds, target.targetRecipe, target.targetItemId, target.targetTech,

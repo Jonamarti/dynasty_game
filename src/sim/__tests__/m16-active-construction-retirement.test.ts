@@ -120,6 +120,24 @@ describe('M16 #187: a crew must not lose the site it is working on', () => {
     expect(exists(sim, site)).toBe(false);
   });
 
+  it.each(['pickup', 'chop', 'cut_grass'] as const)('keeps only a named site during %s', action => {
+    const { sim, sponsor, site } = fixture();
+    observe(sim, site, 0);
+    observe(sim, site, 3);
+    sponsor.clearTarget();
+    sponsor.clearOrder();
+    sponsor.action = action;
+    sponsor.targetBuildingId = site.id;
+    observe(sim, site, 6);
+    expect(exists(sim, site)).toBe(true);
+    // The same verb without the site purpose must no longer renew its clock.
+    sponsor.targetBuildingId = null;
+    observe(sim, site, 9);
+    expect(exists(sim, site)).toBe(true);
+    observe(sim, site, 12);
+    expect(exists(sim, site)).toBe(false);
+  });
+
   it('keeps a genuinely interrupted order until its resumption window is over', () => {
     const { sim, player, site } = fixture();
     partial(site);

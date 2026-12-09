@@ -17,6 +17,8 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **09-12-2026 (#187):** candidata dependiente de #190 para conservar destino de obra durante recogida de materiales, adquisición de hacha, tala y siega de paja; no atribuir compras/recogidas de comida, lámpara ni arma de caza a la obra. Validar por separado; sin cambios de pesos, política ni baseline.
+
 - **09-12-2026 (#187):** candidata aislada de caducidad de obra NPC con actividad dirigida o reanudación vigente; conservar los seis días y los materiales físicos. Validar regresiones focales y continuidad en la versión actual, sin reactivar emergencia ni cambiar referencias. No atribuir aún el reporte de la partida a una causa reproducida.
 
 - **29-11-2026 (#68):** reconciliado presupuesto de comida compartida sobre #65 y #71; validar las cuotas, conservación y continuidad JSON en CI completo una vez integrada #65. No modificar la baseline.

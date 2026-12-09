@@ -283,6 +283,8 @@ interface FoundTargets {
   foodNode: ResourceNode | null;
   pickupPile: ItemPile | null;
   pickupItem: string | null;
+  /** Construction motive for the winning pickup offer, not just any nearby site. */
+  pickupSite: Building | null;
   quarry: Animal | null;
   matNode: ResourceNode | null;
   /** Tall grass to cut for a site that wants thatch, M15 phase 23b. */
@@ -1113,6 +1115,7 @@ export class Brain {
     let chopOpportunity = 0;
     let pickupPile: ItemPile | null = null;
     let pickupItem: string | null = null;
+    let pickupSite: Building | null = null;
     // The score the current `pickupPile` earned, so a second reason to pick
     // something up (a site's missing material) only replaces the target when it
     // is genuinely the better errand rather than whichever was scored last.
@@ -1410,6 +1413,7 @@ export class Brain {
           pickupBest = score;
           pickupPile = pile;
           pickupItem = itemId;
+          pickupSite = null;
         }
       }
     }
@@ -3039,6 +3043,7 @@ export class Brain {
                 pickupBest = score;
                 pickupPile = pile;
                 pickupItem = itemId;
+                pickupSite = pending;
               }
             }
           }
@@ -3248,6 +3253,7 @@ export class Brain {
           pickupBest = score;
           pickupPile = pile;
           pickupItem = 'fat';
+          pickupSite = null;
         }
       }
     }
@@ -3538,6 +3544,9 @@ export class Brain {
                 pickupBest = score;
                 pickupPile = pile;
                 pickupItem = itemId;
+                // The score helper matches axes only to the felling opportunity.
+                // A competing hunting weapon must not inherit construction intent.
+                pickupSite = needsAxe && AXE_TOOLS.some(tool => tool.item === itemId) ? site : null;
               }
             }
           }
@@ -4320,7 +4329,7 @@ export class Brain {
     return {
       scores,
       found: {
-        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
+        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, pickupSite, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
         site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
@@ -5025,6 +5034,7 @@ export class Brain {
         if (found.pickupPile && found.pickupItem) {
           person.targetPileId = found.pickupPile.id;
           person.targetItemId = found.pickupItem;
+          person.targetBuildingId = found.pickupSite?.id ?? null;
           person.targetX = found.pickupPile.x;
           person.targetY = found.pickupPile.y;
         }
@@ -5036,6 +5046,7 @@ export class Brain {
           const kind = action === 'pick' && tree.def.fruitItem ? `fruit:${tree.def.fruitItem}` : 'tree';
           this.noteKnownTarget(person, action, tree.x, tree.y, [kind], ctx.sightRadius, ctx.time.tick);
           person.targetTreeId = tree.id;
+          if (action === 'chop') person.targetBuildingId = found.site?.id ?? null;
           person.targetX = tree.x;
           person.targetY = tree.y;
         }
@@ -5129,6 +5140,7 @@ export class Brain {
         break;
       case 'cut_grass':
         if (found.grassSpot) {
+          person.targetBuildingId = found.site?.id ?? null;
           person.targetX = found.grassSpot.x;
           person.targetY = found.grassSpot.y;
         }
