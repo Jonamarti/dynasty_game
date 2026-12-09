@@ -33,12 +33,17 @@ const sim=new Simulation({
 assert.equal(sim.bands.length,1);
 assert.equal(sim.livingPeople().length,2);
 assert(sim.livingPeople().every(p=>!p.isChild));
-assert.equal(sim.animals.filter(a=>a.alive).length,0);
+// Transport animals have a separate spawn pass; remove them only in this prepared fixture.
+assert(!sim.animals.some(a=>a.def.predator));
 assert(!sim.nodes.some(n=>n.itemId==='grain'));
 const [farmer,partner]=sim.livingPeople() as [Person,Person];
 const internals=sim as unknown as {
  brain:Brain;actionSystem:ActionSystem;refreshEra():void;removeBuilding(b:Building):void;
+ removeAnimal(a:Simulation['animals'][number],counter:string):void;rebuildHashes():void;
 };
+for(const a of [...sim.animals])internals.removeAnimal(a,'lab_fixture_removed_transport_animal');
+internals.rebuildHashes();
+assert.equal(sim.animals.length,0);
 // A supplied field is the prerequisite to sowing, not evidence that the
 // planner can originate a field project. Test the latter separately.
 for(const b of [...sim.buildings])internals.removeBuilding(b);
