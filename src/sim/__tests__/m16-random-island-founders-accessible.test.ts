@@ -41,8 +41,11 @@ function checkFounders(sim: Simulation, expectedBands: number, expectedPeople: n
       expect(sim.world.inBounds(person.x, person.y), person.name).toBe(true);
       expect(reached.has(sim.world.index(person.x, person.y)), person.name).toBe(true);
     }
-    expect([...reached].some(([i, distance]) => distance <= 20 &&
-      sim.world.isFreshShore(i % sim.world.width, Math.floor(i / sim.world.width)))).toBe(true);
+    // Connectivity to a drinking shore is a physical requirement. Twenty
+    // dry-path steps is a preference when repairing a camp, not the legacy
+    // square-radius water test or a universal maximum walking distance.
+    expect([...reached.keys()].some(i =>
+      sim.world.isFreshShore(i % sim.world.width, Math.floor(i / sim.world.width))), 'no dry route to potable shore').toBe(true);
     for (const site of sim.buildings.filter(building => building.ownerBandId === band.id)) {
       for (let dy = 0; dy < site.def.height; dy++) {
         for (let dx = 0; dx < site.def.width; dx++) {
@@ -61,6 +64,16 @@ describe('m16-random-island-founders-accessible', () => {
   it.each(Array.from({ length: 100 }, (_, i) => i + 1))('seed %i starts every band together on dry land', seed => {
     const sim = new Simulation({ seed, world: { width: 128, height: 128 }, population: { bands: 3, peoplePerBand: 10 } });
     checkFounders(sim, 3, 10);
+  });
+
+  it('preserves all three original physically sound camps on pinned string seed 1', () => {
+    // Measured on 54a34ec, diagnostic run 48401542489. In particular the
+    // second camp had 225 nearby dry tiles and a 23-step dry route to water.
+    // The pinned full checkpoint remains an independent stronger guard.
+    const sim = new Simulation({ seed: '1' });
+    checkFounders(sim, 3, 10);
+    expect(sim.bands.filter(b => !b.outcast).map(b => [b.homeX, b.homeY]))
+      .toEqual([[88, 46], [92, 57], [99, 105]]);
   });
 
   it('uses the same founding rules on the classic WorldState start and through a current-build checkpoint', () => {

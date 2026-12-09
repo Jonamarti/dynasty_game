@@ -47,6 +47,23 @@ describe('M16 #184 island founding placement', () => {
     expect(ground.footprintOnCamp(home, 6, 1, 2, 2)).toBe(false);
   });
 
+  it('retains a physically sound inland camp with a dry route beyond the replacement search preference', () => {
+    const wide = {
+      width: 33, height: 33,
+      isWalkable: (x: number, y: number) => x > 0 && x < 32 && y > 0 && y < 32,
+      isWater: (x: number, y: number) => x <= 0 || x >= 32 || y <= 0 || y >= 32,
+      isFreshShore: (x: number, y: number) => x === 1 || x === 31 || y === 1 || y === 31,
+    };
+    const ground = new IslandFoundingGround(wide);
+    const home = { x: 16, y: 16 };
+    // A replacement may prefer a 5-step dry route, but the original valid
+    // camp 15 steps inland does not acquire a founding defect for that reason.
+    expect(ground.selectCamp(home, 100, 25, 5)).toEqual(home);
+    const moved = ground.selectCamp({ x: 0, y: 16 }, 100, 25, 5)!;
+    expect(wide.isWalkable(moved.x, moved.y)).toBe(true);
+    expect(Math.min(moved.x - 1, 31 - moved.x, moved.y - 1, 31 - moved.y)).toBeLessThanOrEqual(5);
+  });
+
   it('does not invent a land position when a map is entirely water', () => {
     const ground = new IslandFoundingGround({ ...world, isWater: () => true });
     expect(ground.selectCamp({ x: 2, y: 2 }, 10, 8, 5)).toBeNull();

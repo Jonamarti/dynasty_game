@@ -95,8 +95,12 @@ export class IslandFoundingGround {
   }
 
   /**
-   * Retain an adequate original camp and its RNG history. Otherwise repair the
-   * position deterministically. Small laboratory maps cannot always meet the
+   * Retain a physically adequate original camp and its RNG history. The
+   * original island picker uses a sampled square around the camp, not a
+   * maximum dry-path length. A new 20-step cap moved the healthy second camp
+   * of pinned seed '1' (23 dry steps, all founders and sites connected).
+   * Prefer the shorter dry route only when a camp actually needs repair.
+   * Otherwise repair the position deterministically. Small laboratory maps cannot always meet the
    * classic minimum; prefer the largest available dry component in that case.
    * If even that lacks a nearby shore or sufficient local room, return the best
    * dry option, not an unrelated islet. Completely dry-land-free maps return null.
@@ -114,7 +118,12 @@ export class IslandFoundingGround {
       const x = i % this.world.width, y = Math.floor(i / this.world.width);
       return this.localSpace(x, y, id, wantedRoom) ? 3 : 2;
     };
-    if (preferred && quality(this.index(preferred.x, preferred.y)) === 3) return preferred;
+    if (preferred) {
+      const i = this.index(preferred.x, preferred.y);
+      const id = this.component[i] ?? -1;
+      if (id >= 0 && this.sizes[id]! >= minRegion && this.shoreDistance[i]! >= 0 &&
+          this.localSpace(preferred.x, preferred.y, id, wantedRoom)) return preferred;
+    }
     let best: Tile | null = null, bestQuality = 0, bestDistance = Infinity;
     const px = preferred?.x ?? this.world.width / 2, py = preferred?.y ?? this.world.height / 2;
     for (const i of this.dryCells) {
