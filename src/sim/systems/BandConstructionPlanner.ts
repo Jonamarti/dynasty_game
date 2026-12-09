@@ -622,10 +622,13 @@ function bestBy(
 /** A real current action or a need-interrupted order, not a historical backer.
  * Brain.setup records gather_for_site as gather with the destination site ID;
  * that trip may take time without changing delivered stock or work progress.
+ * Material pickup, felling and grass cutting keep the same explicit site ID.
  * Other gathering, sleeping, proposals and unrelated orders must not renew
  * the deadline merely because the same person once backed the project.
  */
-const SITE_WORK_ACTIONS = new Set(['build', 'haul', 'dig', 'pile', 'gather', 'gather_for_site']);
+const SITE_WORK_ACTIONS = new Set([
+  'build', 'haul', 'dig', 'pile', 'gather', 'gather_for_site', 'pickup', 'chop', 'cut_grass',
+]);
 
 function hasSiteWork(site: Building, members: readonly Person[], tick: number): boolean {
   return members.some(person => {
