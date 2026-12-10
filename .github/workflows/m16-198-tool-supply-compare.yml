@@ -1,0 +1,55 @@
+name: M16 198 compare raw material supply on exact original and candidate (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-198-tool-supply-comparison-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-198-tool-supply-comparison-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'e37ace0fb821f5c040e27450aa2c09a529ee3b79'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '715da4611edf7d3916f01a00a1bda94f2f9e350c'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Run the identical fixed-seed raw material assay on both engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'e37ace0fb821f5c040e27450aa2c09a529ee3b79'
+          test "$(git -C candidate rev-parse HEAD)" = '715da4611edf7d3916f01a00a1bda94f2f9e350c'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            cp lab/tools/m16-182-tool-supply.ts "$arm/tools/"
+            cp lab/src/sim/__tests__/m16-tool-supply-pilot.test.ts "$arm/src/sim/__tests__/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            set +e
+            (cd "$arm" && NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-tool-supply-pilot.test.ts --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/$arm.json") 2>&1 | tee "results/$arm.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            test "$status" -le 1
+          done
+          node lab/tools/m16-198-tool-supply-compare.mjs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-198-tool-supply-comparison
+          path: results/
+          if-no-files-found: warn
