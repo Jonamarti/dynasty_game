@@ -138,8 +138,8 @@ function fine(planPath:string,out:string,arm:string){
    if(step>=r.from)samples.push(sample(sim,step));
    if(step<r.to)sim.step();
   }
-  const start=arm==='control'?r.controlFrom:r.candidateFrom;
-  const end=arm==='control'?r.controlTo:r.candidateTo;
+  const start: string=arm==='control'?r.controlFrom:r.candidateFrom;
+  const end: string=arm==='control'?r.controlTo:r.candidateTo;
   assert.equal(samples[0]!.hash,start,'Fine start must replay exactly');
   assert.equal(samples.at(-1)!.hash,end,'Fine end must replay exactly');
   rows.push({seed:r.seed,samples});
