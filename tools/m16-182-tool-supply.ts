@@ -40,7 +40,7 @@ function scene(seed:Seed,variant:Variant){
   removePile(p:Simulation['piles'][number]):void;
  };
  assert.equal(sim.bands.length,1);assert.equal(sim.livingPeople().length,2);
- const band=sim.bands[0]!,members=sim.livingPeople();
+ const members=sim.livingPeople();
  const sponsor=members[0]!;
  for(const a of [...sim.animals])internal.removeAnimal(a,'lab_fixture_removed_transport_animal');
  for(const b of [...sim.buildings])internal.removeBuilding(b);
