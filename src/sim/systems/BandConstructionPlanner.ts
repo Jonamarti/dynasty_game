@@ -108,9 +108,7 @@ export function planBuildings(band: Band, members: Person[], ctx: ConstructionCo
       site.sponsorId = projectSponsor(site.def.id, members, chiefByBand)?.id ?? null;
     }
   }
-  const player = members.find(person => person.isPlayer && person.alive &&
-    person.bandId === band.id && person.carriedBy === null);
-  dropStaleSites(theirs, ctx, siteProgress, player);
+  dropStaleSites(theirs, ctx, siteProgress, members);
 
   const live = ctx.buildings.filter(b => b.ownerBandId === band.id);
   // Ground being moved is not a hut going up: it neither fills the band's
@@ -622,19 +620,22 @@ function bestBy(
 }
 
 /**
- * Player participation in an NPC-origin site is not the same as placing it.
- * Renew its ordinary abandonment clock while the controlled character is
- * doing named site work or has a still-valid interrupted order. In this
- * first capability slice, ordinary autonomous band planning is unchanged.
+ * #187/#200: a living, uncarried member with an explicit site target can
+ * keep an NPC-origin site active before the next physical delivery. A past
+ * sponsor/backer or an unrelated errand is not evidence of live work.
+ * Preserve the existing player and valid interrupted-order contract.
+ * Autonomous routes do not gain resumable manual orders here.
  */
-const PLAYER_SITE_ACTIONS = new Set(['build', 'haul', 'dig', 'pile', 'gather', 'gather_for_site']);
+const SITE_WORK_ACTIONS = new Set(['build', 'haul', 'dig', 'pile', 'gather', 'gather_for_site']);
 
-function playerWorksSite(player: Person | undefined, site: Building, tick: number): boolean {
-  if (!player) return false;
-  if (player.targetBuildingId === site.id && PLAYER_SITE_ACTIONS.has(player.action)) return true;
-  const pending = player.resume;
-  return pending !== null && pending.expiresAt >= tick && pending.buildingId === site.id &&
-    PLAYER_SITE_ACTIONS.has(pending.action);
+function hasSiteWork(site: Building, members: readonly Person[], tick: number): boolean {
+  return members.some(person => {
+    if (!person.alive || person.carriedBy !== null || person.bandId !== site.ownerBandId) return false;
+    if (person.targetBuildingId === site.id && SITE_WORK_ACTIONS.has(person.action)) return true;
+    const pending = person.resume;
+    return pending !== null && pending.expiresAt >= tick && pending.buildingId === site.id &&
+      SITE_WORK_ACTIONS.has(pending.action);
+  });
 }
 
 /**
@@ -646,7 +647,7 @@ function playerWorksSite(player: Person | undefined, site: Building, tick: numbe
  * else.
  */
 function dropStaleSites(theirs: Building[], ctx: ConstructionContext,
-  siteProgress: Map<number, { mark: number; day: number }>, player?: Person): void {
+  siteProgress: Map<number, { mark: number; day: number }>, members: readonly Person[]): void {
   for (const site of theirs) {
     if (site.complete || site.playerPlaced) {
       // A site the player marked out is theirs to cancel (`cancelConstruction`),
@@ -663,7 +664,7 @@ function dropStaleSites(theirs: Building[], ctx: ConstructionContext,
     const dug = site.earth?.reduce((sum, tile) => sum + tile.progress, 0) ?? 0;
     const mark = site.progress + site.delivered.total + dug;
     const seen = siteProgress.get(site.id);
-    if (!seen || seen.mark !== mark || playerWorksSite(player, site, ctx.tick)) {
+    if (!seen || seen.mark !== mark || hasSiteWork(site, members, ctx.tick)) {
       siteProgress.set(site.id, { mark, day: ctx.day });
       continue;
     }
