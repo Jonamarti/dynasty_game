@@ -33,10 +33,11 @@ function snapshot(planner:Planner,band:Band,members:Person[],ctx:BandContext){
 type Site=ReturnType<typeof snapshot>[number];
 type Row={tick:number;day:number;band:number;before:Site[];after:Site[];removed:number[];added:number[]};
 function canonicalReport(report:Report){
- const {wallClockMs,stepsPerSecond,...rest}=report;
- // Wall time is not simulation state. All measured checks and telemetry stay.
+ const {wallClockMs,stepsPerSecond,checks,...rest}=report;
+ // This one check is explicitly derived from the runner's wall clock.
+ // Preserve every simulation-state/telemetry/check measurement otherwise.
  void wallClockMs;void stepsPerSecond;
- return rest;
+ return {...rest,checks:checks.filter(c=>c.id!=='perf-budget')};
 }
 function trial(name:typeof scenarios[number]){
  const scenario=SCENARIOS[name]!;
@@ -56,7 +57,8 @@ function trial(name:typeof scenarios[number]){
  let observed:ReturnType<typeof canonicalReport>;
  try{observed=canonicalReport(runScenario(scenario));}
  finally{proto.planBuildings=original;}
- assert.equal(stableJson(observed),stableJson(clean),'Instrumented report changed '+name);
+ const differences=Object.keys(clean).filter(key=>stableJson(clean[key as keyof typeof clean])!==stableJson(observed[key as keyof typeof observed]));
+ assert.deepEqual(differences,[],'Instrumented deterministic report fields changed '+name);
  assert(rows.length>0,'Missing real planning calls '+name);
  return {name,steps:observed.stepsSimulated,checks:observed.checks,telemetry:observed.telemetry,rows,parity:true};
 }
