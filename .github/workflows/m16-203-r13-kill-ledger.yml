@@ -1,0 +1,54 @@
+name: M16 203 pinned R13 kill ledger (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-203-r13-kill-ledger-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-203-r13-kill-ledger-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'c8b97d0a8556e642feea13195f1428e517af6248'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '3381f665ad80510e85ef3712d66cfaa9741d4ce6'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Trace unchanged and meat-overflow engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'c8b97d0a8556e642feea13195f1428e517af6248'
+          test "$(git -C candidate rev-parse HEAD)" = '3381f665ad80510e85ef3712d66cfaa9741d4ce6'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            cp lab/tools/m16-203-r13-kill-ledger.ts "$arm/tools/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            (cd "$arm" && npx --no-install vite-node tools/m16-203-r13-kill-ledger.ts -- coarse "$GITHUB_WORKSPACE/results/$arm.json")
+          done
+          (cd control && npx --no-install vite-node tools/m16-203-r13-kill-ledger.ts -- compare-coarse "$GITHUB_WORKSPACE/results/control.json" "$GITHUB_WORKSPACE/results/candidate.json" "$GITHUB_WORKSPACE/results/plan.json")
+          for arm in control candidate; do
+            (cd "$arm" && npx --no-install vite-node tools/m16-203-r13-kill-ledger.ts -- fine "$GITHUB_WORKSPACE/results/plan.json" "$GITHUB_WORKSPACE/results/$arm-fine.json" "$arm")
+          done
+          (cd control && npx --no-install vite-node tools/m16-203-r13-kill-ledger.ts -- compare-fine "$GITHUB_WORKSPACE/results/plan.json" "$GITHUB_WORKSPACE/results/control-fine.json" "$GITHUB_WORKSPACE/results/candidate-fine.json" "$GITHUB_WORKSPACE/results/comparison.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r13-hunting-kill-ledger
+          path: results/
+          if-no-files-found: warn
