@@ -1,0 +1,68 @@
+name: M16 198 exact idle gather capacity red green (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-198-capacity-red-green-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    if: github.ref == 'refs/heads/experiment/m16-198-capacity-red-green-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'e37ace0fb821f5c040e27450aa2c09a529ee3b79'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '715da4611edf7d3916f01a00a1bda94f2f9e350c'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Same exact tests against original and corrected engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'e37ace0fb821f5c040e27450aa2c09a529ee3b79'
+          test "$(git -C candidate rev-parse HEAD)" = '715da4611edf7d3916f01a00a1bda94f2f9e350c'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          file=src/sim/__tests__/m16-idle-gather-capacity.test.ts
+          cp "candidate/$file" "control/$file"
+          for arm in control candidate; do
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            set +e
+            (cd "$arm" && npx --no-install vitest run "$file" --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/$arm.json")
+            status=$?
+            set -e
+            node -e 'const r=require(process.argv[1]); console.log(JSON.stringify({arm:process.argv[2],exit:process.argv[3],total:r.numTotalTests,failed:r.numFailedTests,passed:r.numPassedTests,failures:r.testResults.flatMap(t=>t.assertionResults).filter(t=>t.status==="failed").map(t=>({title:t.title,messages:t.failureMessages}))}));' "$GITHUB_WORKSPACE/results/$arm.json" "$arm" "$status"
+            if [ "$arm" = control ]; then test "$status" -eq 1; else test "$status" -eq 0; fi
+          done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const rows=arm=>JSON.parse(readFileSync('results/'+arm+'.json','utf8')).testResults.flatMap(r=>r.assertionResults);
+          const control=rows('control'), candidate=rows('candidate');
+          assert.equal(control.length,12);assert.equal(candidate.length,12);
+          const failures=control.filter(t=>t.status==='failed');
+          assert.equal(failures.length,9,'Expected exactly nine capacity failures, not fixture errors');
+          for(const row of failures){
+            const only=row.title.endsWith('/ flint-full-only');
+            assert(only||row.title.endsWith('/ flint-full-alternative')||row.title.endsWith('/ sticks-full-alternative'));
+            assert(row.failureMessages.join(' ').includes(only?'no idle gather offer for capped material':'offer a different material with room instead'));
+          }
+          assert(control.filter(t=>t.status==='passed').length===3);
+          assert(candidate.every(t=>t.status==='passed'));
+          console.log(JSON.stringify({controlRed:failures.map(t=>t.title),controlOtherGreen:3,candidateGreen:12}));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-198-capacity-red-green
+          path: results/
+          if-no-files-found: warn
