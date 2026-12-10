@@ -1,3 +1,7 @@
+## 2026-12-10 — M16 #182 — permanent tool-chain regressions
+
+- Promote 21 verified cases/42 runs for autonomous axe crafting, ground pickup, tool fitting, felling and material conservation, including craft-use chain and controls. Pilot 48496934095. Exact current-master CI pending; no gameplay, reference or version changes.
+
 ## 2026-12-10 — M16 #187 — reconcile the isolated construction planner context
 
 - Exact combined candidate a8f0528: all four E2E shards, deterministic runtime and matrix shards 2/3/4 passed; shard 1 reproduced precisely the 10 blocking and 4 paused transitions of master e37ace0 (48502602696). Typecheck failed TS2741 in the newly integrated #195 construction fixture (CI 48509913460): the direct planner call did not supply the required tick. Supply the synthetic tick corresponding to its existing synthetic day and configured day length; no game code, test assertions, version, gate or reference changes. Re-run exact combined head; inherited matrix blockers remain visible, not passed.
