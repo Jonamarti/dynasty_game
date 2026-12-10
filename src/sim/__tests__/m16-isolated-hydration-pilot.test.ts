@@ -22,8 +22,10 @@ type Variant=typeof VARIANTS[number];
 type Point={x:number;y:number};
 function trial(seed:Seed,variant:Variant,observed:boolean){
  assert(!telemetry.isEnabled());
- const sim=new Simulation({seed,sightRadius:6,
-  world:{width:64,height:64,predators:0,gameHerds:0,edgeReserve:0,edgeEntryChance:0,
+ // Isolate source knowledge from the independent light/elevation sight modifiers.
+ // The first pilot ran at night with only nominal sight, not actual visibility.
+ const sim=new Simulation({seed,sightRadius:6,light:{enabled:false},
+  world:{width:64,height:64,heightSight:0,predators:0,gameHerds:0,edgeReserve:0,edgeEntryChance:0,
    wildGrainPatches:0,berryBushes:0,flintOutcrops:0,deadwood:0,reedBeds:0,clayBanks:0,
    fishingSpots:0,treeDensity:0,regrowthRate:0},
   population:{bands:1,peoplePerBand:2,conceptionChance:0},
@@ -75,6 +77,11 @@ function trial(seed:Seed,variant:Variant,observed:boolean){
   assert(p.alive&&!p.isChild&&!p.isPlayer&&p.order===null);
  }
  internal.refreshEra();internal.rebuildHashes();
+ for(const p of members){
+  assert.equal(sim.sightOf(p),sim.config.sightRadius,'Actual initial sight, not just nominal sight');
+  const visible=sim.freshShoreHash.findNearest(p.x,p.y,sim.sightOf(p),s=>sim.world.sameRegion(p.x,p.y,s.x,s.y));
+  assert.equal(!!visible,!inland,'Actual initial reachable visible shore');
+ }
  assert.equal(sim.nodes.length+sim.animals.length+sim.trees.length+sim.piles.length+sim.buildings.length,0);
  const digest=()=>createHash('sha256').update(stableJson(toCheckpointRecord(sim))).digest('hex');
  const snapshot=()=>({tick:sim.time.tick,people:members.map(p=>({id:p.id,x:p.x,y:p.y,
