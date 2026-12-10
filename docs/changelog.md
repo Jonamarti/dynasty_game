@@ -1,3 +1,7 @@
+## 2026-12-10 — 0.16.64-alpha — M16 #204 — unloaded hunting weapon fallback (experimental)
+
+- On the ordinary NPC hunt route only, when the historically preferred carried weapon cannot fire, choose the best known carried weapon that has its required ammunition or use the existing bare-hunt route. Pass that exact fallback into ordinary fitting, and filter unusable projectiles from the subsequent strike. Keep the explicit-order/player rejection, existing equipment/ownership rules, work interruptions, hit odds, ammo debit and RNG untouched. No new acquisition motive or AI score calibration. 24 predeclared cases on three seeds, including loaded/unloaded bows, fallback spear/bare, manual refusal, no quarry and urgent thirst. Exact red/green and full CI pending. Independent of #203; if combining, update the explicitly obsolete empty-bow negative premise in its test without losing manual refusal or material assertions. No historical reference or gate changes.
+
 ## 2026-12-10 — M16 #182 — permanent tool-chain regressions
 
 - Promote 21 verified cases/42 runs for autonomous axe crafting, ground pickup, tool fitting, felling and material conservation, including craft-use chain and controls. Pilot 48496934095. Exact current-master CI pending; no gameplay, reference or version changes.
