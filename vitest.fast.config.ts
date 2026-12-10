@@ -16,6 +16,7 @@ export default defineConfig({
       'src/sim/__tests__/m16-zero-hunger-nursling.test.ts',
       'src/sim/__tests__/m16-ground-pile-bounds.test.ts',
       'src/sim/__tests__/m16-player-active-npc-site.test.ts',
+      'src/sim/__tests__/m16-resume-construction-order.test.ts',
       'src/sim/__tests__/m16-pickup-mixed-capacity.test.ts',
       'src/sim/__tests__/m16-75-physical-stow.test.ts',
       'src/sim/__tests__/m16-full-hands-pantry.test.ts',
