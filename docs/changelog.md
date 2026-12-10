@@ -1,3 +1,7 @@
+## 2026-12-10 — 0.16.62-alpha — M16 #187 — protect the player's work on NPC-origin sites
+
+- Reconcile the already validated #193 (521a46b) onto master e37ace0. Original CI 48410382513: 9/9 focused tests, 2,766 unit tests passed (1 skipped), build, all four matrices and E2E shards, determinism and all five workflows passed. Copy the exact validated planner and test file; renew the existing six-day retirement observation for the controlled character's targeted work or valid paused order without changing NPC-only retirement, permanent playerPlaced policy, resource drops, schema or RNG. Preserve the island founding repair and #195/#196 isolated capability suites. Combined-head validation still required; current master CI 48502602696 has 10 existing blocking and 4 paused transitions in shard 1 (millers/generations, #184), not a green reference. No new gates or reference changes. Autonomous crew work separated into #200 (#190/#192 remain unmerged).
+
 ## 2026-12-10 — M16 #182 — permanent construction supply regressions
 
 - Promote 12 isolated tests/24 replays for autonomous source harvesting, ground pickup, delivery and completion, scarce and absent material controls. Successful diagnostic 48420765894. Exact current-master CI pending; no gameplay, reference or version changes.
