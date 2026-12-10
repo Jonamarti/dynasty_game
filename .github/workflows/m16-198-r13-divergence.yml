@@ -1,0 +1,54 @@
+name: M16 198 pinned R13 divergence trace (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-198-r13-first-divergence-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-198-r13-first-divergence-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '4499bffd7c3f7e58e761c65106d9cf165e02aed3'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'f16cef4db6b8f2a99d873799b9dad15168c774ed'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Trace unchanged and capacity-only engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '4499bffd7c3f7e58e761c65106d9cf165e02aed3'
+          test "$(git -C candidate rev-parse HEAD)" = 'f16cef4db6b8f2a99d873799b9dad15168c774ed'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            cp lab/tools/m16-198-r13-trace.ts "$arm/tools/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            (cd "$arm" && npx --no-install vite-node tools/m16-198-r13-trace.ts -- coarse "$GITHUB_WORKSPACE/results/$arm.json")
+          done
+          (cd control && npx --no-install vite-node tools/m16-198-r13-trace.ts -- compare-coarse "$GITHUB_WORKSPACE/results/control.json" "$GITHUB_WORKSPACE/results/candidate.json" "$GITHUB_WORKSPACE/results/plan.json")
+          for arm in control candidate; do
+            (cd "$arm" && npx --no-install vite-node tools/m16-198-r13-trace.ts -- fine "$GITHUB_WORKSPACE/results/plan.json" "$GITHUB_WORKSPACE/results/$arm-fine.json" "$arm")
+          done
+          (cd control && npx --no-install vite-node tools/m16-198-r13-trace.ts -- compare-fine "$GITHUB_WORKSPACE/results/plan.json" "$GITHUB_WORKSPACE/results/control-fine.json" "$GITHUB_WORKSPACE/results/candidate-fine.json" "$GITHUB_WORKSPACE/results/comparison.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r13-divergence-trace
+          path: results/
+          if-no-files-found: warn
