@@ -1,3 +1,7 @@
+## 2026-12-10 — M16 #182 — permanent tool-chain regressions
+
+- Promote 21 verified cases/42 runs for autonomous axe crafting, ground pickup, tool fitting, felling and material conservation, including craft-use chain and controls. Pilot 48496934095. Exact current-master CI pending; no gameplay, reference or version changes.
+
 ## 2026-12-10 — M16 #182 — permanent construction supply regressions
 
 - Promote 12 isolated tests/24 replays for autonomous source harvesting, ground pickup, delivery and completion, scarce and absent material controls. Successful diagnostic 48420765894. Exact current-master CI pending; no gameplay, reference or version changes.
