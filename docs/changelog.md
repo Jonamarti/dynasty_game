@@ -1,3 +1,7 @@
+## 2026-12-10 — M16 #182 — permanent construction supply regressions
+
+- Promote 12 isolated tests/24 replays for autonomous source harvesting, ground pickup, delivery and completion, scarce and absent material controls. Successful diagnostic 48420765894. Exact current-master CI pending; no gameplay, reference or version changes.
+
 ## 2026-12-09 — M16 #182 — second batch of isolated capability regressions
 
 - Promote previously observed harvest, nursing, adult defence and construction/cancellation to 57 ordinary tests, 114 paired replays; add explicit reproducible longer five-couple cohort command. Retain all original predeclared seeds, real outcome checks and negative controls. Exact current-master CI pending; no gameplay, version, reference, CI-policy or RNG changes. See docs/qa/m16-isolated-capability-evidence.md.
