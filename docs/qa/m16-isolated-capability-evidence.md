@@ -46,3 +46,5 @@ Limits: prepared crop, carried infant, actual initial attack stimulus, prepared 
 
 - Pilot 0e82e2e9 / run 48496934095: 21/21 cases, 42 runs, same-build parity. Three handaxe crafts completed in 119 ticks; all nine carried/ground/crafted axe arms felled a mature tree with actual fitted tools. Each output 20 wood = 3 carried + 17 ground, all 180 units conserved. Three same-maker craft-use chains. All nine negative controls held (missing knowledge, missing flint, no axe).
 - Promote 21 ordinary Vitest cases, preserve exact conditions/seeds and physical assertions; no historical duration/yield amounts pinned beyond real recipe and tree-yield invariants. No gameplay, CI policy, version or reference changes. Prepared ingredients, skill and site do not prove autonomous ingredient acquisition or knowledge discovery. Separate raw-material acquisition pilot must be understood before promoting its results.
+
+Reconciled with current master 4499bffd (0.16.63-alpha, independent #187 player construction repair); exact prior 21/21 on 3669314 / 48502995949. Re-run all gates, no changes to player construction or historical references.

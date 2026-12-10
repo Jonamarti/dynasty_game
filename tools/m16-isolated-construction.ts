@@ -131,7 +131,8 @@ export function runConstructionTrial(seed:Seed,variant:Variant,mode:Mode){
  };
  const invokePlan=(day:number)=>{
   const context:Parameters<typeof planBuildings>[2]={
-   buildings:sim.buildings,rng:internal.forestRng,day,world:sim.world,
+   // Direct planner checks advance a synthetic day, without stepping the world.
+   buildings:sim.buildings,rng:internal.forestRng,day,tick:day*sim.config.time.ticksPerDay,world:sim.world,
    buildingHash:sim.buildingHash,personById:id=>sim.peopleById.get(id),
    place:(id,x,y,bandId,sponsorId)=>{
     const b=sim.place(id,x,y,bandId,sponsorId);
