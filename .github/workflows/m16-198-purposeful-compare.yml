@@ -1,0 +1,51 @@
+name: M16 198 compare capacity fix with real timber demand (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-198-purposeful-tool-supply-comparison-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-198-purposeful-tool-supply-comparison-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '4499bffd7c3f7e58e761c65106d9cf165e02aed3'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'f16cef4db6b8f2a99d873799b9dad15168c774ed'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Repeat the exact project-demand pilot on each engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '4499bffd7c3f7e58e761c65106d9cf165e02aed3'
+          test "$(git -C candidate rev-parse HEAD)" = 'f16cef4db6b8f2a99d873799b9dad15168c774ed'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            cp lab/tools/m16-182-purposeful-tool-supply.ts "$arm/tools/"
+            cp lab/src/sim/__tests__/m16-purposeful-tool-supply-pilot.test.ts "$arm/src/sim/__tests__/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            (cd "$arm" && NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-purposeful-tool-supply-pilot.test.ts --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/$arm.json") 2>&1 | tee "results/$arm.log"
+          done
+          node lab/tools/m16-198-purposeful-compare.mjs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-198-purposeful-comparison
+          path: results/
+          if-no-files-found: warn
