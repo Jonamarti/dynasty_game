@@ -1,0 +1,56 @@
+name: M16 200 global retirement trace (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-200-global-retirement-trace-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-200-global-retirement-trace-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [scribes, stewards]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '406d5bd1268402d6d167185f230067939f08268e'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'f7b6ebacefdd2f18fc717de1df013ac1b9f24cd1'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Trace the exact scenarios with report parity
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '406d5bd1268402d6d167185f230067939f08268e'
+          test "$(git -C candidate rev-parse HEAD)" = 'f7b6ebacefdd2f18fc717de1df013ac1b9f24cd1'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            cp lab/tools/m16-200-global-retirement-trace.ts "$arm/tools/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            (cd "$arm" && npx --no-install vite-node tools/m16-200-global-retirement-trace.ts -- collect "$GITHUB_WORKSPACE/results/$arm.json" "$SCENARIO")
+          done
+          (cd control && npx --no-install vite-node tools/m16-200-global-retirement-trace.ts -- compare "$GITHUB_WORKSPACE/results/control.json" "$GITHUB_WORKSPACE/results/candidate.json" "$GITHUB_WORKSPACE/results/comparison.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npc-site-global-trace-${{ matrix.scenario }}
+          path: results/
+          if-no-files-found: warn
