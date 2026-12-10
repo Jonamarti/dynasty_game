@@ -84,7 +84,7 @@ import { INVESTIGATE, CONCEAL, CONCEAL_WATER_REACH } from '../social/Investigati
 import type { Corpse } from '../entities/Corpse.ts';
 import type { ItemPile } from '../entities/ItemPile.ts';
 import type { CarryConfig } from '../core/Config.ts';
-import { canTake } from '../core/Carry.ts';
+import { canTake, itemCapacityFor } from '../core/Carry.ts';
 import { planPantryUnload } from './PantryAccess.ts';
 import {
   isCaptive, isEscapee, captorWatching, ESCAPE, ESCAPE_HOME, HOME_REACHED, CAPTURE_OVER_PREDATION,
@@ -1454,8 +1454,18 @@ export class Brain {
 
     // --- Gather materials --------------------------------------------------
     let grassSpot: { x: number; y: number } | null = null;
+    // #198: a generic idle material errand must have a chance to increase
+    // the stock of its particular material. A hand-sized flint limit can be
+    // reached long before the whole pack is full. Filter at target search,
+    // not after picking the nearest node, so another material stays visible.
+    // Preserve orders and the other specialised gathering routes.
+    const carry = ctx.carry;
+    const canIncreaseIdleMaterial = (n: ResourceNode): boolean =>
+      !carry || person.isPlayer || person.order !== null ||
+      person.inventory.count(n.itemId) < itemCapacityFor(person, carry, n.itemId);
     let matNode = this.findNode(person, ctx,
-      n => (n.kind === 'flint' || n.kind === 'sticks') && !n.depleted, true, anchor, reach);
+      n => (n.kind === 'flint' || n.kind === 'sticks') && !n.depleted &&
+        canIncreaseIdleMaterial(n), true, anchor, reach);
     // M15 phase 21d: somebody who tends the sick keeps a few herbs by them, and
     // gathers more when the stock runs low and a yarrow is at hand. Taken in
     // preference to a stone or a stick, which a healer can do without.

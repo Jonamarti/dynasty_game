@@ -1,3 +1,7 @@
+## 2026-12-10 — 0.16.62-alpha — M16 #198 — idle material target capacity (candidate)
+
+- Isolated tool supply 48502913974 recorded 150 real gather choices unable to accept another target-material unit. Restrict only generic flint/sticks search to material with specific capacity for autonomous unordered NPCs; preserve other routes, orders, existing scores, extraction, RNG and references. Twelve controlled first-score cases with clean/observed replay, exact red/green and global CI required. Does not solve deliberate recipe supply or exploration priority. Refs #182/#198.
+
 ## 2026-12-10 — M16 #182 — permanent construction supply regressions
 
 - Promote 12 isolated tests/24 replays for autonomous source harvesting, ground pickup, delivery and completion, scarce and absent material controls. Successful diagnostic 48420765894. Exact current-master CI pending; no gameplay, reference or version changes.
