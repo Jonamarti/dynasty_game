@@ -25,7 +25,7 @@ const sim=scenario.create?.(config)??new Simulation(config);
 scenario.setup?.(sim);
 if(!sim.player)sim.headlessFocusBand??=sim.livingPeople()[0]?.bandId??null;
 const canonical=()=>createHash('sha256').update(stableJson(toCheckpointRecord(sim))).digest('hex');
-const internal=sim as unknown as {brain:Brain;actionSystem:ActionSystem};
+const internal=sim as unknown as {brain:Brain;actionSystem:ActionSystem;cleanupDead():void;registerBirth(child:Person,mother:Person,father:Person|null):void};
 const {brain,actionSystem}=internal;
 const think=brain.think.bind(brain),execute=actionSystem.execute.bind(actionSystem);
 const initial=canonical(),initialPopulation=sim.livingPeople().length;
@@ -44,6 +44,8 @@ const daily:{tick:number;day:number;hash:string;alive:number;children:number;dea
  meanHunger:number;meanThirst:number;meanHealth:number;totalStoredFood:number;events:Record<string,number>}[]=[];
 const deathLog:{tick:number;person:ReturnType<typeof physical>}[]=[];
 const seenDead=new Set(sim.people.filter(p=>!p.alive).map(p=>p.id));
+const births:{tick:number;id:number;mother:number;father:number|null}[]=[];
+const cleanupDead=internal.cleanupDead.bind(sim),registerBirth=internal.registerBirth.bind(sim);
 function sample(){
  const living=sim.livingPeople(),mean=(read:(p:Person)=>number)=>living.length?living.reduce((n,p)=>n+read(p),0)/living.length:0;
  daily.push({tick:sim.time.tick,day:sim.time.day,hash:canonical(),alive:living.length,
@@ -54,6 +56,18 @@ function sample(){
   events:telemetry.snapshot()});
 }
 if(mode==='observed'){
+ // Capture actual dead actors before cleanup removes them from the live
+ // array. The earlier post-step observation never saw any of those deaths.
+ internal.cleanupDead=function(){
+  for(const p of sim.people)if(!p.alive&&!seenDead.has(p.id)){
+   seenDead.add(p.id);deathLog.push({tick:sim.time.tick,person:physical(p)});
+  }
+  cleanupDead();
+ };
+ internal.registerBirth=function(child,mother,father){
+  registerBirth(child,mother,father);
+  births.push({tick:sim.time.tick,id:child.id,mother:mother.id,father:father?.id??null});
+ };
  brain.think=function(p:Person,ctx:BrainContext,allowed?:ReadonlySet<string>){
   const before=physical(p),dependentHunger=ctx.dependentHunger(p);
   const children=p.childIds.map(id=>ctx.peopleById.get(id)).filter((c):c is Person=>!!c)
@@ -84,16 +98,13 @@ try{
  sample();
  for(let i=0;i<recipe.steps;i++){
   sim.step();
-  if(mode==='observed')for(const p of sim.people)if(!p.alive&&!seenDead.has(p.id)){
-   seenDead.add(p.id);deathLog.push({tick:sim.time.tick,person:physical(p)});
-  }
   if((i+1)%sim.config.time.ticksPerDay===0||i+1===recipe.steps)sample();
  }
  const final=canonical(),alive=sim.livingPeople().length;
  const result={arm,mode,recipe,initial,final,initialPopulation,alive,
-  fixtureEligible:alive>=recipe.minAlive,daily,decisions,transfers,deathLog,telemetry:telemetry.snapshot()};
+  fixtureEligible:alive>=recipe.minAlive,daily,decisions,transfers,deathLog,births,telemetry:telemetry.snapshot()};
  writeFileSync(output,JSON.stringify(result)+'\n');
  console.log(JSON.stringify({arm,mode,initial,final,initialPopulation,alive,
   fixtureEligible:result.fixtureEligible,decisions:decisions.length,transfers:transfers.length,
-  deaths:deathLog.length,recipe}));
-}finally{telemetry.disable();telemetry.reset();}
+  deaths:deathLog.length,births:births.length,recipe}));
+}finally{internal.cleanupDead=cleanupDead;internal.registerBirth=registerBirth;brain.think=think;actionSystem.execute=execute;telemetry.disable();telemetry.reset();}

@@ -10,6 +10,9 @@ for(const a of [c,v]){
  assert.deepEqual(a.daily,clean.daily,'Instrumentation altered daily checkpoint/telemetry');
  assert.deepEqual(a.telemetry,clean.telemetry);
  assert(a.decisions.length>0&&a.transfers.length>0);
+ assert.equal(a.deathLog.length,a.telemetry.corpse_left??0,'Actual death event ledger missing bodies');
+ assert.equal(a.births.length,a.telemetry.birth??0,'Actual birth event ledger mismatch');
+ assert.equal(a.initialPopulation+a.births.length-a.deathLog.length,a.alive,'Unexpected population movement or unobserved event');
 }
 assert.deepEqual(c.recipe,v.recipe);
 assert.equal(c.initial,v.initial,'Starting worlds differ');
@@ -27,6 +30,7 @@ const deaths=a=>Object.fromEntries([...new Set(a.deathLog.map(d=>d.person.cause?
 const summary={recipe:c.recipe,initial:c.initial,controlAlive:c.alive,candidateAlive:v.alive,
  sameBuildParity:true,firstDecisionDivergence:first,firstDailyDivergence:{control:c.daily[firstDay],candidate:v.daily[firstDay]},
  nearbyTransactions:{control:nearby(c),candidate:nearby(v)},deathCauses:{control:deaths(c),candidate:deaths(v)},
+ populationLedger:{control:{births:c.births,deaths:c.deathLog},candidate:{births:v.births,deaths:v.deathLog}},
  daily:c.daily.map((d,i)=>({tick:d.tick,day:d.day,controlAlive:d.alive,candidateAlive:v.daily[i]?.alive,
   controlHunger:d.meanHunger,candidateHunger:v.daily[i]?.meanHunger,
   controlHealth:d.meanHealth,candidateHealth:v.daily[i]?.meanHealth,

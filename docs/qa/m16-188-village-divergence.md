@@ -14,3 +14,5 @@ If not, report mismatch rather than changing the recipe. No tuning or
 changes to production, baseline, global matrix gate, fixture minimum.
 Only historic exact revisions; after diagnosis, port a scoped candidate
 onto current master with #185 and repeat controlled and required CI.
+
+Initial run 48421337516 reproduced 14 vs 10, matched canonical/telemetry parity. First decision difference tick 862 actor 16: own hunger 14.3, dependent 47.41, pack 3 earth/6 thatch; control forage score .22888, candidate take score .50743 for exactly 1 berry, retrieved tick 877 and deposited 6 thatch tick 878. No observed child feeding in the nearby transaction interval for that actor. This does not prove later population causality. Post-step death logger was flawed: cleanupDead removes dead NPCs before sim.step returns. Correct only instrumentation by observing the real cleanup boundary and registerBirth, assert ledgers against corpse_left/birth counters and population conservation. No change to code under test, seeds, choices, or fixture threshold.
