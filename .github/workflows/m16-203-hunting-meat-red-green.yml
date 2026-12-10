@@ -1,0 +1,67 @@
+name: M16 203 hunt meat conservation red-green (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-203-hunting-meat-red-green-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-203-hunting-meat-red-green-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ee2a19b566b8f0dc8f8ea3cd1dd539e0731c3ad9'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '3381f665ad80510e85ef3712d66cfaa9741d4ce6'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Require only nine intended conservation failures before and all cases after
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'ee2a19b566b8f0dc8f8ea3cd1dd539e0731c3ad9'
+          test "$(git -C candidate rev-parse HEAD)" = '3381f665ad80510e85ef3712d66cfaa9741d4ce6'
+          cmp control/src/sim/__tests__/m16-hunting-meat-conservation.test.ts candidate/src/sim/__tests__/m16-hunting-meat-conservation.test.ts
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+          done
+          set +e
+          (cd control && NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-hunting-meat-conservation.test.ts --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/control.json")
+          control_status=$?
+          set -e
+          test "$control_status" -eq 1
+          (cd candidate && NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-hunting-meat-conservation.test.ts --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/candidate.json")
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const load=arm=>JSON.parse(readFileSync('results/'+arm+'.json','utf8'));
+          const a=load('control'),b=load('candidate');
+          const rows=r=>r.testResults.flatMap(f=>f.assertionResults).map(t=>({title:t.title,status:t.status,failure:t.failureMessages??[]}));
+          const ar=rows(a),br=rows(b);
+          assert.equal(a.numTotalTests,18);assert.equal(a.numFailedTests,9);assert.equal(a.numPassedTests,9);
+          assert.equal(b.numTotalTests,18);assert.equal(b.numPassedTests,18);assert.equal(b.numFailedTests,0);
+          assert.deepEqual(ar.map(r=>r.title),br.map(r=>r.title));
+          const expected=['hunters','m16-hunt-1','m16-hunt-2'].flatMap(seed=>['bare','spear','bow-loaded'].map(v=>seed+' / '+v)).sort();
+          const failed=ar.filter(r=>r.status==='failed');
+          assert.deepEqual(failed.map(r=>r.title).sort(),expected);
+          assert(failed.every(r=>r.failure.some(msg=>msg.includes('all produced meat remains physically represented'))),'Failure must be the exact conservation witness');
+          assert(br.every(r=>r.status==='passed'));
+          console.log(JSON.stringify({control:ar.map(({title,status})=>({title,status})),candidate:br.map(({title,status})=>({title,status})),verified: 'Exact red/green conservation witness; nine negative/other controls preserved.'},null,2));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunting-meat-conservation-red-green
+          path: results/
+          if-no-files-found: warn
