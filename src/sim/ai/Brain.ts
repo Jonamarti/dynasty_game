@@ -122,6 +122,8 @@ import { handsEmptyForSwimming } from '../core/Swimming.ts';
 import { findDraftPen, claimDraftTeam, hasSeedContainer } from '../systems/Draft.ts';
 
 export interface BrainContext {
+  /** Only the controlled builder's material-fetch handoff supplies this. */
+  orderedConstructionSiteId?: number;
   disabledModules?: readonly ModuleId[];
   observerSight?: (person: Person) => number;
   world: World;
@@ -2969,6 +2971,7 @@ export class Brain {
     if (comfortNow > 0.45) {
       site = this.pickBest(
         ctx.buildings.filter(b =>
+          (ctx.orderedConstructionSiteId === undefined || b.id === ctx.orderedConstructionSiteId) &&
           (!b.complete ||
           // M11 phase 11b: a sabotaged building of one's own band draws the
           // same builder a fresh frame would, at the same skill and the same
@@ -3887,8 +3890,8 @@ export class Brain {
     // Fireplace parts are both gathered directly from ordinary clay/flint
     // nodes. Bound the pull to this recipe's remaining quantity so a clay bank
     // cannot fill both hands before the scorer gets a chance to fetch flint.
-    if (furnitureRecipe === 'fireplace' && site === null && ctx.nodeHash &&
-        ctx.time !== undefined && ctx.carry && fireplaceWorkAllowed) {
+    if (furnitureRecipe === 'fireplace' && site === null && ctx.orderedConstructionSiteId === undefined &&
+        ctx.nodeHash && ctx.time !== undefined && ctx.carry && fireplaceWorkAllowed) {
       const recipe = RECIPES.fireplace!;
       const missing = Object.entries(recipe.ingredients)
         .find(([itemId, count]) => person.inventory.count(itemId) < count);
