@@ -160,8 +160,6 @@ describe('#204 feasible autonomous hunting with a carried but unloaded ranged we
    const hits=b.effects.filter(e=>e.wounds+e.kills>0);
    const kills=b.effects.filter(e=>e.kills>0);
    const rejected=b.effects.reduce((n,e)=>n+e.ammoRefused,0);
-   console.log('AMMO_EVIDENCE '+JSON.stringify({seed,variant,ticks:b.after.tick-b.before.tick,
-    choices:choices.length,attempts:b.effects.length,rejected,hits,kills,parity:true}));
    if(variant==='manual-empty'){
     expect(b.before.people.every(p=>p.order==='hunt')).toBe(true);
     expect(b.after.people.every(p=>p.order===null)).toBe(true);
