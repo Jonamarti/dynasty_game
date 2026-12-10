@@ -1,0 +1,78 @@
+name: M16 204 unloaded hunting weapon fallback (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-204-hunting-ammo-fallback-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-204-hunting-ammo-fallback-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fa6d9d9fce10b9baefb597b2dbb136980eff0796'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '38b7f5d562acf2bfac17b1cab8992234282e4db5'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Require only six intended missing-ammo failures before and all cases after
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'fa6d9d9fce10b9baefb597b2dbb136980eff0796'
+          test "$(git -C candidate rev-parse HEAD)" = '38b7f5d562acf2bfac17b1cab8992234282e4db5'
+          cmp control/src/sim/__tests__/m16-hunting-ammo-fallback.test.ts candidate/src/sim/__tests__/m16-hunting-ammo-fallback.test.ts
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+          done
+          set +e
+          (cd control && NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-hunting-ammo-fallback.test.ts --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/control.json") 2>&1 | tee results/control.log
+          status=${PIPESTATUS[0]}
+          set -e
+          test "$status" -eq 1
+          (cd candidate && NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-hunting-ammo-fallback.test.ts --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/candidate.json") 2>&1 | tee results/candidate.log
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const load=arm=>JSON.parse(readFileSync('results/'+arm+'.json','utf8'));
+          const rows=r=>r.testResults.flatMap(f=>f.assertionResults).map(t=>({title:t.title,status:t.status,failure:t.failureMessages??[]}));
+          const a=load('control'),b=load('candidate');
+          const ar=rows(a),br=rows(b);
+          assert.equal(a.numTotalTests,24);assert.equal(a.numFailedTests,6);assert.equal(a.numPassedTests,18);
+          assert.equal(b.numTotalTests,24);assert.equal(b.numFailedTests,0);assert.equal(b.numPassedTests,24);
+          assert.deepEqual(ar.map(r=>r.title),br.map(r=>r.title));
+          const expected=['hunters','m16-hunt-1','m16-hunt-2'].flatMap(seed=>['bow-empty','bow-empty-spear'].map(v=>seed+' / '+v)).sort();
+          const failed=ar.filter(r=>r.status==='failed');
+          assert.deepEqual(failed.map(r=>r.title).sort(),expected);
+          assert(failed.every(r=>r.failure.some(msg=>msg.includes('autonomous hunt must not repeat missing-ammo refusal'))),'Exact missing-ammo red witness');
+          const evidence=arm=>readFileSync('results/'+arm+'.log','utf8').split(/\r?\n/).flatMap(line=>{
+            const i=line.indexOf('AMMO_EVIDENCE {');return i<0?[]:[JSON.parse(line.slice(i+'AMMO_EVIDENCE '.length))];
+          });
+          const control=evidence('control'),candidate=evidence('candidate');
+          assert.equal(control.length,24);assert.equal(candidate.length,24);
+          assert(control.every(r=>r.parity)&&candidate.every(r=>r.parity));
+          const fallback=r=>['bow-empty','bow-empty-spear'].includes(r.variant);
+          assert(control.filter(fallback).every(r=>r.rejected>0&&r.hits.length===0));
+          assert(candidate.filter(fallback).every(r=>r.rejected===0&&r.kills.length===1));
+          const summary=rows=>rows.map(r=>({seed:r.seed,variant:r.variant,ticks:r.ticks,choices:r.choices,refusals:r.rejected,hits:r.hits.length,kills:r.kills.length,ammo:r.hits.reduce((n,e)=>n+e.ammoDebit,0)}));
+          const result={control:summary(control),candidate:summary(candidate),verified:'Six intended red cases and eighteen controls; 24 green candidate cases. No conservation claim for #203.'};
+          writeFileSync('results/summary.json',JSON.stringify(result,null,2)+'\n');
+          console.log(JSON.stringify(result,null,2));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunting-ammo-fallback-red-green
+          path: results/
+          if-no-files-found: warn
