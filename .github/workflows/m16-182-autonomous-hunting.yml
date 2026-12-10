@@ -1,0 +1,52 @@
+name: M16 182 isolated autonomous hunting (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-182-autonomous-hunting-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.ref == 'refs/heads/experiment/m16-182-autonomous-hunting-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Real moving-quarry hunts and fixed controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          npm ci || npm ci --legacy-peer-deps
+          npm run typecheck
+          NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-isolated-hunting-pilot.test.ts --reporter=default --reporter=json --outputFile=results/tests.json 2>&1 | tee results/hunting.log
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const rows=readFileSync('results/hunting.log','utf8').split(/\r?\n/).flatMap(line=>{
+            const i=line.indexOf('HUNT_EVIDENCE {');
+            return i<0?[]:[JSON.parse(line.slice(i+'HUNT_EVIDENCE '.length))];
+          });
+          assert.equal(rows.length,18);
+          assert(rows.every(r=>r.parity));
+          const seeds=[...new Set(rows.map(r=>r.seed))];assert.equal(seeds.length,3);
+          const summary=rows.map(r=>({seed:r.seed,variant:r.variant,
+            ticks:r.after.tick-r.before.tick,choices:r.choices,attempts:r.attempts,misses:r.misses,
+            hits:r.hits.length,kills:r.kills.length,meat:r.kills.map(e=>({yielded:e.yielded,
+              represented:e.goodsDelta.meat,unrepresented:e.meatUnrepresented})),ammo:r.hits.reduce((n,e)=>n+e.ammoDebit,0)}));
+          writeFileSync('results/summary.json',JSON.stringify(summary,null,2)+'\n');
+          console.log(JSON.stringify(summary,null,2));
+          console.log('18 cases / 36 real engine replays. Kill rates and missing meat remainder are measured, not declared conservation passes.');
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-hunting-pilot
+          path: results/
+          if-no-files-found: warn
