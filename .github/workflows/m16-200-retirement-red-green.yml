@@ -1,0 +1,66 @@
+name: M16 200 targeted NPC retirement red-green (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-200-targeted-retirement-red-green-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-200-targeted-retirement-red-green-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'a80f3b15a9fccc5887c6e8eaf0cb8b909ccbfa1b'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'f7b6ebacefdd2f18fc717de1df013ac1b9f24cd1'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Require only the two intended original failures and all candidate cases green
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'a80f3b15a9fccc5887c6e8eaf0cb8b909ccbfa1b'
+          test "$(git -C candidate rev-parse HEAD)" = 'f7b6ebacefdd2f18fc717de1df013ac1b9f24cd1'
+          cmp control/src/sim/__tests__/m16-player-active-npc-site.test.ts candidate/src/sim/__tests__/m16-player-active-npc-site.test.ts
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+          done
+          set +e
+          (cd control && NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-player-active-npc-site.test.ts --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/control.json")
+          control_status=$?
+          set -e
+          test "$control_status" -eq 1
+          (cd candidate && NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-player-active-npc-site.test.ts --reporter=default --reporter=json --outputFile="$GITHUB_WORKSPACE/results/candidate.json")
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const load=arm=>JSON.parse(readFileSync('results/'+arm+'.json','utf8'));
+          const a=load('control'),b=load('candidate');
+          const rows=r=>r.testResults.flatMap(f=>f.assertionResults).map(t=>({title:t.title,status:t.status}));
+          assert.equal(a.numTotalTests,13);assert.equal(a.numFailedTests,2);assert.equal(a.numPassedTests,11);
+          assert.equal(b.numTotalTests,13);assert.equal(b.numPassedTests,13);assert.equal(b.numFailedTests,0);
+          assert.deepEqual(rows(a).map(r=>r.title),rows(b).map(r=>r.title));
+          assert.deepEqual(rows(a).filter(r=>r.status==='failed').map(r=>r.title).sort(),[
+            'keeps an NPC-origin site while an unordered NPC builds, then retires it after real inactivity',
+            'protects the exact named gather trip and a second NPC hauling to that site'
+          ].sort());
+          assert(rows(b).every(r=>r.status==='passed'));
+          console.log(JSON.stringify({control:rows(a),candidate:rows(b)},null,2));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npc-site-retirement-red-green
+          path: results/
+          if-no-files-found: warn
