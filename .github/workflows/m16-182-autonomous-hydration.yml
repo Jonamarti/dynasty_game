@@ -1,0 +1,57 @@
+name: M16 182 isolated autonomous hydration (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-182-autonomous-hydration-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.ref == 'refs/heads/experiment/m16-182-autonomous-hydration-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Real visible and remembered source selection, movement and thirst relief
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          npm ci || npm ci --legacy-peer-deps
+          npm run typecheck
+          NO_COLOR=1 npx --no-install vitest run src/sim/__tests__/m16-isolated-hydration-pilot.test.ts --reporter=default --reporter=json --outputFile=results/tests.json 2>&1 | tee results/hydration.log
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const rows=readFileSync('results/hydration.log','utf8').split(/\r?\n/).flatMap(line=>{
+            const i=line.indexOf('HYDRATION_EVIDENCE {');
+            return i<0?[]:[JSON.parse(line.slice(i+'HYDRATION_EVIDENCE '.length))];
+          });
+          assert.equal(rows.length,12);
+          assert(rows.every(r=>r.parity));
+          const seeds=[...new Set(rows.map(r=>r.seed))];assert.equal(seeds.length,3);
+          for(const seed of seeds){
+            const get=v=>rows.find(r=>r.seed===seed&&r.variant===v);
+            assert.deepEqual(get('remembered').scene,get('unknown').scene,'Same physical inland opportunity');
+            assert.deepEqual(get('visible').scene,get('sated').scene,'Same physical near-shore opportunity');
+            assert(get('remembered').first.offer.known&&!get('remembered').first.offer.visible);
+            assert.equal(get('unknown').first.offer.target,null);
+            assert(get('visible').first.offer.visible);
+          }
+          writeFileSync('results/summary.json',JSON.stringify(rows,null,2)+'\n');
+          console.log(JSON.stringify(rows.map(r=>({seed:r.seed,variant:r.variant,distance:r.scene.distance,first:r.first.chosen,
+            firstDrink:r.firstDrink?.tick??null,drinkTicks:r.drinkTicks,finished:r.finished,finalThirst:r.finalThirst})),null,2));
+          console.log('12 cases / 24 real engine replays. Unknown-source outcomes are descriptive beyond initial no-omniscience check.');
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-hydration-pilot
+          path: results/
+          if-no-files-found: warn
