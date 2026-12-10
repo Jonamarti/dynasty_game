@@ -177,16 +177,94 @@ describe('M16 #187: the player can work on an NPC-origin construction without it
     expect(exists(sim, site)).toBe(false);
   });
 
-  it('preserves the current NPC-only retirement policy in this limited slice', () => {
+  // #200 supersedes only the former NPC-policy placeholder. The player
+  // regressions above and below are unchanged. These cases isolate the real
+  // planner at its normal cadence; no need to fake progress to keep a site.
+  it('keeps an NPC-origin site while an unordered NPC builds, then retires it after real inactivity', () => {
     const { sim, player, sponsor, site } = fixture();
-    player.isPlayer = false;
+    stop(player);
+    stop(sponsor);
+    sponsor.age = 25 * sponsor.daysPerYear;
+    expect(sponsor.isPlayer).toBe(false);
+    expect(sponsor.order).toBeNull();
+    partial(site);
     observe(sim, site, 0);
     observe(sim, site, 3);
     sponsor.action = 'build';
     sponsor.targetBuildingId = site.id;
+    sponsor.targetX = site.centerX;
+    sponsor.targetY = site.centerY;
     observe(sim, site, 6);
-    // Not the desired final NPC policy; the independent #190 investigation
-    // must resolve it. Prevent this player-specific repair changing that case.
+    expect(exists(sim, site)).toBe(true);
+    expect(site.completion).toBe(0.5);
+    stop(sponsor);
+    const previousIds = new Set(sim.piles.map(p => p.id));
+    observe(sim, site, 9);
+    expect(exists(sim, site)).toBe(true);
+    observe(sim, site, 12);
+    recovered(sim, site, previousIds);
+  });
+
+  it('protects the exact named gather trip and a second NPC hauling to that site', () => {
+    const { sim, player, sponsor, site } = fixture();
+    const source = sim.nodes.find(n => n.itemId === 'sticks' && !n.depleted)!;
+    expect(source).toBeDefined();
+    const worker = sim.livingPeople().find(p => p !== player && p !== sponsor && p.bandId === site.ownerBandId)!;
+    expect(worker).toBeDefined();
+    for (const p of [player, sponsor, worker]) stop(p);
+    for (const p of [sponsor, worker]) {
+      p.age = 25 * p.daysPerYear;
+      expect(p.isPlayer).toBe(false);
+      expect(p.order).toBeNull();
+    }
+    observe(sim, site, 0);
+    observe(sim, site, 3);
+    sponsor.action = 'gather';
+    sponsor.targetBuildingId = site.id;
+    sponsor.targetNodeId = source.id;
+    sponsor.targetX = source.x;
+    sponsor.targetY = source.y;
+    observe(sim, site, 6);
+    expect(exists(sim, site)).toBe(true);
+    stop(sponsor);
+    worker.action = 'haul';
+    worker.targetBuildingId = site.id;
+    worker.targetX = site.centerX;
+    worker.targetY = site.centerY;
+    observe(sim, site, 9);
+    expect(exists(sim, site)).toBe(true);
+    stop(worker);
+    observe(sim, site, 12);
+    expect(exists(sim, site)).toBe(true);
+    observe(sim, site, 15);
+    expect(exists(sim, site)).toBe(false);
+  });
+
+  it.each(['historical', 'unrelated', 'carried'] as const)('does not renew for an NPC without live site work (%s)', mode => {
+    const { sim, player, sponsor, site } = fixture();
+    stop(player);
+    stop(sponsor);
+    sponsor.age = 25 * sponsor.daysPerYear;
+    site.backers.push(sponsor.id);
+    observe(sim, site, 0);
+    observe(sim, site, 3);
+    if (mode === 'historical') {
+      sponsor.action = 'rest';
+      sponsor.targetBuildingId = site.id;
+    } else if (mode === 'unrelated') {
+      sponsor.action = 'gather';
+      const source = sim.nodes.find(n => n.itemId === 'sticks' && !n.depleted)!;
+      expect(source).toBeDefined();
+      sponsor.targetNodeId = source.id;
+      sponsor.targetX = source.x;
+      sponsor.targetY = source.y;
+      expect(sponsor.targetBuildingId).toBeNull();
+    } else {
+      sponsor.action = 'build';
+      sponsor.targetBuildingId = site.id;
+      sponsor.carriedBy = player.id;
+    }
+    observe(sim, site, 6);
     expect(exists(sim, site)).toBe(false);
   });
 
