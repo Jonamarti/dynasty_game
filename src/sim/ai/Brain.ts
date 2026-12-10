@@ -287,6 +287,8 @@ interface FoundTargets {
   pickupItem: string | null;
   quarry: Animal | null;
   matNode: ResourceNode | null;
+  /** Experimental named ingredient errand; independent from ordinary gather. */
+  axeMaterialSupply?: { node: ResourceNode; siteId: number; count: number };
   /** Tall grass to cut for a site that wants thatch, M15 phase 23b. */
   grassSpot: { x: number; y: number } | null;
   /** Ground beside the camp to set a fruit tree in, M15 phase 24. */
@@ -1456,6 +1458,7 @@ export class Brain {
 
     // --- Gather materials --------------------------------------------------
     let grassSpot: { x: number; y: number } | null = null;
+    let axeMaterialSupply: FoundTargets['axeMaterialSupply'];
     // #198: a generic idle material errand must have a chance to increase
     // the stock of its particular material. A hand-sized flint limit can be
     // reached long before the whole pack is full. Filter at target search,
@@ -3922,6 +3925,46 @@ export class Brain {
         add('gather_for_site', drive.warmth * this.proximityBonus(person, node, ctx.sightRadius));
       }
     }
+    // Experimental #182: extend the existing real timber opportunity to the
+    // missing raw materials of a usable handaxe. No generic stockpiling urge,
+    // unseen materials, automatic craft, or alternate action executor.
+    // Keep an unrelated construction/fireplace gather row and its target
+    // intact; a directly offered usable axe is the shorter errand.
+    if (!person.isPlayer && !person.isChild && person.order === null && ctx.carry &&
+        site && !site.complete && !site.ruined && site.stillNeeds('wood') > 0 &&
+        fellTree?.standing && chopOpportunity > 0 && !hasFellingAxe(person) &&
+        !pressedByNeed(person, ctx.needs.workLimits) &&
+        !scores.some(row => row.id === 'gather_for_site') &&
+        !(pickupItem && AXE_TOOLS.some(tool =>
+          tool.item === pickupItem && techPower(person, tool.tech) > 0))) {
+      const recipe = RECIPES.handaxe!;
+      const carry = ctx.carry;
+      const deficits = Object.entries(recipe.ingredients)
+        .map(([itemId, count]) => ({ itemId, count, missing: Math.max(0, count - person.inventory.count(itemId)) }))
+        .filter(d => d.missing > 0);
+      if (recipeTechPower(person, recipe) > 0 && deficits.length > 0 &&
+          person.carrying + deficits.reduce((sum, d) => sum + d.missing, 0) <= person.carryCapacity &&
+          deficits.every(d => canTake(person, carry, d.itemId, d.missing))) {
+        const sources = deficits.map(d => ({
+          ...d,
+          node: this.findNode(person, ctx, n =>
+            n.itemId === d.itemId && n.amount >= d.missing &&
+            !n.depleted && person.distanceTo(n) <= ctx.sightRadius,
+            true, anchor, reach),
+        }));
+        // Offer only if all missing ingredients are actually available.
+        // The source is re-evaluated naturally after each bounded pull.
+        if (sources.every(s => s.node !== null)) {
+          const source = this.pickBest(sources, s => -person.distanceTo(s.node!));
+          if (source?.node) {
+            axeMaterialSupply = { node: source.node, siteId: site.id, count: source.count };
+            add('gather_for_site', chopOpportunity *
+              this.proximityBonus(person, source.node, ctx.sightRadius));
+          }
+        }
+      }
+    }
+
     // Table-driven, so a new recipe needs no edit here. Two reasons to make
     // something, deliberately at different weights: one you want for yourself
     // (`keep`, which today is the hand axe and its halving of every job
@@ -4333,7 +4376,7 @@ export class Brain {
     return {
       scores,
       found: {
-        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
+        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, axeMaterialSupply, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
         site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
@@ -5106,7 +5149,12 @@ export class Brain {
           telemetry.count('gather_for_site');
           person.action = 'gather';
         }
-        if (action === 'gather_for_site' && found.site) {
+        const axeSupply = action === 'gather_for_site' ? found.axeMaterialSupply : undefined;
+        if (axeSupply) {
+          person.targetBuildingId = axeSupply.siteId;
+          person.targetItemId = axeSupply.node.itemId;
+          person.targetItemCount = axeSupply.count;
+        } else if (action === 'gather_for_site' && found.site) {
           // Keep the named destination on the trip: the site crew instrument
           // must count a sponsor/backer gathering its materials as a worker.
           person.targetBuildingId = found.site.id;
@@ -5120,7 +5168,7 @@ export class Brain {
           person.targetItemId = found.fireplaceGatherItem;
           person.targetItemCount = found.fireplaceGatherCount;
         }
-        const node = action === 'forage' ? found.foodNode : found.matNode;
+        const node = action === 'forage' ? found.foodNode : axeSupply?.node ?? found.matNode;
         if (node) {
           if (action === 'forage') this.noteKnownTarget(person, action, node.x, node.y,
             [`resource:${node.kind}`], ctx.sightRadius, ctx.time.tick);
