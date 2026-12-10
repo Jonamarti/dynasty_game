@@ -1,0 +1,32 @@
+name: M16 182 autonomous tool manufacture and use pilot (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-182-autonomous-tool-chain-20261210'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tools:
+    if: github.ref == 'refs/heads/experiment/m16-182-autonomous-tool-chain-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci || npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - name: Observe actual crafting, fitting, felling and conservation
+        run: |
+          mkdir -p results
+          npx --no-install vitest run src/sim/__tests__/m16-tool-chain-pilot.test.ts --reporter=default --reporter=json --outputFile=results/tools.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-tool-chain
+          path: results/
+          if-no-files-found: warn
