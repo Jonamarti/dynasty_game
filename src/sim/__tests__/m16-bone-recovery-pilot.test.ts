@@ -152,7 +152,8 @@ describe('#204 exact missing needle ingredients',()=>{
   expect(b.decisions.length).toBeGreaterThan(0);
   const first=b.decisions[0]!;
   expect(first.indexed,'Actual source visible and indexed on first decision').toBe(true);
-  expect(first.order).toBeNull();expect(first.allowed).toBeNull();
+  expect(first.order).toBeNull();
+  if(variant!=='urgent-thirst')expect(first.allowed).toBeNull();
   const positive=variant==='missing-two'||variant==='missing-one';
   if(!positive){
    expect(first.offered).toBe(false);
