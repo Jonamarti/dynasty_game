@@ -1,0 +1,19 @@
+name: M16 204 butcher capacity pilot
+on:
+  push:
+    branches:
+      - 'experiment/m16-204-butcher-capacity-20261211'
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx --no-install vitest run src/sim/__tests__/m16-butcher-capacity-pilot.test.ts --maxWorkers=1
