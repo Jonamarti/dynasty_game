@@ -1,0 +1,62 @@
+name: M16 204 standalone physical capacity evidence
+on:
+  push:
+    branches:
+      - 'experiment/m16-204-butcher-standalone-20261211'
+permissions:
+  contents: read
+jobs:
+  focal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci || npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - run: npx --no-install vitest run src/sim/__tests__/m16-butcher-capacity.test.ts --maxWorkers=1
+      - name: Replay pinned checkpoints (read-only)
+        run: ./node_modules/.bin/vite-node tools/runtime-checkpoint-probe.ts
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci || npm ci --legacy-peer-deps
+      - name: Run existing scenarios
+        run: |
+          set +e
+          npm run sim:check:all -- --slow --shard ${{ matrix.shard }}/4 --json matrix-shard.json --details-json matrix-details.json --diagnose
+          code=$?
+          set -e
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
+      - name: Compare original reference
+        run: |
+          set +e
+          npm run baseline:diff -- fixtures/matrix-baseline.json matrix-shard.json --shard ${{ matrix.shard }}/4 --json matrix-diff.json --md matrix-diff.md
+          code=$?
+          set -e
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
+      - name: Apply unchanged matrix policy
+        run: npm run matrix:gate -- fixtures/matrix-baseline.json matrix-shard.json matrix-details.json fixtures/matrix-check-classification.json matrix-gate.json matrix-gate.md --shard ${{ matrix.shard }}/4
+      - name: Preserve complete evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-capacity-matrix-${{ matrix.shard }}
+          path: |
+            matrix-shard.json
+            matrix-details.json
+            matrix-diff.json
+            matrix-diff.md
+            matrix-gate.json
+            matrix-gate.md
+          if-no-files-found: warn
