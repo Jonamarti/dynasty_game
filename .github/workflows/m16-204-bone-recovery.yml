@@ -1,0 +1,81 @@
+name: M16 204 bone recovery (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-204-bone-recovery-20261211'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-204-bone-recovery-20261211'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '476dc555dbe9578662eec4b69f0d5e492783e252'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '900f702f2236b8e6a3ccce444b01003e045d7c9b'
+          path: trace
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Exact control and candidate red-green with negative controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '476dc555dbe9578662eec4b69f0d5e492783e252'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          file=src/sim/__tests__/m16-bone-recovery-pilot.test.ts
+          cp "candidate/$file" "control/$file"
+          for arm in control candidate; do
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            set +e
+            (cd "$arm" && npx --no-install vitest run "$file" --reporter=json --outputFile="$GITHUB_WORKSPACE/results/$arm.json")
+            status=$?
+            set -e
+            if [ "$arm" = control ]; then test "$status" -ne 0; else test "$status" -eq 0; fi
+          done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const rows=arm=>JSON.parse(readFileSync('results/'+arm+'.json','utf8')).testResults.flatMap(f=>f.assertionResults);
+          const control=rows('control'),candidate=rows('candidate');
+          assert.equal(control.length,21);assert.equal(candidate.length,21);
+          const intended=control.filter(r=>r.fullName.endsWith('missing-two')||r.fullName.endsWith('missing-one'));
+          assert.equal(intended.length,6);
+          for(const row of control){
+            if(intended.includes(row)){
+              assert.equal(row.status,'failed',row.fullName);
+              assert(row.failureMessages.some(m=>m.includes('expected actionable exact bone pickup')),row.fullName+': '+row.failureMessages.join('; '));
+            }else assert.equal(row.status,'passed',row.fullName+': '+row.failureMessages.join('; '));
+          }
+          assert(candidate.every(r=>r.status==='passed'));
+          console.log(JSON.stringify({controlIntendedFailures:intended.length,controlPasses:15,candidatePasses:21}));
+          JS
+      - name: Reproduce actual hunters scenario without changing checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp trace/tools/m16-204-global-hunters-trace.ts candidate/tools/
+          (cd candidate && npx --no-install vite-node tools/m16-204-global-hunters-trace.ts -- collect "$GITHUB_WORKSPACE/results/hunters.json")
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const {report,boneChain,parity}=JSON.parse(readFileSync('results/hunters.json','utf8'));
+          console.log(JSON.stringify({parity,checks:report.checks.filter(r=>['kills-are-butchered-for-bone','children-are-taught','trials-accumulate','people-eat-meat'].includes(r.id)),deposits:boneChain.deposits,finalPiles:boneChain.finalPiles,decisions:boneChain.decisions.length,transfers:boneChain.pickups.filter(p=>p.taken.bone>0||p.taken.sinew>0),telemetry:Object.fromEntries(Object.entries(report.telemetry).filter(([id])=>/^(hunt_killed|harvest_(bone|sinew)|crafted_(needle|bone_point)|npc_pickup|death_starvation|child_taught|prototype_trial|proven_)/.test(id)))},null,2));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bone-recovery
+          path: results/
+          if-no-files-found: warn
