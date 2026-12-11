@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {describe,expect,it} from 'vitest';
 import {Simulation} from '../core/Simulation.ts';
+import {DEFAULT_CONFIG} from '../core/Config.ts';
 import {MODULE_IDS} from '../core/SimulationModules.ts';
 import type {Building} from '../entities/Building.ts';
 import type {Person} from '../entities/Person.ts';
@@ -24,7 +25,8 @@ function trial(seed:Seed,variant:Variant,observed:boolean){
  assert(!telemetry.isEnabled());
  // Isolate source knowledge from the independent light/elevation sight modifiers.
  // The first pilot ran at night with only nominal sight, not actual visibility.
- const sim=new Simulation({seed,sightRadius:6,light:{enabled:false},
+ // makeConfig currently replaces the light object wholesale; retain all checkpoint fields.
+ const sim=new Simulation({seed,sightRadius:6,light:{...DEFAULT_CONFIG.light,enabled:false},
   world:{width:64,height:64,heightSight:0,predators:0,gameHerds:0,edgeReserve:0,edgeEntryChance:0,
    wildGrainPatches:0,berryBushes:0,flintOutcrops:0,deadwood:0,reedBeds:0,clayBanks:0,
    fishingSpots:0,treeDensity:0,regrowthRate:0},
