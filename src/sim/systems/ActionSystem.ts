@@ -3610,6 +3610,9 @@ export class ActionSystem {
     telemetry.count('compact_food_nutrition_game', ITEMS.meat.nutrition * meatTaken);
     telemetry.count('hunt_killed');
     telemetry.count('harvest_meat', yielded);
+    // The hunter can carry only part of a large kill. The rest stays at the
+    // quarry, like uncarried hides and fat, instead of vanishing (#203).
+    if (meatTaken < yielded) ctx.dropAt(animal.x, animal.y, 'meat', yielded - meatTaken);
     // The skin comes off with the meat. Nothing consumed hides before M6b, and
     // that was the reason clothing's strongest spark — cold hands holding fur —
     // could never fire: the ingredient did not exist in the world.

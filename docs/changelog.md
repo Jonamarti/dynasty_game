@@ -1,3 +1,7 @@
+## 2026-12-10 — 0.16.64-alpha — M16 #203 — retain the uncarried hunting yield (draft)
+
+- Autonomous hunt pilot 48601743338 (18/18, 36 engine replays) reproduced nine deer kills yielding 225 meat units, 78 carried and 147 unrepresented. Preserve the existing carried amount, and drop only the remainder at the quarry through the ordinary ground-pile path, just as hides and fat. No new carcass state, permissions, capacity, nutrition credit, score, rate or RNG change. Retain all fixed seeds, wound/kill and ammunition controls; require the full produced meat to be represented, with the remainder physically near the quarry and indexed. Exact red/green, full CI, R13 and matrix deltas pending. #204 repeated empty-bow decisions remain independent. No reference or gate changes.
+
 ## 2026-12-10 — M16 #182 — permanent tool-chain regressions
 
 - Promote 21 verified cases/42 runs for autonomous axe crafting, ground pickup, tool fitting, felling and material conservation, including craft-use chain and controls. Pilot 48496934095. Exact current-master CI pending; no gameplay, reference or version changes.
