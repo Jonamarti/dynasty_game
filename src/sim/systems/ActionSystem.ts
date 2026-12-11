@@ -3656,12 +3656,17 @@ export class ActionSystem {
     // `isLaden` moves everything.
     if (techPower(person, 'bone_working') > 0) {
       for (const [itemId, count] of [['bone', 3], ['sinew', 2]] as const) {
-        if (person.carryCapacity - person.carrying > 0) {
-          person.inventory.add(itemId, count);
-          telemetry.count('harvest_' + itemId, count);
-        } else {
-          ctx.dropAt(animal.x, animal.y, itemId, count);
+        // As with fat, respect both total room and the item's own limit.
+        // Leave the exact uncarried remainder beside the quarry, not in an
+        // overfilled pack awaiting a later reconciliation at another place.
+        const room = Math.max(0, Math.min(person.carryCapacity - person.carrying,
+          itemCapacityFor(person, ctx.carry, itemId) - person.inventory.count(itemId)));
+        const taken = Math.min(count, room);
+        if (taken > 0) {
+          person.inventory.add(itemId, taken);
+          telemetry.count('harvest_' + itemId, taken);
         }
+        if (taken < count) ctx.dropAt(animal.x, animal.y, itemId, count - taken);
       }
     }
 
