@@ -58,6 +58,7 @@ import {
   AXE_TOOLS, weaponItemOf,
 } from '../knowledge/Tech.ts';
 import { wantedOreKinds } from '../knowledge/Ore.ts';
+import { planResearchGather, type ResearchGatherPlan } from '../knowledge/ResearchGather.ts';
 import { torchInHand, torchIgnitionRefusal } from '../core/Torch.ts';
 import { FAT_LAMP_REFILL_FAT } from '../core/FatLamp.ts';
 import { planGarmentMending, planHideDressing, type GarmentMendingMethod } from '../core/ToolEquipment.ts';
@@ -142,6 +143,8 @@ export interface BrainContext {
   choiceRng: RNG;
   /** `Config.ai.choiceSpread`. See `core/Choice.ts`. */
   choiceSpread: number;
+  /** Opt-in experiment #156; absent in historical/default worlds. */
+  researchMaterialGather?: boolean;
   commitmentEntryPressure?: number;
   commitmentBreakMargin?: number;
   commitmentTieMargin?: number;
@@ -287,6 +290,7 @@ interface FoundTargets {
   pickupItem: string | null;
   quarry: Animal | null;
   matNode: ResourceNode | null;
+  researchGather?: ResearchGatherPlan | null;
   /** Tall grass to cut for a site that wants thatch, M15 phase 23b. */
   grassSpot: { x: number; y: number } | null;
   /** Ground beside the camp to set a fruit tree in, M15 phase 24. */
@@ -4207,6 +4211,37 @@ export class Brain {
     // same futile counterattack that ActionSystem must then abandon.
     const setUpon = detectedAssailant && detectedAssailant.knockedOutUntil < ctx.time.tick
       ? detectedAssailant : null;
+    // Experimental #156: the same ordinary gather action can answer an
+    // exact prototype deficit. Keep its target separate from construction
+    // errands, and keep only the best weighted gather row. No change when off.
+    let researchGather: ResearchGatherPlan | null = null;
+    if (ctx.researchMaterialGather === true && !setUpon && !person.isPlayer &&
+        !person.isChild && person.captiveOf === null && person.order === null &&
+        ctx.carry && buildable && comfortNow > 0.45 &&
+        !pressedByNeed(person, ctx.needs.workLimits) &&
+        actionEnabled('prototype', ctx.disabledModules)) {
+      const proposed = planResearchGather(person, buildable, ctx.carry, comfortNow,
+        (item, accept) => ctx.nodeHash.findNearest(person.x, person.y, ctx.sightRadius,
+          node => node.itemId === item && accept(node) &&
+            ctx.world.sameRegion(person.x, person.y, node.x, node.y) &&
+            withinReach(anchor, reach, node.x, node.y) &&
+            !(node.def.groundLevel && ctx.snowBuries &&
+              isBuried(node.x, node.y, ctx.snowDepth, ctx.treeHash))),
+        node => this.proximityBonus(person, node, ctx.sightRadius));
+      if (proposed) {
+        const previous = scores.findIndex(row => row.id === 'gather');
+        const before = scores.length;
+        add('gather', proposed.score);
+        if (scores.length > before) {
+          const offered = scores.pop()!;
+          if (previous < 0 || offered.score > scores[previous]!.score) {
+            researchGather = proposed;
+            if (previous < 0) scores.push(offered);
+            else scores[previous] = offered;
+          }
+        }
+      }
+    }
     // The existing hunger withdrawal is impossible at full capacity. If this
     // actor has no other food answer and can prepare the very same pantry,
     // keep the already calibrated take score but first deposit material there.
@@ -4323,7 +4358,7 @@ export class Brain {
     return {
       scores,
       found: {
-        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
+        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, researchGather, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
         site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
@@ -5110,7 +5145,15 @@ export class Brain {
           person.targetItemId = found.fireplaceGatherItem;
           person.targetItemCount = found.fireplaceGatherCount;
         }
-        const node = action === 'forage' ? found.foodNode : found.matNode;
+        const research = action === 'gather' ? found.researchGather : null;
+        const node = action === 'forage' ? found.foodNode : research?.node ?? found.matNode;
+        if (research) {
+          // Existing doHarvest interprets targetItemCount as the desired total
+          // in the pack, stopping at that total, not a second full load.
+          person.targetItemId = research.item;
+          person.targetItemCount = research.required;
+          telemetry.count('research_material_gather_' + research.tech + '_' + research.item);
+        }
         if (node) {
           if (action === 'forage') this.noteKnownTarget(person, action, node.x, node.y,
             [`resource:${node.kind}`], ctx.sightRadius, ctx.time.tick);

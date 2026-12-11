@@ -38,6 +38,7 @@ export default defineConfig({
       'src/sim/__tests__/royal-leadership-modules.test.ts',
       'src/sim/__tests__/institutional-justice-scoring.test.ts',
       'src/sim/__tests__/research-lifecycle.test.ts',
+      'src/sim/__tests__/m16-research-gather.test.ts',
       'src/sim/__tests__/discovery-evidence.test.ts',
       'src/sim/__tests__/discovery-audit.test.ts',
       'src/sim/__tests__/person-action-observer.test.ts',
