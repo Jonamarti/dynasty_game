@@ -5629,20 +5629,16 @@ export class ActionSystem {
    * An idea being tested is excluded: there is nothing to think about while you
    * are waiting to find out whether the thing you built works. Everything else
    * — newly conceived, half researched, proven and being improved — is fair
-   * game. Without a named player target, the same selector as Brain prefers
-   * the unfinished idea that answers the strongest chronic motive.
+   * game. Without a named target, use the same selector as Brain.
    */
   private workableIdea(person: Person): Idea | null {
-    // Named by the player, if they named one. `targetTech` is only ever set by
-    // an order out of the radial menu, so every AI-planned think and argument
-    // still falls through to the choice below and is unchanged.
-    //
-    // A named technology that is no longer workable — proven while they walked
-    // over, or dropped as stale — deliberately does *not* fall back to
-    // whatever else is in their head. Being handed a different conversation
-    // from the one you asked for is worse than being told it is too late, and
-    // the caller turns this null into a refusal that says so.
-    return chooseWorkableIdea(person, person.targetTech);
+    // Respect the player order or the idea chosen by Brain. Generic orders
+    // bind once, before travel/work. For an old untargeted active timer,
+    // start from the historical selector rather than retrospectively applying
+    // the new tie-break. Its original identity cannot be recovered.
+    const idea = chooseWorkableIdea(person, person.targetTech, person.actionTimer <= 0);
+    if (idea && person.targetTech === null) person.targetTech = idea.tech;
+    return idea;
   }
 
   /**
