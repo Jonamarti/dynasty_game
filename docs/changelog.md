@@ -1,3 +1,7 @@
+## 2026-12-11 — 0.16.64-alpha — M16 #198 — idle gather physical room (candidate)
+
+- Reconcile #199 onto exact master 040a8f68. Prior pilot 48502913974 recorded 150 impossible generic material decisions; diagnostic 48570578232 found the first historical R13 changes at actual corrected choices. Retain the flint/sticks-only unordered NPC filter and require positive total room as well as item-specific room, matching doHarvest's divisible transfer. Preserve all original 12 score cases, add nine across the same three seeds for full pack, fractional total room and fractional item room. Tests and full exact candidate CI pending; do not claim R13 or new global transitions resolved. No weights, other gathering routes, explicit orders, RNG, historical references or gate changes.
+
 ## 2026-12-10 — M16 #182 — permanent tool-chain regressions
 
 - Promote 21 verified cases/42 runs for autonomous axe crafting, ground pickup, tool fitting, felling and material conservation, including craft-use chain and controls. Pilot 48496934095. Exact current-master CI pending; no gameplay, reference or version changes.
