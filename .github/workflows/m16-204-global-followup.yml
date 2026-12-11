@@ -1,0 +1,56 @@
+name: M16 204 hunters and culture followup (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-204-global-followup-20261211'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-204-global-followup-20261211'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '040a8f6851af685b2aafe597d75f9de4a2f51131'
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '476dc555dbe9578662eec4b69f0d5e492783e252'
+          path: ammo
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '5b543ee2398ece4968ae02746a7970187f7dde70'
+          path: bone
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: base/.nvmrc
+      - name: Compare exact historical scenarios with same-arm observation parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C base rev-parse HEAD)" = '040a8f6851af685b2aafe597d75f9de4a2f51131'
+          test "$(git -C ammo rev-parse HEAD)" = '476dc555dbe9578662eec4b69f0d5e492783e252'
+          test "$(git -C bone rev-parse HEAD)" = '5b543ee2398ece4968ae02746a7970187f7dde70'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in base ammo bone; do
+            cp lab/tools/m16-204-global-followup.ts "$arm/tools/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            (cd "$arm" && npx --no-install vite-node tools/m16-204-global-followup.ts -- collect "$GITHUB_WORKSPACE/results/$arm.json")
+          done
+          (cd base && npx --no-install vite-node tools/m16-204-global-followup.ts -- compare "$GITHUB_WORKSPACE/results/base.json" "$GITHUB_WORKSPACE/results/ammo.json" "$GITHUB_WORKSPACE/results/bone.json" "$GITHUB_WORKSPACE/results/comparison.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-204-global-followup
+          path: results/
+          if-no-files-found: warn
