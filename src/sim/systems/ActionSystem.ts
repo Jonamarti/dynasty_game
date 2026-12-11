@@ -2700,6 +2700,8 @@ export class ActionSystem {
       return;
     }
 
+    // Attribute fruit-gathering experience to the activity producing it.
+    if (person.yieldKey === null) person.yieldKey = 'yield:pick';
     person.targetX = tree.x;
     person.targetY = tree.y;
     if (!this.travel(person, ctx, 'hunger')) return;
