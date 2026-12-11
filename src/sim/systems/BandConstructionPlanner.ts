@@ -11,7 +11,7 @@ import { techPower, type Tech } from '../knowledge/Tech.ts';
 import { moistureClassOf } from '../world/ResourceProfile.ts';
 import { telemetry } from '../core/Telemetry.ts';
 
-type ConstructionContext = Pick<BandContext, 'buildings' | 'rng' | 'place' | 'personById' | 'world' | 'buildingHash' | 'freshShoreHash' | 'day' | 'abandonSite'>;
+type ConstructionContext = Pick<BandContext, 'buildings' | 'rng' | 'place' | 'personById' | 'world' | 'buildingHash' | 'freshShoreHash' | 'day' | 'tick' | 'abandonSite'>;
 
 /** Hostile cross-band deeds that can give a witnessed band a security reason to dig. */
 const SECURITY_INCIDENTS = new Set(['theft', 'sabotage', 'assault', 'murder', 'abduction']);
@@ -108,7 +108,9 @@ export function planBuildings(band: Band, members: Person[], ctx: ConstructionCo
       site.sponsorId = projectSponsor(site.def.id, members, chiefByBand)?.id ?? null;
     }
   }
-  dropStaleSites(theirs, ctx, siteProgress);
+  const player = members.find(person => person.isPlayer && person.alive &&
+    person.bandId === band.id && person.carriedBy === null);
+  dropStaleSites(theirs, ctx, siteProgress, player);
 
   const live = ctx.buildings.filter(b => b.ownerBandId === band.id);
   // Ground being moved is not a hut going up: it neither fills the band's
@@ -620,6 +622,22 @@ function bestBy(
 }
 
 /**
+ * Player participation in an NPC-origin site is not the same as placing it.
+ * Renew its ordinary abandonment clock while the controlled character is
+ * doing named site work or has a still-valid interrupted order. In this
+ * first capability slice, ordinary autonomous band planning is unchanged.
+ */
+const PLAYER_SITE_ACTIONS = new Set(['build', 'haul', 'dig', 'pile', 'gather', 'gather_for_site']);
+
+function playerWorksSite(player: Person | undefined, site: Building, tick: number): boolean {
+  if (!player) return false;
+  if (player.targetBuildingId === site.id && PLAYER_SITE_ACTIONS.has(player.action)) return true;
+  const pending = player.resume;
+  return pending !== null && pending.expiresAt >= tick && pending.buildingId === site.id &&
+    PLAYER_SITE_ACTIONS.has(pending.action);
+}
+
+/**
  * Forgets sites nobody is working on.
  *
  * A site counts as moving if work has gone in or materials have arrived. One
@@ -627,7 +645,8 @@ function bestBy(
  * holding a build slot open for it stops the band from planning anything
  * else.
  */
-function dropStaleSites(theirs: Building[], ctx: ConstructionContext, siteProgress: Map<number, { mark: number; day: number }>): void {
+function dropStaleSites(theirs: Building[], ctx: ConstructionContext,
+  siteProgress: Map<number, { mark: number; day: number }>, player?: Person): void {
   for (const site of theirs) {
     if (site.complete || site.playerPlaced) {
       // A site the player marked out is theirs to cancel (`cancelConstruction`),
@@ -644,7 +663,7 @@ function dropStaleSites(theirs: Building[], ctx: ConstructionContext, siteProgre
     const dug = site.earth?.reduce((sum, tile) => sum + tile.progress, 0) ?? 0;
     const mark = site.progress + site.delivered.total + dug;
     const seen = siteProgress.get(site.id);
-    if (!seen || seen.mark !== mark) {
+    if (!seen || seen.mark !== mark || playerWorksSite(player, site, ctx.tick)) {
       siteProgress.set(site.id, { mark, day: ctx.day });
       continue;
     }

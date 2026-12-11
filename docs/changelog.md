@@ -1,6 +1,22 @@
-## 2026-12-10 — 0.16.62-alpha — M16 #198 — idle material target capacity (candidate)
+## 2026-12-11 — 0.16.64-alpha — M16 #198 — idle gather physical room (candidate)
 
-- Isolated tool supply 48502913974 recorded 150 real gather choices unable to accept another target-material unit. Restrict only generic flint/sticks search to material with specific capacity for autonomous unordered NPCs; preserve other routes, orders, existing scores, extraction, RNG and references. Twelve controlled first-score cases with clean/observed replay, exact red/green and global CI required. Does not solve deliberate recipe supply or exploration priority. Refs #182/#198.
+- Reconcile #199 onto exact master 040a8f68. Prior pilot 48502913974 recorded 150 impossible generic material decisions; diagnostic 48570578232 found the first historical R13 changes at actual corrected choices. Retain the flint/sticks-only unordered NPC filter and require positive total room as well as item-specific room, matching doHarvest's divisible transfer. Preserve all original 12 score cases, add nine across the same three seeds for full pack, fractional total room and fractional item room. Tests and full exact candidate CI pending; do not claim R13 or new global transitions resolved. No weights, other gathering routes, explicit orders, RNG, historical references or gate changes.
+
+## 2026-12-10 — M16 #182 — permanent tool-chain regressions
+
+- Promote 21 verified cases/42 runs for autonomous axe crafting, ground pickup, tool fitting, felling and material conservation, including craft-use chain and controls. Pilot 48496934095. Exact current-master CI pending; no gameplay, reference or version changes.
+
+## 2026-12-10 — M16 #187 — reconcile the isolated construction planner context
+
+- Exact combined candidate a8f0528: all four E2E shards, deterministic runtime and matrix shards 2/3/4 passed; shard 1 reproduced precisely the 10 blocking and 4 paused transitions of master e37ace0 (48502602696). Typecheck failed TS2741 in the newly integrated #195 construction fixture (CI 48509913460): the direct planner call did not supply the required tick. Supply the synthetic tick corresponding to its existing synthetic day and configured day length; no game code, test assertions, version, gate or reference changes. Re-run exact combined head; inherited matrix blockers remain visible, not passed.
+
+## 2026-12-10 — 0.16.63-alpha — M16 #187 — keep the named construction order after interruption
+
+- Reconcile exact #194 (6c824ed) onto the previous player-site repair. Original CI 48412021295: 6/6 focused tests, 2,763 unit tests passed (1 skipped), build, all four matrices and E2E shards, determinism and all five workflows passed. Apply only the two validated Simulation hunks and exact Brain/test files; preserve unrelated current-master constructor changes. Save the root build order and project identity rather than its temporary gather/haul/earthwork target; scope its material-fetch handoff to the ordered site. Need relief staged in the regression, not an autonomous drinking test. Real haul/earthwork interruption, depleted-resource follow-up coverage and autonomous crew behavior are not asserted by these six tests. Combined-head CI and exact comparison to current master required, no baseline or policy changes. Do not claim original player session reproduced or public deployment.
+
+## 2026-12-10 — 0.16.62-alpha — M16 #187 — protect the player's work on NPC-origin sites
+
+- Reconcile the already validated #193 (521a46b) onto master e37ace0. Original CI 48410382513: 9/9 focused tests, 2,766 unit tests passed (1 skipped), build, all four matrices and E2E shards, determinism and all five workflows passed. Copy the exact validated planner and test file; renew the existing six-day retirement observation for the controlled character's targeted work or valid paused order without changing NPC-only retirement, permanent playerPlaced policy, resource drops, schema or RNG. Preserve the island founding repair and #195/#196 isolated capability suites. Combined-head validation still required; current master CI 48502602696 has 10 existing blocking and 4 paused transitions in shard 1 (millers/generations, #184), not a green reference. No new gates or reference changes. Autonomous crew work separated into #200 (#190/#192 remain unmerged).
 
 ## 2026-12-10 — M16 #182 — permanent construction supply regressions
 

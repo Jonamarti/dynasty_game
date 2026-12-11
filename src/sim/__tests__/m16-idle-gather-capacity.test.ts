@@ -18,7 +18,7 @@ import {telemetry} from '../core/Telemetry.ts';
 
 const SEEDS=['building-sponsors','m16-build-1','m16-build-2'] as const;
 type Seed=typeof SEEDS[number];
-const VARIANTS=['flint-full-alternative','flint-full-only','flint-room','sticks-full-alternative'] as const;
+const VARIANTS=['flint-full-alternative','flint-full-only','flint-room','sticks-full-alternative','pack-full','pack-fraction','flint-fraction'] as const;
 type Variant=typeof VARIANTS[number];
 function scene(seed:Seed){
  const sim=new Simulation({seed,
@@ -87,21 +87,36 @@ function trial(seed:Seed,variant:Variant,observed:boolean){
  }
  const limit=itemCapacityFor(sponsor,sim.config.carry,first);
  assert(limit>=2);
- sponsor.inventory.add(first,variant==='flint-room'?limit-1:limit);
- assert(sponsor.carrying<sponsor.carryCapacity,'Specific material limit, not a full pack');
+ const packCase=variant==='pack-full'||variant==='pack-fraction';
+ const firstCount=variant==='flint-fraction'?limit-0.5:
+   variant==='flint-room'||packCase?limit-1:limit;
+ sponsor.inventory.add(first,firstCount);
+ if(packCase){
+  // Inert filler, neither competing material. Prepare legal divisible loads.
+  let filler=sponsor.carryCapacity-sponsor.carrying-(variant==='pack-fraction'?0.5:0);
+  for(const id of ['thatch','mud']){
+   const count=Math.min(filler,itemCapacityFor(sponsor,sim.config.carry,id));
+   assert(canTake(sponsor,sim.config.carry,id,count));
+   sponsor.inventory.add(id,count);filler-=count;
+  }
+  assert.equal(filler,0);
+  assert.equal(sponsor.carryCapacity-sponsor.carrying,variant==='pack-fraction'?0.5:0);
+ }else assert(sponsor.carrying<sponsor.carryCapacity,'Specific material limit, not a full pack');
  assert.equal(canTake(sponsor,sim.config.carry,first,1),variant==='flint-room');
- assert(canTake(sponsor,sim.config.carry,second,1));
+ assert.equal(canTake(sponsor,sim.config.carry,second,1),!packCase);
+ if(variant==='flint-fraction'||variant==='pack-fraction')
+  assert(canTake(sponsor,sim.config.carry,first,0.5),'A fractional pull is physically possible');
  internal.rebuildHashes();
  for(const n of nodes.values())assert(sim.nodeHash.queryRadius(sponsor.x,sponsor.y,sim.config.sightRadius).includes(n));
  const digest=()=>createHash('sha256').update(stableJson(toCheckpointRecord(sim))).digest('hex');
  const initial=digest(),brain=internal.brain,score=brain.score.bind(brain);
  const previousScores=new Map(lastScores);
- const evidence:{target:string|null;score:number;inventory:number;capacity:number;tick:number}[]=[];
+ const evidence:{target:string|null;score:number;inventory:number;capacity:number;tick:number;totalRoom:number}[]=[];
  if(observed)brain.score=function(p,ctx,onResearch){
   const r=score(p,ctx,onResearch);
   if(p===sponsor)evidence.push({target:r.found.matNode?.itemId??null,
    score:r.scores.find(row=>row.id==='gather')?.score??0,
-   inventory:p.inventory.count(first),capacity:itemCapacityFor(p,sim.config.carry,first),tick:ctx.time.tick});
+   inventory:p.inventory.count(first),capacity:itemCapacityFor(p,sim.config.carry,first),tick:ctx.time.tick,totalRoom:p.carryCapacity-p.carrying});
   return r;
  };
  telemetry.reset();telemetry.enable();
@@ -121,7 +136,14 @@ describe('#198 idle gather respects specific material capacity before choosing a
    expect(b.initial).toBe(a.initial);expect(b.final).toBe(a.final);expect(b.telemetry).toEqual(a.telemetry);
    expect(b.evidence.length,'real scorer called').toBeGreaterThan(0);
    const e=b.evidence[0]!;
-   if(variant==='flint-room'){
+   if(variant==='pack-full'){
+    expect(e.totalRoom).toBe(0);
+    expect(e.inventory).toBeLessThan(e.capacity);
+    expect(e.score,'no idle gather offer with zero total room').toBe(0);
+   }else if(variant==='pack-fraction'||variant==='flint-fraction'){
+    expect(variant==='pack-fraction'?e.totalRoom:e.capacity-e.inventory).toBe(0.5);
+    expect(e.target).toBe('flint');expect(e.score,'positive divisible room remains usable').toBeGreaterThan(0);
+   }else if(variant==='flint-room'){
     expect(e.inventory).toBeLessThan(e.capacity);
     expect(e.target).toBe('flint');expect(e.score).toBeGreaterThan(0);
    }else if(variant==='flint-full-only'){

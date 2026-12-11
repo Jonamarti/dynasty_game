@@ -122,6 +122,8 @@ import { handsEmptyForSwimming } from '../core/Swimming.ts';
 import { findDraftPen, claimDraftTeam, hasSeedContainer } from '../systems/Draft.ts';
 
 export interface BrainContext {
+  /** Only the controlled builder's material-fetch handoff supplies this. */
+  orderedConstructionSiteId?: number;
   disabledModules?: readonly ModuleId[];
   observerSight?: (person: Person) => number;
   world: World;
@@ -1454,15 +1456,15 @@ export class Brain {
 
     // --- Gather materials --------------------------------------------------
     let grassSpot: { x: number; y: number } | null = null;
-    // #198: a generic idle material errand must have a chance to increase
-    // the stock of its particular material. A hand-sized flint limit can be
-    // reached long before the whole pack is full. Filter at target search,
-    // not after picking the nearest node, so another material stays visible.
-    // Preserve orders and the other specialised gathering routes.
+    // #198: ordinary idle material gathering must be able to increase stock.
+    // Match doHarvest's positive total AND item-specific room. These stacks
+    // are divisible: 0.5 room is a valid pull, not a reason to require a whole
+    // extra unit. Keep manual orders and specialised errands unchanged.
     const carry = ctx.carry;
     const canIncreaseIdleMaterial = (n: ResourceNode): boolean =>
       !carry || person.isPlayer || person.order !== null ||
-      person.inventory.count(n.itemId) < itemCapacityFor(person, carry, n.itemId);
+      (person.carrying < person.carryCapacity &&
+        person.inventory.count(n.itemId) < itemCapacityFor(person, carry, n.itemId));
     let matNode = this.findNode(person, ctx,
       n => (n.kind === 'flint' || n.kind === 'sticks') && !n.depleted &&
         canIncreaseIdleMaterial(n), true, anchor, reach);
@@ -2979,6 +2981,7 @@ export class Brain {
     if (comfortNow > 0.45) {
       site = this.pickBest(
         ctx.buildings.filter(b =>
+          (ctx.orderedConstructionSiteId === undefined || b.id === ctx.orderedConstructionSiteId) &&
           (!b.complete ||
           // M11 phase 11b: a sabotaged building of one's own band draws the
           // same builder a fresh frame would, at the same skill and the same
@@ -3897,8 +3900,8 @@ export class Brain {
     // Fireplace parts are both gathered directly from ordinary clay/flint
     // nodes. Bound the pull to this recipe's remaining quantity so a clay bank
     // cannot fill both hands before the scorer gets a chance to fetch flint.
-    if (furnitureRecipe === 'fireplace' && site === null && ctx.nodeHash &&
-        ctx.time !== undefined && ctx.carry && fireplaceWorkAllowed) {
+    if (furnitureRecipe === 'fireplace' && site === null && ctx.orderedConstructionSiteId === undefined &&
+        ctx.nodeHash && ctx.time !== undefined && ctx.carry && fireplaceWorkAllowed) {
       const recipe = RECIPES.fireplace!;
       const missing = Object.entries(recipe.ingredients)
         .find(([itemId, count]) => person.inventory.count(itemId) < count);
