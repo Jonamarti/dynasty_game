@@ -1,3 +1,11 @@
+## 2026-12-12 — 0.16.65-alpha — M16 #200 — reconcile targeted NPC site retirement (candidate)
+
+- Reconcile the exact previously tested planner and 13-case suite of #201 on master 3f1ac97f after #208. Original red/green 48571378326, full CI 48571222480 and global ledger trace 48596912803; three additional blocking and three paused outcomes remain unresolved. No additional behavior changes, historical references, policy or RNG edits. Full current candidate CI required; see docs/qa/m16-200-targeted-retirement-evidence.md.
+
+## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
+
+- Isolate the verified physical bone/sinew extraction correction from the autonomous hunting and retrieval changes in #206. Exact red 48887603827, green 48888513647, standalone 48891249081 on 040a8f68: 18/18, unchanged three R13 pins and identical ten inherited blocking/five paused rows. Preserve exact code and test blobs; no experimental workflow, yields, decision weights, gate or reference changes. Full PR validation pending; see docs/qa/m16-204-butcher-capacity-evidence.md. Reconcile #206 after integration.
+
 ## 2026-12-10 — M16 #182 — permanent tool-chain regressions
 
 - Promote 21 verified cases/42 runs for autonomous axe crafting, ground pickup, tool fitting, felling and material conservation, including craft-use chain and controls. Pilot 48496934095. Exact current-master CI pending; no gameplay, reference or version changes.
