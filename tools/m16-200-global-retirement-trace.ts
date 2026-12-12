@@ -10,7 +10,7 @@ import type {Person} from '../src/sim/entities/Person.ts';
 import {SCENARIOS,runScenario,type Report} from './simcheck.ts';
 import {stableJson} from './checkpoint-fingerprint.ts';
 
-const scenarios=['scribes','stewards'] as const;
+const scenarios=['scribes','stewards','generations'] as const;
 const actionSet=new Set(['build','haul','dig','pile','gather','gather_for_site']);
 type Mark={mark:number;day:number};
 type Planner={siteProgress:Map<number,Mark>;planBuildings(band:Band,members:Person[],ctx:BandContext):void};
