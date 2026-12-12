@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: candidate
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -27,8 +28,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C control rev-parse HEAD)" = 'c5d340da28172871459f0fd504086b70c58537c9'
-          test "$(git -C candidate rev-parse HEAD^)" = 'a497665a602829ef1963c85da69144b419700e08'
-          test "$(git -C candidate diff --name-only HEAD^ HEAD)" = '.github/workflows/m16-200-site-feasibility.yml'
+          git -C candidate merge-base --is-ancestor 'a497665a602829ef1963c85da69144b419700e08' HEAD
+          test "$(git -C candidate diff --name-only 'a497665a602829ef1963c85da69144b419700e08' HEAD)" = '.github/workflows/m16-200-site-feasibility.yml'
           testfile=src/sim/__tests__/m16-player-active-npc-site.test.ts
           cp "candidate/$testfile" "control/$testfile"
           mkdir -p "$GITHUB_WORKSPACE/results"
