@@ -1,0 +1,136 @@
+name: M16 200 167 poison crosscheck (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-200-167-poison-crosscheck-20261212'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-200-167-poison-crosscheck-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [scribes, generations]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '3f1ac97f495c97ba5d8c5531fbe7006490553d4f'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'a497665a602829ef1963c85da69144b419700e08'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '41b9c08ac773cfc1742307d9e197bdd85b228614'
+          path: hydration
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Compare exact site and hydration factors
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '3f1ac97f495c97ba5d8c5531fbe7006490553d4f'
+          test "$(git -C candidate rev-parse HEAD)" = 'a497665a602829ef1963c85da69144b419700e08'
+          test "$(git -C hydration rev-parse HEAD)" = '41b9c08ac773cfc1742307d9e197bdd85b228614'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          cp -a control control-hydration
+          cp -a candidate candidate-hydration
+          cat > "$GITHUB_WORKSPACE/hydration.patch" <<'PATCH'
+          diff --git a/src/sim/ai/Brain.ts b/src/sim/ai/Brain.ts
+          --- a/src/sim/ai/Brain.ts
+          +++ b/src/sim/ai/Brain.ts
+          @@ -107,7 +107,7 @@ import {
+           import { drivePressures, urgencyCurve, type DrivePressures } from './Drives.ts';
+           import { actionsForDrive, carriesEdibleFood, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
+           import { purposeAppetite, sensitivity } from './Temperament.ts';
+          -import { appealOf, bestFoodFor, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';
+          +import { appealOf, bestFoodFor, cravings, hydrationOf, knowsPoisonous, VARIETY_WEIGHT } from '../core/Macros.ts';
+           import type { ChildhoodConfig, MotivationConfig } from '../core/Config.ts';
+           import { anchorOf, childRadius, reachOf, withinReach, type Anchor } from './Anchor.ts';
+           import { cryOf, infantNeedingNursing } from './Nursing.ts';
+          @@ -1151,13 +1151,32 @@ export class Brain {
+               const winterReserveFood = this.winterReserveFood(person, ctx);
+               let hydratingFood: string | null = null;
+               let hydration = 0;
+          +    let emergencyHydratingFood: string | null = null;
+          +    let emergencyHydration = 0;
+               for (const [itemId, count] of person.inventory.entries()) {
+                 const candidate = count > 0 ? hydrationOf(itemId, ctx.world.waterKind !== undefined) : 0;
+          -      if (candidate > hydration) {
+          +      if (candidate <= 0) continue;
+          +      if (knowsPoisonous(person, itemId)) {
+          +        if (candidate > emergencyHydration) {
+          +          emergencyHydration = candidate;
+          +          emergencyHydratingFood = itemId;
+          +        }
+          +      } else if (candidate > hydration) {
+                   hydration = candidate;
+                   hydratingFood = itemId;
+                 }
+               }
+          +    // A recognised poison is not an ordinary drink substitute. Preserve a
+          +    // desperate gamble only at the existing physiological damage threshold,
+          +    // with no found water or non-recognised hydrating portion in the pack.
+          +    // Unknown danger is not knowledge; do not read physical poisoning odds.
+          +    const riskyWaterBridge = hydratingFood === null && emergencyHydratingFood !== null &&
+          +      water === null && person.needs.thirst >= ctx.needs.criticalThreshold &&
+          +      !person.conditions.some(c => c.kind === 'poisoning');
+          +    if (riskyWaterBridge) {
+          +      hydratingFood = emergencyHydratingFood;
+          +      hydration = emergencyHydration;
+          +    }
+               const foodToEat = thirst > hunger && person.needs.hunger < 25 && hydratingFood
+                 ? hydratingFood : winterReserveFood ?? carriedFood;
+               if (carriedFood || winterReserveFood) {
+          @@ -1519,7 +1538,7 @@ export class Brain {
+               // continental traveller kept a hydrating apple while searching for water.
+               // Spend the carried food bridge first; once consumed, the next plan can
+               // seek a lasting source. Preserve the classic scorer's seeded choices.
+          -    const carriedWaterBridge = ctx.world.waterKind !== undefined && hydratingFood !== null;
+          +    const carriedWaterBridge = ctx.world.waterKind !== undefined && hydratingFood !== null && !riskyWaterBridge;
+               const thirstyWithoutWater = drive.thirst > 0.35 && water === null && !carriedWaterBridge;
+               const waterQuestionPeers = thirstyWithoutWater
+                 ? neighbours.filter(other => other.bandId === person.bandId &&
+          PATCH
+          for arm in control-hydration candidate-hydration; do
+            git -C "$arm" apply --check "$GITHUB_WORKSPACE/hydration.patch"
+            git -C "$arm" apply "$GITHUB_WORKSPACE/hydration.patch"
+          done
+          for arm in control candidate control-hydration candidate-hydration; do
+            cp lab/tools/m16-200-global-retirement-trace.ts "$arm/tools/"
+            cp hydration/src/sim/__tests__/m16-contextual-poison-hydration.test.ts "$arm/src/sim/__tests__/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            (cd "$arm" && npx --no-install vitest run src/sim/__tests__/m16-contextual-poison-hydration.test.ts) > "results/$arm-focal.log" 2>&1 || {
+              cat "results/$arm-focal.log"
+              case "$arm" in *-hydration) exit 1;; esac
+              grep -q 'AssertionError' "results/$arm-focal.log"
+            }
+            cat "results/$arm-focal.log"
+            (cd "$arm" && npx --no-install vite-node tools/m16-200-global-retirement-trace.ts -- collect "$GITHUB_WORKSPACE/results/$arm.json" "$SCENARIO")
+          done
+          for pair in control:candidate control:control-hydration candidate:candidate-hydration control-hydration:candidate-hydration; do
+            first=${pair%:*}; second=${pair#*:}
+            echo "Comparison $first -> $second"
+            (cd control && npx --no-install vite-node tools/m16-200-global-retirement-trace.ts -- compare "$GITHUB_WORKSPACE/results/$first.json" "$GITHUB_WORKSPACE/results/$second.json" "$GITHUB_WORKSPACE/results/$first-to-$second.json")
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: poison-crosscheck-${{ matrix.scenario }}
+          path: results/
+          if-no-files-found: warn
