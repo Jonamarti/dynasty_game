@@ -1,0 +1,56 @@
+name: M16 200 defence and care opportunities (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-200-defence-care-opportunities-20261212'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-200-defence-care-opportunities-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [scribes, stewards]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '3f1ac97f495c97ba5d8c5531fbe7006490553d4f'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'a497665a602829ef1963c85da69144b419700e08'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Observe actual defence and care opportunities
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '3f1ac97f495c97ba5d8c5531fbe7006490553d4f'
+          test "$(git -C candidate rev-parse HEAD)" = 'a497665a602829ef1963c85da69144b419700e08'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control candidate; do
+            cp lab/tools/m16-200-defence-care-opportunities.ts "$arm/tools/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            (cd "$arm" && npx --no-install vite-node tools/m16-200-defence-care-opportunities.ts -- collect "$GITHUB_WORKSPACE/results/$arm.json" "$SCENARIO")
+          done
+          (cd control && npx --no-install vite-node tools/m16-200-defence-care-opportunities.ts -- compare "$GITHUB_WORKSPACE/results/control.json" "$GITHUB_WORKSPACE/results/candidate.json" "$GITHUB_WORKSPACE/results/comparison.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: defence-care-${{ matrix.scenario }}
+          path: results/
+          if-no-files-found: warn
