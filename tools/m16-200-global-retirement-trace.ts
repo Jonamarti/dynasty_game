@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {BandSystem,type BandContext} from '../src/sim/systems/BandSystem.ts';
 import {Simulation,type Band} from '../src/sim/core/Simulation.ts';
 import {ActionSystem} from '../src/sim/systems/ActionSystem.ts';
+import {Brain} from '../src/sim/ai/Brain.ts';
 import {telemetry} from '../src/sim/core/Telemetry.ts';
 import type {Person} from '../src/sim/entities/Person.ts';
 import {SCENARIOS,runScenario,type Report} from './simcheck.ts';
@@ -36,7 +37,8 @@ type Site=ReturnType<typeof snapshot>[number];
 type Refund={id:number;before:boolean;after:boolean;listedAfter:boolean;delivered:Record<string,number>;returned:Record<string,number>;indexed:boolean};
 type Row={tick:number;day:number;band:number;before:Site[];after:Site[];removed:number[];added:number[];refunds:Refund[]};
 const interesting=new Set(['ate_toxic_wise','ate_toxic_unwise','poisoned_toxic_berries','hurt_person_days','tended_ticks','tended_to_health','property_deed_seen_by_owner','intervened','warned_off','restrain_won','help_called','materials_delivered','site_abandoned']);
-type Event={tick:number|null;amount:number;executor:{id:number;action:string;plantLore:boolean;hunger:number;thirst:number;targetItem:string|null;targetPerson:number|null;pack:[string,number][]}|null};
+type Decision={tick:number;actor:number;hunger:number;thirst:number;criticalThreshold:number;pack:[string,number][];water:{x:number;y:number}|null;food:string|null;offers:{id:string;score:number}[];ordered:boolean;allowed:string[]|null;selected:string|null;target:string|null};
+type Event={tick:number|null;amount:number;executor:{id:number;action:string;plantLore:boolean;hunger:number;thirst:number;targetItem:string|null;targetPerson:number|null;pack:[string,number][];decision:Decision|null}|null};
 function canonicalReport(report:Report){
  const {wallClockMs,stepsPerSecond,checks,...rest}=report;
  // This one check is explicitly derived from the runner's wall clock.
@@ -53,7 +55,34 @@ function trial(name:typeof scenarios[number]){
  const rows:Row[]=[];
  const totals:Record<string,number>={};
  const events:Record<string,Event[]>={};
- let active:Simulation|null=null,executor:Person|null=null;
+ let active:Simulation|null=null,executor:Person|null=null,thinking:Person|null=null;
+ const decisions=new Map<number,Decision>();
+ const foodDecisions:Decision[]=[];
+ const originalThink=Brain.prototype.think,originalScore=Brain.prototype.score;
+ Brain.prototype.score=function(person,ctx,onResearch){
+  const result=originalScore.call(this,person,ctx,onResearch);
+  if(thinking===person&&person.knownTech.has('plant_lore')&&person.inventory.count('toxic_berries')>0){
+   const water=result.found.water;
+   decisions.set(person.id,{tick:ctx.time.tick,actor:person.id,hunger:person.needs.hunger,thirst:person.needs.thirst,
+    criticalThreshold:ctx.needs.criticalThreshold,pack:person.inventory.entries().map(([id,n])=>[id,n]),
+    water:water?{x:water.x,y:water.y}:null,food:result.found.foodToEat,
+    offers:result.scores.slice(0,8).map(row=>({id:row.id,score:row.score})),ordered:person.order!==null,
+    allowed:null,selected:null,target:null});
+  }
+  return result;
+ };
+ Brain.prototype.think=function(person,ctx,allowed){
+  const old=thinking;thinking=person;decisions.delete(person.id);
+  try{
+   const selected=originalThink.call(this,person,ctx,allowed);
+   const decision=decisions.get(person.id);
+   if(decision){decision.selected=selected;decision.target=person.targetItemId;
+    decision.allowed=allowed?[...allowed]:null;
+    if(selected==='eat')foodDecisions.push({...decision});
+   }
+   return selected;
+  }finally{thinking=old;}
+ };
  const step=Simulation.prototype.step,execute=ActionSystem.prototype.execute,count=telemetry.count;
  Simulation.prototype.step=function(){const old=active;active=this;try{return step.call(this);}finally{active=old;}};
  ActionSystem.prototype.execute=function(p,ctx){const old=executor;executor=p;try{return execute.call(this,p,ctx);}finally{executor=old;}};
@@ -65,7 +94,8 @@ function trial(name:typeof scenarios[number]){
   if(list.length<12||key==='ate_toxic_wise')list.push({tick:active?.time.tick??null,amount,executor:executor?{
    id:executor.id,action:executor.action,plantLore:executor.knownTech.has('plant_lore'),
    hunger:executor.needs.hunger,thirst:executor.needs.thirst,targetItem:executor.targetItemId,
-   targetPerson:executor.targetPersonId,pack:executor.inventory.entries().map(([id,n])=>[id,n])}:null});
+   targetPerson:executor.targetPersonId,pack:executor.inventory.entries().map(([id,n])=>[id,n]),
+   decision:decisions.get(executor.id)??null}:null});
  };
  proto.planBuildings=function(band,members,ctx){
   const sim=active;assert(sim,'Planner must run inside real step');
@@ -88,12 +118,12 @@ function trial(name:typeof scenarios[number]){
  };
  let observed:ReturnType<typeof canonicalReport>;
  try{observed=canonicalReport(runScenario(scenario));}
- finally{proto.planBuildings=original;Simulation.prototype.step=step;ActionSystem.prototype.execute=execute;telemetry.count=count;}
+ finally{proto.planBuildings=original;Simulation.prototype.step=step;ActionSystem.prototype.execute=execute;telemetry.count=count;Brain.prototype.think=originalThink;Brain.prototype.score=originalScore;}
  const differences=Object.keys(clean).filter(key=>stableJson(clean[key as keyof typeof clean])!==stableJson(observed[key as keyof typeof observed]));
  assert.deepEqual(differences,[],'Instrumented deterministic report fields changed '+name);
  assert(rows.length>0,'Missing real planning calls '+name);
  for(const key of interesting)assert.equal(totals[key]??0,observed.telemetry[key]??0,'Exact event counter '+key);
- return {name,seed:observed.seed,steps:observed.stepsSimulated,checks:observed.checks,telemetry:observed.telemetry,rows,totals,events,parity:true};
+ return {name,seed:observed.seed,steps:observed.stepsSimulated,checks:observed.checks,telemetry:observed.telemetry,rows,totals,events,foodDecisions,parity:true};
 }
 type Trial=ReturnType<typeof trial>;
 function collect(path:string,name:string){
@@ -129,7 +159,9 @@ function compare(aPath:string,bPath:string,out:string){
   controlAfter:old?.after.find(s=>s.id===id),candidateAfter:next?.after.find(s=>s.id===id)}));
  const checkIds=['the-wise-avoid-baneberries','the-watched-intervene','the-hurt-are-tended','moods-move-choices','techs-are-refined','bands-take-sides'];
  const summary=(t:Trial)=>({checks:t.checks.filter(c=>checkIds.includes(c.id)),totals:t.totals,
-  wiseMeals:t.events.ate_toxic_wise??[],refundCount:t.rows.flatMap(r=>r.refunds).length,
+  wiseMeals:t.events.ate_toxic_wise??[],foodDecisionCount:t.foodDecisions.length,
+  knownToxicChoices:t.foodDecisions.filter(d=>d.target==='toxic_berries'),
+  safeChoiceSamples:t.foodDecisions.filter(d=>d.target!=='toxic_berries').slice(0,20),refundCount:t.rows.flatMap(r=>r.refunds).length,
   refundAnomalies:t.rows.flatMap(r=>r.refunds).filter(e=>!e.before||e.after||e.listedAfter||!e.indexed||stableJson(e.delivered)!==stableJson(e.returned))});
  const result={scenario:a.name,changes,firstLedger,witness,firstPhysical,control:summary(a),candidate:summary(b),eventSamples:{control:a.events,candidate:b.events},
   limitation:'Authoritative membership and physical refunds; event executor is context, not necessarily meal recipient. Same-arm report parity, not proof of causal attribution for later outcomes.'};
