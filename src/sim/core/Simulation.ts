@@ -6073,6 +6073,7 @@ export class Simulation {
         householdsById: this.householdsById,
         sightings: this.sightings,
         nodeHash: this.nodeHash,
+        constructionSupply: { nodeById: id => this.nodesById.get(id), carry: this.config.carry },
         migration: this.comarcaMigration?.() ?? undefined,
       });
 
