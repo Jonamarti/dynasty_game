@@ -1,3 +1,7 @@
+## 2026-12-12 — 0.16.65-alpha — M16 #204 — autonomous hunting fallback and bone recovery (candidate)
+
+- Reconcile #206 with merged #208 (3f1ac97f, 0.16.64-alpha). Keep the 18 physical butcher-capacity regressions once in master; preserve all exact tested autonomous fallback and needle-recovery code/test blobs (24 + 21 cases). No additional gameplay changes. Prior combined CI 48888905468: 3066 passed, 1 skipped, R13 and E2E green, five additional blocking rows and one paused relative to master. Full exact-head CI still required; no gate or reference change. See docs/qa/m16-204-hunting-evidence.md.
+
 ## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
 
 - Isolate the verified physical bone/sinew extraction correction from the autonomous hunting and retrieval changes in #206. Exact red 48887603827, green 48888513647, standalone 48891249081 on 040a8f68: 18/18, unchanged three R13 pins and identical ten inherited blocking/five paused rows. Preserve exact code and test blobs; no experimental workflow, yields, decision weights, gate or reference changes. Full PR validation pending; see docs/qa/m16-204-butcher-capacity-evidence.md. Reconcile #206 after integration.

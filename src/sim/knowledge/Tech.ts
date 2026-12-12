@@ -3350,8 +3350,9 @@ export function weaponOf(
   forHunt: boolean,
   equippedOnly = false,
   quarry: Species | null = null,
+  requireAmmo = false,
 ): { damage: number; reach: number; hunt: number; power: number } | null {
-  const itemId = weaponItemOf(person, forHunt, equippedOnly, 2, quarry);
+  const itemId = weaponItemOf(person, forHunt, equippedOnly, 2, quarry, requireAmmo);
   const weapon = itemId ? ITEMS[itemId]?.weapon : null;
   if (!weapon) return null;
   return {
@@ -3388,6 +3389,7 @@ export function weaponItemOf(
   equippedOnly = false,
   maxHands: 1 | 2 = 2,
   quarry: Species | null = null,
+  requireAmmo = false,
 ): string | null {
   let best: { item: string; worth: number } | null = null;
   const equipped = equippedOnly
@@ -3397,6 +3399,7 @@ export function weaponItemOf(
     if (count <= 0 || (equipped && !equipped.has(itemId))) continue;
     const weapon = ITEMS[itemId]?.weapon;
     if (!weapon || ITEMS[itemId]!.hand.hands > maxHands) continue;
+    if (requireAmmo && weapon.ammo && !person.inventory.has(weapon.ammo)) continue;
     // The sling's short stone is useful for hare-sized quarry only. Keep this
     // filter at the choice point so it cannot win over a spear for a deer/boar.
     if (forHunt && itemId === 'sling' && quarry !== null && quarry !== 'hare') continue;
