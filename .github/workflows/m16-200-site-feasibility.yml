@@ -1,0 +1,72 @@
+name: M16 200 site feasibility red-green
+on:
+  push:
+    branches:
+      - 'experiment/m16-200-site-feasibility-20261212'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'c5d340da28172871459f0fd504086b70c58537c9'
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Same physical tests against original and revised candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'c5d340da28172871459f0fd504086b70c58537c9'
+          test "$(git -C candidate rev-parse HEAD^)" = 'a497665a602829ef1963c85da69144b419700e08'
+          test "$(git -C candidate diff --name-only HEAD^ HEAD)" = '.github/workflows/m16-200-site-feasibility.yml'
+          testfile=src/sim/__tests__/m16-player-active-npc-site.test.ts
+          cp "candidate/$testfile" "control/$testfile"
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          (cd control && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+          set +e
+          (cd control && npx --no-install vitest run "$testfile" --maxWorkers=1 --reporter=json --outputFile="$GITHUB_WORKSPACE/results/control.json")
+          status=$?
+          set -e
+          test "$status" -eq 1
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const report=JSON.parse(readFileSync("results/control.json","utf8"));
+            const rows=report.testResults.flatMap(t=>t.assertionResults);
+            const failed=rows.filter(t=>t.status==="failed");
+            assert.equal(rows.length,26);
+            assert.equal(failed.length,11);
+            assert.equal(rows.filter(t=>t.status==="passed").length,15);
+            for(const test of failed){
+              assert(/does not renew an impossible NPC site task|requires real excavation tool \(false\)/.test(test.fullName));
+              assert(test.failureMessages.some(m=>/expected true to be false|expected true to equal false/.test(m)));
+            }
+            console.log("Expected control red: 11 physical expiry failures; 15 controls passed");
+          '
+          (cd candidate && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+          (cd candidate && npx --no-install vitest run "$testfile" --maxWorkers=1 --reporter=json --outputFile="$GITHUB_WORKSPACE/results/candidate.json")
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import assert from "node:assert/strict";
+            const report=JSON.parse(readFileSync("results/candidate.json","utf8"));
+            assert.equal(report.numTotalTests,26);
+            assert.equal(report.numPassedTests,26);
+            assert.equal(report.numFailedTests,0);
+            console.log("Candidate 26/26");
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-200-site-feasibility
+          path: results/
+          if-no-files-found: warn
