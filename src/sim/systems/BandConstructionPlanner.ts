@@ -4,14 +4,17 @@ import type { Person } from '../entities/Person.ts';
 import type { BandContext } from './BandSystem.ts';
 import { BUILDINGS, isTrap, isStation, isStationFor, isField, isEarthwork, isHeap, isHerd, isWell, type Building, type BuildingDef } from '../entities/Building.ts';
 import { SOW_SEED } from '../entities/Field.ts';
-import { EARTH_UNIT, digTool } from '../core/Earth.ts';
+import { EARTH_UNIT, digTool, earthworkWorkRefusal } from '../core/Earth.ts';
+import { itemCapacityFor } from '../core/Carry.ts';
+import { canWork } from '../knowledge/Ore.ts';
+import { knowsPoisonous } from '../core/Macros.ts';
 import { CANAL_IRRIGATION_RADIUS, isFieldIrrigated } from '../entities/Irrigation.ts';
 import { RECIPES, recipeTechPower } from '../entities/Recipe.ts';
 import { techPower, type Tech } from '../knowledge/Tech.ts';
 import { moistureClassOf } from '../world/ResourceProfile.ts';
 import { telemetry } from '../core/Telemetry.ts';
 
-type ConstructionContext = Pick<BandContext, 'buildings' | 'rng' | 'place' | 'personById' | 'world' | 'buildingHash' | 'freshShoreHash' | 'day' | 'tick' | 'abandonSite'>;
+type ConstructionContext = Pick<BandContext, 'buildings' | 'rng' | 'place' | 'personById' | 'world' | 'buildingHash' | 'freshShoreHash' | 'day' | 'tick' | 'abandonSite' | 'constructionSupply'>;
 
 /** Hostile cross-band deeds that can give a witnessed band a security reason to dig. */
 const SECURITY_INCIDENTS = new Set(['theft', 'sabotage', 'assault', 'murder', 'abduction']);
@@ -628,12 +631,47 @@ function bestBy(
  */
 const SITE_WORK_ACTIONS = new Set(['build', 'haul', 'dig', 'pile', 'gather', 'gather_for_site']);
 
-function hasSiteWork(site: Building, members: readonly Person[], tick: number): boolean {
+/**
+ * Necessary physical conditions, not another AI scorer or a pathfinder.
+ * A named but immediately impossible NPC action must not renew an idle
+ * foundation. Keep the executor's actual material and tool predicates.
+ */
+function canContinueNpcSiteWork(person: Person, site: Building, ctx: ConstructionContext): boolean {
+  const needsEarthwork = site.earth !== null && (site.def.earthwork !== undefined || !site.earthDone);
+  switch (person.action) {
+    case 'build':
+      return needsEarthwork ? earthworkWorkRefusal(person, site) === null :
+        site.materialsReady || site.wants(person.inventory);
+    case 'haul':
+      return site.wants(person.inventory);
+    case 'dig':
+    case 'pile':
+      if (!site.earth) return false;
+      // A completed storage-pit excavation hands off to ordinary building.
+      return needsEarthwork ? earthworkWorkRefusal(person, site) === null :
+        site.materialsReady || site.wants(person.inventory);
+    case 'gather':
+    case 'gather_for_site': {
+      const supply = ctx.constructionSupply;
+      const node = person.targetNodeId === null ? undefined : supply?.nodeById(person.targetNodeId);
+      return !!supply && !!node && !node.depleted && site.stillNeeds(node.itemId) > 0 &&
+        canWork(person, node.kind) && !knowsPoisonous(person, node.itemId) &&
+        person.carrying < person.carryCapacity &&
+        person.inventory.count(node.itemId) < itemCapacityFor(person, supply.carry, node.itemId);
+    }
+    default:
+      return false;
+  }
+}
+
+function hasSiteWork(site: Building, members: readonly Person[], ctx: ConstructionContext): boolean {
   return members.some(person => {
     if (!person.alive || person.carriedBy !== null || person.bandId !== site.ownerBandId) return false;
-    if (person.targetBuildingId === site.id && SITE_WORK_ACTIONS.has(person.action)) return true;
+    if (person.targetBuildingId === site.id && SITE_WORK_ACTIONS.has(person.action) &&
+        (person.isPlayer || canContinueNpcSiteWork(person, site, ctx))) return true;
+    // Existing time-bounded interrupted manual orders retain their contract.
     const pending = person.resume;
-    return pending !== null && pending.expiresAt >= tick && pending.buildingId === site.id &&
+    return pending !== null && pending.expiresAt >= ctx.tick && pending.buildingId === site.id &&
       SITE_WORK_ACTIONS.has(pending.action);
   });
 }
@@ -664,7 +702,7 @@ function dropStaleSites(theirs: Building[], ctx: ConstructionContext,
     const dug = site.earth?.reduce((sum, tile) => sum + tile.progress, 0) ?? 0;
     const mark = site.progress + site.delivered.total + dug;
     const seen = siteProgress.get(site.id);
-    if (!seen || seen.mark !== mark || hasSiteWork(site, members, ctx.tick)) {
+    if (!seen || seen.mark !== mark || hasSiteWork(site, members, ctx)) {
       siteProgress.set(site.id, { mark, day: ctx.day });
       continue;
     }
