@@ -20,6 +20,7 @@ import {RNG} from '../core/RNG.ts';
 import {techPower} from '../knowledge/Tech.ts';
 import {Brain, type BrainContext} from '../ai/Brain.ts';
 import type {Person} from '../entities/Person.ts';
+import type {Building} from '../entities/Building.ts';
 
 type Variant = 'placid-fed' | 'laden-fed' | 'no-technique' | 'no-food';
 
@@ -37,6 +38,22 @@ function trial(variant: Variant) {
   const members = sim.livingPeople();
   assert.equal(members.length, 2);
   const [person, bystander] = members as [Person, Person];
+  // No founding camp in the scene: a laden person would otherwise unload
+  // berries into its store over a long fixture, hiding the feeding debit.
+  const internal = sim as unknown as {
+    removeAnimal(a: Simulation['animals'][number], counter: string): void;
+    removeBuilding(b: Building): void;
+    removeTree(t: Simulation['trees'][number]): void;
+    removePile(p: Simulation['piles'][number]): void;
+    rebuildHashes(): void;
+  };
+  for (const a of [...sim.animals]) internal.removeAnimal(a, 'lab_fixture_removed_transport_animal');
+  for (const b of [...sim.buildings]) internal.removeBuilding(b);
+  for (const t of [...sim.trees]) internal.removeTree(t);
+  for (const p of [...sim.piles]) internal.removePile(p);
+  sim.nodes = [];
+  sim.nodesById.clear();
+  internal.rebuildHashes();
 
   for (const p of members) {
     p.age = 25 * p.daysPerYear;
