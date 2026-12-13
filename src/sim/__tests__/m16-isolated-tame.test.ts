@@ -21,7 +21,7 @@ import {techPower} from '../knowledge/Tech.ts';
 import {Brain, type BrainContext} from '../ai/Brain.ts';
 import type {Person} from '../entities/Person.ts';
 
-type Variant = 'placid-fed' | 'no-technique' | 'no-food';
+type Variant = 'placid-fed' | 'laden-fed' | 'no-technique' | 'no-food';
 
 function trial(variant: Variant) {
   const sim = new Simulation({
@@ -67,7 +67,7 @@ function trial(variant: Variant) {
 
   const animal = new Animal('deer', animalSpot[0]!, animalSpot[1]!, 9876, new RNG('m16-tame-t1'), sim.ids);
   animal.temperament = 0;
-  if (variant === 'placid-fed') {
+  if (variant === 'placid-fed' || variant === 'laden-fed') {
     animal.fedBy.add(person.id);
     animal.meals = 1;
   }
@@ -78,8 +78,10 @@ function trial(variant: Variant) {
   if (variant !== 'no-technique') person.knownTech.add('taming');
   assert.equal(techPower(person, 'taming') > 0, variant !== 'no-technique');
   person.skills.hunt = 90;
-  if (variant === 'placid-fed') person.inventory.add('berries', 30);
-  if (variant === 'no-technique') person.inventory.add('berries', 30);
+  // 8 berries: spare nutrition over the giving reserve, pack not full.
+  // 30 berries: carrying 30 >= capacity 10, so the person is laden.
+  if (variant === 'placid-fed' || variant === 'no-technique') person.inventory.add('berries', 8);
+  if (variant === 'laden-fed') person.inventory.add('berries', 30);
   // The bystander can neither tame (no technique) nor offer food.
   const farTile = sim.world.findWalkableNear(Math.max(2, px - 12), py);
   if (farTile) {
@@ -133,6 +135,15 @@ describe('M16 T1 taming a supplied wild animal', () => {
     // One meal was prepared before the loop; every further meal debits one berry.
     expect(r.person.inventory.count('berries')).toBe(r.foodBefore - (r.animal.meals - 1));
     expect(r.animal.fedBy.has(r.person.id)).toBe(true);
+  });
+
+  it('a laden person can still feed a supplied animal from their pack', () => {
+    const r = trial('laden-fed');
+    expect(r.person.isLaden).toBe(true);
+    expect(r.tameTicks).toBeGreaterThan(0);
+    expect(r.animal.meals).toBeGreaterThanOrEqual(4);
+    expect(r.animal.tamedBy).toBe(r.person.id);
+    expect(r.person.inventory.count('berries')).toBe(r.foodBefore - (r.animal.meals - 1));
   });
 
   it('without the technique no meal is offered', () => {
