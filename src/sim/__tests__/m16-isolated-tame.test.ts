@@ -78,9 +78,10 @@ function trial(variant: Variant) {
   if (variant !== 'no-technique') person.knownTech.add('taming');
   assert.equal(techPower(person, 'taming') > 0, variant !== 'no-technique');
   person.skills.hunt = 90;
-  // 8 berries: spare nutrition over the giving reserve, pack not full.
+  // 9 berries: spare nutrition over the giving reserve (9*14=126 > 90, and
+  // still > 90 after two meals are fed), pack not full.
   // 30 berries: carrying 30 >= capacity 10, so the person is laden.
-  if (variant === 'placid-fed' || variant === 'no-technique') person.inventory.add('berries', 8);
+  if (variant === 'placid-fed' || variant === 'no-technique') person.inventory.add('berries', 9);
   if (variant === 'laden-fed') person.inventory.add('berries', 30);
   // The bystander can neither tame (no technique) nor offer food.
   const farTile = sim.world.findWalkableNear(Math.max(2, px - 12), py);
@@ -92,6 +93,7 @@ function trial(variant: Variant) {
   sim.animalHash.rebuild(sim.animals);
 
   const foodBefore = person.inventory.count('berries');
+  const ladenBefore = person.isLaden;
   let tameTicks = 0;
   let tameOrdered = false;
   // Observe the choice where it is made: a feeding `doTame` finishes inside
@@ -123,7 +125,7 @@ function trial(variant: Variant) {
   } finally {
     brain.think = think;
   }
-  return {person, animal, foodBefore, tameTicks, tameOrdered};
+  return {person, animal, foodBefore, ladenBefore, tameTicks, tameOrdered};
 }
 
 describe('M16 T1 taming a supplied wild animal', () => {
@@ -140,7 +142,7 @@ describe('M16 T1 taming a supplied wild animal', () => {
 
   it('a laden person can still feed a supplied animal from their pack', () => {
     const r = trial('laden-fed');
-    expect(r.person.isLaden).toBe(true);
+    expect(r.ladenBefore).toBe(true);
     expect(r.tameTicks).toBeGreaterThan(0);
     expect(r.animal.meals).toBeGreaterThanOrEqual(4);
     expect(r.animal.tamedBy).toBe(r.person.id);
