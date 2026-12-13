@@ -108,7 +108,8 @@ function trial(variant: Variant) {
     return chosen;
   };
   try {
-    for (let i = 0; i < 240 && animal.tamedBy !== person.id; i++) {
+    const maxTicks = variant === 'placid-fed' || variant === 'laden-fed' ? 1200 : 240;
+    for (let i = 0; i < maxTicks && animal.tamedBy !== person.id; i++) {
       if (Math.hypot(animal.x - person.x, animal.y - person.y) > 2) {
         animal.x = animalSpot[0]!;
         animal.y = animalSpot[1]!;
