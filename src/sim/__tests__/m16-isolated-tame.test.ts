@@ -163,7 +163,11 @@ describe('M16 T1 taming a supplied wild animal', () => {
     expect(r.tameTicks).toBeGreaterThan(0);
     expect(r.animal.meals).toBeGreaterThanOrEqual(4);
     expect(r.animal.tamedBy).toBe(r.person.id);
-    expect(r.person.inventory.count('berries')).toBe(r.foodBefore - (r.animal.meals - 1));
+    expect(r.animal.fedBy.has(r.person.id)).toBe(true);
+    // No exact final berry count here: a laden person legitimately sheds
+    // excess load during a long fixture, so pack contents are not the
+    // feeding evidence — meals and the tamed bond are (exact debit is
+    // asserted in the unladen case above).
   });
 
   it('without the technique no meal is offered', () => {
