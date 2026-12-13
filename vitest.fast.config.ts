@@ -21,6 +21,7 @@ export default defineConfig({
       'src/sim/__tests__/m16-75-physical-stow.test.ts',
       'src/sim/__tests__/m16-full-hands-pantry.test.ts',
       'src/sim/__tests__/m16-isolated-jobs.test.ts',
+      'src/sim/__tests__/m16-isolated-eat-meat.test.ts',
       'src/sim/ai/__tests__/FoodChoice.test.ts',
       'src/sim/__tests__/m16-known-well.test.ts',
       'src/sim/__tests__/m16-explicit-salt-water.test.ts',
