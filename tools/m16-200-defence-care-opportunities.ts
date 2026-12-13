@@ -6,7 +6,7 @@ import { Simulation } from '../src/sim/core/Simulation.ts';
 import { telemetry } from '../src/sim/core/Telemetry.ts';
 import { ActionSystem, pressedByNeed } from '../src/sim/systems/ActionSystem.ts';
 import { SocialSystem } from '../src/sim/social/SocialSystem.ts';
-import { CAUGHT_MEMORY, INTERVENABLE, caughtOffender } from '../src/sim/social/Defence.ts';
+import { INTERVENABLE, caughtOffender } from '../src/sim/social/Defence.ts';
 import { needsTending, poisonGrade } from '../src/sim/entities/Body.ts';
 import { techPower } from '../src/sim/knowledge/Tech.ts';
 import type { Person } from '../src/sim/entities/Person.ts';
