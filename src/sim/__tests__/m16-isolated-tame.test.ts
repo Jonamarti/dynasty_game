@@ -4,7 +4,11 @@
  * knows `taming`, skilled at hunting, with spare food beside a placid wild
  * animal (temperament prepared to 0, so the model's own meal count is
  * 4 at techPower 1) must autonomously choose `tame`, feed the animal meal
- * by meal — food debited per meal — and end with it tamed by them.
+ * by meal — food debited per meal — and end with it tamed by them. The
+ * animal is prepared already fed once by this person (`fedBy` seeded, meals
+ * = 1): the first approach of a never-fed animal is a pursuit problem
+ * (covered by hunt fixtures), and feeding once is what makes an animal
+ * safe to approach at all, as `animal-observations.test.ts` documents.
  * Controls: without the technique, and without spare food, no tame choice
  * is ever made and no meal is offered. The animal is kept within reach by
  * the fixture; pursuit itself is covered by hunt fixtures, not this one. */
@@ -63,6 +67,10 @@ function trial(variant: Variant) {
 
   const animal = new Animal('deer', animalSpot[0]!, animalSpot[1]!, 9876, new RNG('m16-tame-t1'), sim.ids);
   animal.temperament = 0;
+  if (variant === 'placid-fed') {
+    animal.fedBy.add(person.id);
+    animal.meals = 1;
+  }
   sim.animals.push(animal);
   sim.animalsById.set(animal.id, animal);
   sim.animalHash.insert(animal);
@@ -122,7 +130,8 @@ describe('M16 T1 taming a supplied wild animal', () => {
     expect(r.tameOrdered).toBe(false);
     expect(r.animal.meals).toBeGreaterThanOrEqual(4);
     expect(r.animal.tamedBy).toBe(r.person.id);
-    expect(r.person.inventory.count('berries')).toBe(r.foodBefore - r.animal.meals);
+    // One meal was prepared before the loop; every further meal debits one berry.
+    expect(r.person.inventory.count('berries')).toBe(r.foodBefore - (r.animal.meals - 1));
     expect(r.animal.fedBy.has(r.person.id)).toBe(true);
   });
 
