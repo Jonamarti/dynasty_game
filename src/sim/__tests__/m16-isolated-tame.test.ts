@@ -14,6 +14,7 @@ import {Simulation} from '../core/Simulation.ts';
 import {Animal} from '../entities/Animal.ts';
 import {RNG} from '../core/RNG.ts';
 import {techPower} from '../knowledge/Tech.ts';
+import {Brain, type BrainContext} from '../ai/Brain.ts';
 import type {Person} from '../entities/Person.ts';
 
 type Variant = 'placid-fed' | 'no-technique' | 'no-food';
@@ -83,20 +84,33 @@ function trial(variant: Variant) {
   const foodBefore = person.inventory.count('berries');
   let tameTicks = 0;
   let tameOrdered = false;
-  for (let i = 0; i < 240 && animal.tamedBy !== person.id; i++) {
-    if (Math.hypot(animal.x - person.x, animal.y - person.y) > 2) {
-      animal.x = animalSpot[0]!;
-      animal.y = animalSpot[1]!;
-      sim.animalHash.rebuild(sim.animals);
-    }
-    person.needs.hunger = person.needs.thirst = person.needs.fatigue =
-      person.needs.cold = person.needs.company = 0;
-    person.mood.security = 100;
-    sim.step();
-    if (person.action === 'tame' && person.targetAnimalId === animal.id) {
+  // Observe the choice where it is made: a feeding `doTame` finishes inside
+  // the tick it lands, so post-step `action` alone would miss every meal
+  // delivered from arm's reach.
+  const brain = (sim as unknown as {brain: Brain}).brain;
+  const think = brain.think.bind(brain);
+  brain.think = function (p: Person, ctx: BrainContext, allowed?: ReadonlySet<string>) {
+    const chosen = think(p, ctx, allowed);
+    if (p === person && chosen === 'tame' && p.targetAnimalId === animal.id) {
       tameTicks++;
-      if (person.order !== null) tameOrdered = true;
+      if (p.order !== null) tameOrdered = true;
     }
+    return chosen;
+  };
+  try {
+    for (let i = 0; i < 240 && animal.tamedBy !== person.id; i++) {
+      if (Math.hypot(animal.x - person.x, animal.y - person.y) > 2) {
+        animal.x = animalSpot[0]!;
+        animal.y = animalSpot[1]!;
+        sim.animalHash.rebuild(sim.animals);
+      }
+      person.needs.hunger = person.needs.thirst = person.needs.fatigue =
+        person.needs.cold = person.needs.company = 0;
+      person.mood.security = 100;
+      sim.step();
+    }
+  } finally {
+    brain.think = think;
   }
   return {person, animal, foodBefore, tameTicks, tameOrdered};
 }
@@ -104,7 +118,7 @@ function trial(variant: Variant) {
 describe('M16 T1 taming a supplied wild animal', () => {
   it('a skilled person with spare food feeds a placid animal until it is theirs', () => {
     const r = trial('placid-fed');
-    expect(r.tameTicks).toBeGreaterThan(0);
+    expect(r.tameTicks, `tame choices=${r.tameTicks} meals=${r.animal.meals} berriesLeft=${r.person.inventory.count('berries')}`).toBeGreaterThan(0);
     expect(r.tameOrdered).toBe(false);
     expect(r.animal.meals).toBeGreaterThanOrEqual(4);
     expect(r.animal.tamedBy).toBe(r.person.id);
