@@ -14,7 +14,6 @@ import {Simulation} from '../core/Simulation.ts';
 import {DEFAULT_CONFIG} from '../core/Config.ts';
 import {TERRITORY_RADIUS} from '../systems/BandTerritory.ts';
 import {telemetry} from '../core/Telemetry.ts';
-import type {Person} from '../entities/Person.ts';
 
 const BASE = 12;
 const SEEDS = ['m16-hills-t1', 'm16-hills-t1-b', 'm16-hills-t1-c', 'm16-hills-t1-d'] as const;
