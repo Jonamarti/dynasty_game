@@ -39,7 +39,7 @@ function equalise(p: Person): void {
 }
 
 const BASE_CONFIG = {
-  world: {width: 64, height: 64, predators: 0, gameHerds: 0, edgeReserve: 0, edgeEntryChance: 0,
+  world: {width: 64, height: 64, heightSight: 0, predators: 0, gameHerds: 0, edgeReserve: 0, edgeEntryChance: 0,
     wildGrainPatches: 0, berryBushes: 0, flintOutcrops: 12, deadwood: 0, reedBeds: 0, clayBanks: 0,
     fishingSpots: 0, treeDensity: 0, regrowthRate: 0},
   needs: {hungerRate: 0, thirstRate: 0, fatigueRate: 0, circadianAmplitude: 0,
@@ -50,7 +50,7 @@ const BASE_CONFIG = {
 describe('M16 T1 job bias', () => {
   it('a forager scores gather at JOB_BIAS_UP times an identical jobless peer', () => {
     const sim = new Simulation({seed: 'm16-jobs-t1', ...BASE_CONFIG,
-      heightSight: 0, light: {...DEFAULT_CONFIG.light, enabled: false},
+      light: {...DEFAULT_CONFIG.light, enabled: false},
       population: {bands: 1, peoplePerBand: 2, conceptionChance: 0}});
     const members = sim.livingPeople();
     assert.equal(members.length, 2);
