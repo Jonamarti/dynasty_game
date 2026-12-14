@@ -15,7 +15,6 @@ import {describe, expect, it} from 'vitest';
 import {Simulation} from '../core/Simulation.ts';
 import {DEFAULT_CONFIG} from '../core/Config.ts';
 import {PROTOTYPE_AT, type Idea} from '../knowledge/Synthesis.ts';
-import type {Person} from '../entities/Person.ts';
 
 type Variant = 'build-and-prove' | 'below-threshold' | 'missing-materials';
 
