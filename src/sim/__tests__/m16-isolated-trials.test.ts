@@ -15,6 +15,7 @@ import {describe, expect, it} from 'vitest';
 import {Simulation} from '../core/Simulation.ts';
 import {DEFAULT_CONFIG} from '../core/Config.ts';
 import {PROTOTYPE_AT, type Idea} from '../knowledge/Synthesis.ts';
+import type {Person} from '../entities/Person.ts';
 
 type Variant = 'build-and-prove' | 'below-threshold' | 'missing-materials';
 
@@ -24,15 +25,16 @@ function trial(variant: Variant) {
     world: {width: 64, height: 64, predators: 0, gameHerds: 0, edgeReserve: 0, edgeEntryChance: 0,
       wildGrainPatches: 0, berryBushes: 0, flintOutcrops: 0, deadwood: 0, reedBeds: 0, clayBanks: 0,
       fishingSpots: 0, treeDensity: 0, regrowthRate: 0},
-    population: {bands: 1, peoplePerBand: 1, conceptionChance: 0, startingTech: []},
+    population: {bands: 1, peoplePerBand: 2, conceptionChance: 0, startingTech: []},
     needs: {hungerRate: 0, thirstRate: 0, fatigueRate: 0, circadianAmplitude: 0,
       coldRate: 0, companyRate: 0, spoilRate: 0},
     knowledge: {...DEFAULT_CONFIG.knowledge, trialChance: 1},
     motivation: {nightSleep: false},
   });
   const members = sim.livingPeople();
-  assert.equal(members.length, 1);
-  const person = members[0]!;
+  assert.equal(members.length, 2);
+  const [person, bystander] = members as [Person, Person];
+  const farTile = sim.world.findWalkableNear(2, 2) ?? {x: person.x, y: person.y};
   person.age = 30 * person.daysPerYear;
   person.pregnant = false;
   person.forgetPlans();
@@ -55,6 +57,17 @@ function trial(variant: Variant) {
   person.skills.knap = 100;
   person.traits.intelligence = 1;
   assert(person.alive && !person.isChild && !person.isPlayer && person.order === null);
+  // The second founder is scenery: no ideas, no materials, kept far away.
+  bystander.age = 25 * bystander.daysPerYear;
+  bystander.forgetPlans();
+  bystander.clearTarget();
+  bystander.ideas = [];
+  bystander.knownTech.clear();
+  for (const [id, count] of bystander.inventory.entries()) bystander.inventory.remove(id, count);
+  bystander.needs.hunger = bystander.needs.thirst = bystander.needs.fatigue =
+    bystander.needs.cold = bystander.needs.company = 0;
+  bystander.x = farTile.x;
+  bystander.y = farTile.y;
 
   const idea: Idea = {
     tech: 'hafting', stage: 'researching',
@@ -80,6 +93,10 @@ function trial(variant: Variant) {
     person.mood.security = 100;
     person.mood.purpose = 0;
     person.curiosityDays = 0;
+    if (Math.hypot(bystander.x - person.x, bystander.y - person.y) < 20) {
+      bystander.x = farTile.x;
+      bystander.y = farTile.y;
+    }
     sim.step();
     if (person.action === 'prototype') {
       prototypeTicks++;
