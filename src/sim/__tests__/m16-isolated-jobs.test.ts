@@ -30,6 +30,8 @@ function equalise(p: Person): void {
   p.health = 100;
   p.needs.hunger = p.needs.thirst = p.needs.fatigue = p.needs.cold = p.needs.company = 0;
   p.mood.security = 100;
+  p.mood.purpose = 0;
+  p.curiosityDays = 0;
   for (const trait of TRAITS) p.traits[trait] = 0.5;
   for (const skill of SKILLS) p.skills[skill] = 50;
   assert(!p.isChild && !p.isPlayer && p.order === null);
