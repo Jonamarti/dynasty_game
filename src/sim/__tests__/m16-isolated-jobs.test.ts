@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import {describe, expect, it} from 'vitest';
 import {Simulation} from '../core/Simulation.ts';
-import {TRAITS, type Person} from '../entities/Person.ts';
+import {SKILLS, TRAITS, type Person} from '../entities/Person.ts';
 import {lastScores} from '../ai/Brain.ts';
 
 function equalise(p: Person): void {
@@ -31,6 +31,7 @@ function equalise(p: Person): void {
   p.needs.hunger = p.needs.thirst = p.needs.fatigue = p.needs.cold = p.needs.company = 0;
   p.mood.security = 100;
   for (const trait of TRAITS) p.traits[trait] = 0.5;
+  for (const skill of SKILLS) p.skills[skill] = 50;
   assert(!p.isChild && !p.isPlayer && p.order === null);
 }
 
@@ -90,8 +91,14 @@ describe('M16 T1 job bias', () => {
         p.mood.security = 100;
       }
       sim.step();
-      holderScore ??= lastScores.get(holder.id)?.find(s => s.id === 'gather')?.score ?? null;
-      peerScore ??= lastScores.get(peer.id)?.find(s => s.id === 'gather')?.score ?? null;
+      // Same-tick captures only: scores from different ticks are not the
+      // controlled comparison this ratio claims to be.
+      const h = lastScores.get(holder.id)?.find(s => s.id === 'gather')?.score ?? null;
+      const pScore = lastScores.get(peer.id)?.find(s => s.id === 'gather')?.score ?? null;
+      if (h !== null && pScore !== null) {
+        holderScore = h;
+        peerScore = pScore;
+      }
     }
     assert(holderScore !== null && peerScore !== null && peerScore > 0,
       'both identical people were offered gather');
