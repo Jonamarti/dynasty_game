@@ -13,6 +13,7 @@ import {describe, expect, it} from 'vitest';
 import {Simulation} from '../core/Simulation.ts';
 import {SKILLS, TRAITS, type Person} from '../entities/Person.ts';
 import {lastScores} from '../ai/Brain.ts';
+import {DEFAULT_CONFIG} from '../core/Config.ts';
 
 function equalise(p: Person): void {
   p.age = 25 * p.daysPerYear;
@@ -49,6 +50,7 @@ const BASE_CONFIG = {
 describe('M16 T1 job bias', () => {
   it('a forager scores gather at JOB_BIAS_UP times an identical jobless peer', () => {
     const sim = new Simulation({seed: 'm16-jobs-t1', ...BASE_CONFIG,
+      heightSight: 0, light: {...DEFAULT_CONFIG.light, enabled: false},
       population: {bands: 1, peoplePerBand: 2, conceptionChance: 0}});
     const members = sim.livingPeople();
     assert.equal(members.length, 2);
@@ -91,6 +93,8 @@ describe('M16 T1 job bias', () => {
       for (const p of members) {
         p.needs.hunger = p.needs.thirst = p.needs.fatigue = p.needs.cold = p.needs.company = 0;
         p.mood.security = 100;
+        p.mood.purpose = 0;
+        p.curiosityDays = 0;
       }
       sim.step();
       // Same-tick captures only: scores from different ticks are not the
