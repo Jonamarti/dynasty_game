@@ -51,7 +51,8 @@ describe('bone/sinew pickup telemetry', () => {
 
   it('a pickup that moves nothing counts nothing', () => {
     const {sim, person, pile} = scene();
-    sim.takeFromPile(person, pile);
+    // Empty only the bone stack; the pile survives with its sinew.
+    expect(sim.takeFromPile(person, pile, 'bone', 3)).toBe(3);
     const before = telemetry.snapshot();
     expect(sim.takeFromPile(person, pile, 'bone', 1)).toBe(0);
     expect(telemetry.snapshot()).toEqual(before);
