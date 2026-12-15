@@ -1,3 +1,7 @@
+## 2026-12-15 — 0.16.65-alpha — M16 #204 — standalone hunting ammo fallback (candidate)
+
+- Isolate only the previously tested fallback for an unordered NPC whose preferred carried weapon cannot fire. Retain the exact 24 prepared cases and three production blobs from #206; register the fixture in fast. Loaded weapons, manual/player refusal, normal spear/bare hunting, absence of prey and urgent thirst controls remain. No bone retrieval motive, no carcass remainder changes, no scoring, RNG, baseline or gate edits. Original red/green lab 48606382867; combined #206 head 891e983d full CI 49606687452 passed 3091 tests and R13 but four additional blocking rows remain. Validate this independent candidate against current master and do not infer that the bone recovery regressions are solved.
+
 ## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
 
 - Isolate the verified physical bone/sinew extraction correction from the autonomous hunting and retrieval changes in #206. Exact red 48887603827, green 48888513647, standalone 48891249081 on 040a8f68: 18/18, unchanged three R13 pins and identical ten inherited blocking/five paused rows. Preserve exact code and test blobs; no experimental workflow, yields, decision weights, gate or reference changes. Full PR validation pending; see docs/qa/m16-204-butcher-capacity-evidence.md. Reconcile #206 after integration.

@@ -381,10 +381,12 @@ export function equipFor(
   action: ToolAction,
   config: CarryConfig,
   dropAt: (x: number, y: number, itemId: string, count: number, garmentUnits?: readonly GarmentUnit[]) => void,
+  /** A caller-resolved hunt fallback; null means bare hands, undefined keeps ordinary tool choice. */
+  desiredOverride?: string | null,
 ): ToolFitResult {
   if (person.armsTaken >= 2) return { changed: false, reason: 'hands_full' };
   cleanEmptyHandSlots(person);
-  const desired = toolForAction(person, action);
+  const desired = desiredOverride === undefined ? toolForAction(person, action) : desiredOverride;
   const desiredHands = desired ? ITEMS[desired]!.hand.hands : 0;
   const targets: ('left' | 'right')[] = [];
   const displaced = new Set<string>();
