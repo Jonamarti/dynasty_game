@@ -1,0 +1,65 @@
+name: M16 201 174 scribes crosscheck (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-201-174-scribes-20261215'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/experiment/m16-201-174-scribes-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: control
+            ref: '516c5084d59418c443ec95ebd2548f103a407a66'
+          - arm: hydration
+            ref: 'acc2c30ab210b690756f7ca8466d0fcf0b4bf27c'
+          - arm: construction
+            ref: '85f206a879ecaab4f79fff83fbc679065703a5cd'
+          - arm: combined
+            ref: '85f206a879ecaab4f79fff83fbc679065703a5cd'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: game
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.arm == 'combined'
+        with:
+          ref: 'acc2c30ab210b690756f7ca8466d0fcf0b4bf27c'
+          path: hydration
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: game/.nvmrc
+      - name: Trace actual known poison meals and choices
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C game rev-parse HEAD)" = '${{ matrix.ref }}'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          if [ '${{ matrix.arm }}' = combined ]; then
+            test "$(git -C hydration rev-parse HEAD)" = 'acc2c30ab210b690756f7ca8466d0fcf0b4bf27c'
+            cp hydration/src/sim/ai/Brain.ts game/src/sim/ai/Brain.ts
+            test "$(git -C game hash-object src/sim/ai/Brain.ts)" = '3fa107a6a3b660892914d321edacfd687752b536'
+            git -C game diff --stat
+          fi
+          cp lab/tools/m16-201-174-scribes.ts game/tools/
+          (cd game && (npm ci || npm ci --legacy-peer-deps))
+          (cd game && npx --no-install vite-node tools/m16-201-174-scribes.ts -- '${{ matrix.arm }}' "$GITHUB_WORKSPACE/results/scribes.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scribes-${{ matrix.arm }}
+          path: results/
+          if-no-files-found: warn
