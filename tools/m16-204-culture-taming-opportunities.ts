@@ -3,6 +3,10 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {Brain} from '../src/sim/ai/Brain.ts';
+import {Simulation} from '../src/sim/core/Simulation.ts';
+import type {Person} from '../src/sim/entities/Person.ts';
+import {coversShelter,hasRoomFor} from '../src/sim/ai/Occupancy.ts';
+import {drivePressures} from '../src/sim/ai/Drives.ts';
 import {ActionSystem,pressedByNeed} from '../src/sim/systems/ActionSystem.ts';
 import {techPower} from '../src/sim/knowledge/Tech.ts';
 import {ITEMS} from '../src/sim/entities/Item.ts';
@@ -29,11 +33,28 @@ const selected:Record<string,number>={};
 const competing:Record<string,number>={};
 const reasons:Record<string,number>={};
 const sample:unknown[]=[];
+const choiceTrace:unknown[]=[];
+const routeStops:unknown[]=[];
+const shelterCompetition:unknown[]=[];
+const recentFeeder=new Map<number,{tick:number;animal:number}>();
+const followups:unknown[]=[];
+function actor(p:Person){
+ return {id:p.id,action:p.action,animal:p.targetAnimalId,building:p.targetBuildingId,
+  cold:p.needs.cold,hunger:p.needs.hunger,thirst:p.needs.thirst,fatigue:p.needs.fatigue,
+  health:p.health,laden:p.isLaden,commitment:p.commitment?{...p.commitment}:null,x:p.x,y:p.y};
+}
+type StopHook={noteStop(p:Person,action:string,reason:string):void};
+const stopHook=Simulation.prototype as unknown as StopHook;
+const originalStop=stopHook.noteStop;
+stopHook.noteStop=function(p,action,reason){
+ if(action==='tame')routeStops.push({tick:(this as unknown as Simulation).time.tick,reason,before:actor(p)});
+ originalStop.call(this,p,action,reason);
+};
 const transfers:unknown[]=[];
 const animalRoutes:Record<string,{chosen:number;execute:number;approach:number;alarmed:number;laden:number;meals:number;stops:Record<string,number>;minDistance:number|null;lastOwner:number|null;needed:number|null}>={};
 function route(id:number){return animalRoutes[String(id)]??(animalRoutes[String(id)]={chosen:0,execute:0,approach:0,alarmed:0,laden:0,meals:0,stops:{},minDistance:null,lastOwner:null,needed:null});}
 const think=Brain.prototype.think,score=Brain.prototype.score,execute=ActionSystem.prototype.execute;
-let frame:{actor:number;tick:number;offered:boolean;feasible:boolean;best:string|null}|null=null;
+let frame:{actor:number;tick:number;offered:boolean;feasible:boolean;best:string|null;details:unknown}|null=null;
 Brain.prototype.score=function(p,ctx,onResearch){
  const adult=p.alive&&!p.isChild;
  const knows=adult&&techPower(p,'taming')>0;
@@ -62,6 +83,16 @@ Brain.prototype.score=function(p,ctx,onResearch){
   if(raw&&!feasible)inc('offer_without_reconstructed_opportunity');
   frame!.offered=!!raw;frame!.feasible=feasible;
   frame!.best=[...result.scores].sort((a,b)=>b.score-a.score)[0]?.id??null;
+  if(raw||p.action==='tame'||recentFeeder.has(p.id)){
+   const roof=result.found.shelter;
+   frame!.details={before:actor(p),pressures:drivePressures(p,ctx),temperature:ctx.time.temperature,
+    nutrition,spareNutrition:nutrition-p.needs.hunger-90,rawTame:raw?.score??null,
+    target:result.found.strayAnimal?.id??null,
+    targetAlreadyFed:result.found.strayAnimal?.fedBy.has(p.id)??false,
+    shelter:roof?{id:roof.id,kind:roof.def.id,distance:Math.hypot(roof.centerX-p.x,roof.centerY-p.y),
+      cover:coversShelter(roof,p),room:hasRoomFor(roof,p,ctx.peopleHash),quality:roof.def.shelter}:null,
+    scores:result.scores.slice(0,8).map(x=>({id:x.id,score:x.score}))};
+  }
   if((feasible||raw)&&sample.length<40)sample.push({tick:ctx.time.tick,actor:p.id,nutrition,
    hunger:p.needs.hunger,thirst:p.needs.thirst,cold:p.needs.cold,load:p.carrying,
    capacity:p.carryCapacity,animal:nearby?.id??null,distance:nearby?p.distanceTo(nearby):null,
@@ -71,10 +102,17 @@ Brain.prototype.score=function(p,ctx,onResearch){
 };
 Brain.prototype.think=function(p,ctx,allowed){
  const previous=frame;
- const row={actor:p.id,tick:ctx.time.tick,offered:false,feasible:false,best:null as string|null};
+ const row={actor:p.id,tick:ctx.time.tick,offered:false,feasible:false,best:null as string|null,details:null as unknown};
+ const before=actor(p);
  frame=row;
  try{
   const chosen=think.call(this,p,ctx,allowed);
+  const event={tick:ctx.time.tick,chosen,before,after:actor(p),details:row.details};
+  if(before.action==='tame'||chosen==='tame')choiceTrace.push(event);
+  if(row.offered&&chosen==='shelter')shelterCompetition.push(event);
+  const meal=recentFeeder.get(p.id);
+  if(meal&&ctx.time.tick-meal.tick<=240)followups.push({...event,meal});
+  if(meal&&ctx.time.tick-meal.tick>240)recentFeeder.delete(p.id);
   if(row.offered){
    inc('offered_think');
    if(allowed&&!allowed.has('tame'))inc('masked_by_allowed');
@@ -118,20 +156,23 @@ ActionSystem.prototype.execute=function(p,ctx){
  try{execute.call(this,p,ctx);}
  finally{ctx.onStopped=prev;}
  if(animal&&target){target.meals+=animal.meals-old;target.lastOwner=animal.tamedBy;}
+ if(animal&&animal.meals!==old)recentFeeder.set(p.id,{tick:ctx.tick,animal:animal.id});
  if(animal&&animal.meals!==old)transfers.push({tick:ctx.tick,actor:p.id,animal:animal.id,
   mealDelta:animal.meals-old,food,debit:food===null?0:stock-p.inventory.count(food),
   distance,owner:animal.tamedBy,needed:target?.needed??null,mealsAfter:animal.meals});
 };
 let observed:ReturnType<typeof canonical>;
 try{observed=canonical(runScenario(scenario));}
-finally{Brain.prototype.think=think;Brain.prototype.score=score;ActionSystem.prototype.execute=execute;}
+finally{Brain.prototype.think=think;Brain.prototype.score=score;ActionSystem.prototype.execute=execute;stopHook.noteStop=originalStop;}
 assert.equal(stableJson(observed),stableJson(clean),'observer must preserve canonical report');
 const check=observed.checks.find(c=>c.id==='animals-are-tamed');
 assert(check);
 const fed=observed.telemetry.animal_fed??0,tamed=observed.telemetry.animal_tamed??0;
 // Do not fit expected world outcomes; report each actual arm and preserve all checks.
 assert.equal(transfers.reduce<number>((sum,row)=>sum+(row as {mealDelta:number}).mealDelta,0),fed);
-const result={arm,scenario:'culture',parity:true,check,fed,tamed,counts,competing,selected,reasons,animalRoutes,sample,transfers,
+const result={arm,scenario:'culture',parity:true,check,fed,tamed,counts,competing,selected,reasons,animalRoutes,sample,transfers,choiceTrace,routeStops,shelterCompetition,followups,
  limitation:'Opportunity counts are nested scorer observations, not distinct people or proof of reachable routes; first trajectory divergence does not establish causality.'};
 writeFileSync(path,JSON.stringify(result,null,2)+'\n');
-console.log(JSON.stringify({...result,sample:sample.slice(0,6),transfers:transfers.slice(0,8)}));
+console.log(JSON.stringify({...result,sample:sample.slice(0,6),transfers:transfers.slice(0,8),
+ followups:followups.slice(0,30),shelterCompetition:shelterCompetition.slice(0,12),
+ shelterCompetitionCount:shelterCompetition.length,followupCount:followups.length}));

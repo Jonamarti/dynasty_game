@@ -11,16 +11,6 @@ jobs:
     if: github.ref == 'refs/heads/experiment/m16-204-culture-taming-opportunities-20261215'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arm: control
-            ref: '516c5084d59418c443ec95ebd2548f103a407a66'
-          - arm: recovery
-            ref: '8c22f982c877c06afc0603be10e59f8aed15f550'
-          - arm: combined
-            ref: '650d87f149533f7476165167c1e5a45b6fdfb2a9'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,24 +18,24 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref }}
+          ref: '650d87f149533f7476165167c1e5a45b6fdfb2a9'
           path: game
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: game/.nvmrc
-      - name: Observe actual offers, refusals, approach and feeding by animal
+      - name: Observe commitment breaks and competing shelter decisions
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C game rev-parse HEAD)" = '${{ matrix.ref }}'
+          test "$(git -C game rev-parse HEAD)" = '650d87f149533f7476165167c1e5a45b6fdfb2a9'
           mkdir -p "$GITHUB_WORKSPACE/results"
           cp lab/tools/m16-204-culture-taming-opportunities.ts game/tools/
           (cd game && (npm ci || npm ci --legacy-peer-deps))
-          (cd game && npx --no-install vite-node tools/m16-204-culture-taming-opportunities.ts -- '${{ matrix.arm }}' "$GITHUB_WORKSPACE/results/culture.json")
+          (cd game && npx --no-install vite-node tools/m16-204-culture-taming-opportunities.ts -- combined "$GITHUB_WORKSPACE/results/culture.json")
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: culture-taming-${{ matrix.arm }}
+          name: culture-taming-commitment
           path: results/
           if-no-files-found: warn
