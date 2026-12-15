@@ -1,3 +1,7 @@
+## 2026-12-15 — 0.16.65-alpha — M16 #167/#136 — recipient knowledge in direct meals (reconciled candidate)
+
+- Reapply the exact three production patches and eight recipient-feeding cases of #136 (d0ffd6e1) on master abe0fbe6, retaining all newer changes and fast registrations. The recipient may refuse recognised poison in a direct meal, even from an ignorant donor; rescan the donor's normal food choices only when needed and recheck at delivery before debiting stock. Preserve ordinary physical handover, explicit ingestion, ignorance, quantities and scores. The earlier #201/#167 four-arm diagnostic 49017482782 located the two inherited generations toxic meals in give rather than autonomous hydration; this is a distinct mechanism from #174. This candidate does not decide a knowledgeable recipient's own last-resort gamble or general care/hunger risk policy. Exact focused and full CI, R13 and matrix comparisons required; no re-pin or gate changes.
+
 ## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
 
 - Isolate the verified physical bone/sinew extraction correction from the autonomous hunting and retrieval changes in #206. Exact red 48887603827, green 48888513647, standalone 48891249081 on 040a8f68: 18/18, unchanged three R13 pins and identical ten inherited blocking/five paused rows. Preserve exact code and test blobs; no experimental workflow, yields, decision weights, gate or reference changes. Full PR validation pending; see docs/qa/m16-204-butcher-capacity-evidence.md. Reconcile #206 after integration.

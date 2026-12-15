@@ -17,6 +17,8 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **15-12-2026 (#167/#136):** recuperar la reparación independiente de aceptación del destinatario en comidas directas. Las dos ingestas conocidas de generations en el diagnóstico 49017482782 ocurren durante give, no hidratación autónoma; conservar ignorancia, entrega física y consumo explícito. Validar la candidata exacta y la ruta real antes de integrar; mantener separado el riesgo propio de último recurso.
+
 - **11-12-2026 (#204):** separar la corrección física de capacidad de hueso/tendón de #206. Validación independiente 48891249081: 18/18, R13 intacto, ningún bloqueo ni aplazamiento nuevo frente a 040a8f68. Completar CI exacto antes de integrar; reconciliar #206 sin duplicar la prueba ni el cambio físico. Las regresiones de autonomía de #206 y las de #199/#205 siguen abiertas.
 
 - **10-12-2026 (#187):** #193/#194 aprobadas individualmente sobre a0d8466; reconciliación conjunta de las dos correcciones del jugador sobre master e37ace0, versión candidata 0.16.63-alpha. Verificar los quince casos focales, continuidad actual, R13, E2E y comparación exacta de matrices (master ya tiene diez bloqueos de #184). No declarar verde un CI rojo. Las tareas autónomas #190/#192 pasan al seguimiento #200, no fusionarlas como parte de esta reparación.
