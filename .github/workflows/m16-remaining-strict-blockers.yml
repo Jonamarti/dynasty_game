@@ -1,0 +1,45 @@
+name: M16 remaining strict blockers (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-remaining-strict-blockers-20261215'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/experiment/m16-remaining-strict-blockers-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [millers, generations]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '06325488d1a7c399a3cac14ae643cd159f95723c'
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Observe exact master without changing its trajectory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '06325488d1a7c399a3cac14ae643cd159f95723c'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          cp lab/tools/m16-remaining-strict-blockers.ts control/tools/
+          (cd control && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+          (cd control && npx --no-install vite-node tools/m16-remaining-strict-blockers.ts -- "${{ matrix.scenario }}" "$GITHUB_WORKSPACE/results/${{ matrix.scenario }}.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: remaining-strict-blockers-${{ matrix.scenario }}
+          path: results/
+          if-no-files-found: warn
