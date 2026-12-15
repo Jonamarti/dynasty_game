@@ -47,6 +47,25 @@ describe('M16 #167: recognised poison is a contextual hydration gamble', () => {
     expect(scored.scores.some(r => r.id === 'eat')).toBe(false);
   });
 
+  it('does not score an impossible hydration meal when hunger keeps the food target null', () => {
+    // Exact farmers A/B witness: the old scorer offered eat with no item to
+    // consume, despite recognised poison and an available water target.
+    const { person, brain, score } = thirstyActor();
+    const water = vi.spyOn(brain as unknown as { findWater: () => {x:number;y:number} | null }, 'findWater')
+      .mockReturnValue({ x: person.x, y: person.y });
+    try {
+      person.needs.hunger = 39.23;
+      person.needs.thirst = 35.06728756881565;
+      person.knownTech.add('plant_lore');
+      person.inventory.add('toxic_berries', 3);
+      const scored = score();
+      expect(scored.found.water).not.toBeNull();
+      expect(scored.found.foodToEat).toBeNull();
+      expect(scored.scores.some(r => r.id === 'eat')).toBe(false);
+      expect(scored.scores.some(r => r.id === 'drink')).toBe(true);
+    } finally { water.mockRestore(); }
+  });
+
   it('prefers safe berries when known poison has equal hydration and comes first', () => {
     const { person, score } = thirstyActor();
     person.knownTech.add('plant_lore');
