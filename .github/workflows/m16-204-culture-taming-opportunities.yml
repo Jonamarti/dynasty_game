@@ -1,0 +1,49 @@
+name: M16 204 culture taming opportunities (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-204-culture-taming-opportunities-20261215'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-204-culture-taming-opportunities-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'abe0fbe65ad13b78792fa19d5263679212997d67'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd8f0e1e3efb519461d54b114b55f85b936c6c6d2'
+          path: recovery
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Observe exact culture trajectories without changing the engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'abe0fbe65ad13b78792fa19d5263679212997d67'
+          test "$(git -C recovery rev-parse HEAD)" = 'd8f0e1e3efb519461d54b114b55f85b936c6c6d2'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control recovery; do
+            cp lab/tools/m16-204-culture-taming-opportunities.ts "$arm/tools/"
+            (cd "$arm" && (npm ci || npm ci --legacy-peer-deps) && npm run typecheck)
+            (cd "$arm" && npx --no-install vite-node tools/m16-204-culture-taming-opportunities.ts -- "$arm" "$GITHUB_WORKSPACE/results/$arm.json")
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: culture-taming-opportunities
+          path: results/
+          if-no-files-found: warn

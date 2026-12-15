@@ -1,0 +1,127 @@
+/** #204/#216: paired observation of the exact culture trajectory.
+ * No intervention in the simulation. Match the clean canonical report in each arm. */
+import assert from 'node:assert/strict';
+import {writeFileSync} from 'node:fs';
+import {Brain} from '../src/sim/ai/Brain.ts';
+import {ActionSystem,pressedByNeed} from '../src/sim/systems/ActionSystem.ts';
+import {techPower} from '../src/sim/knowledge/Tech.ts';
+import {ITEMS} from '../src/sim/entities/Item.ts';
+import {SCENARIOS,runScenario,markMatrixRun,type Report} from './simcheck.ts';
+import {stableJson} from './checkpoint-fingerprint.ts';
+
+const [arm,path]=process.argv.slice(2).filter(x=>x!=='--');
+assert(arm==='control'||arm==='recovery');
+assert(path);
+const scenario=SCENARIOS.culture!;
+assert.equal(scenario.steps,9000);
+assert.equal(scenario.config.seed,'ochre');
+assert(!scenario.world);
+function canonical(report:Report){
+ const {wallClockMs,stepsPerSecond,checks,...rest}=report;
+ void wallClockMs;void stepsPerSecond;
+ return {...rest,checks:checks.filter(c=>c.id!=='perf-budget')};
+}
+markMatrixRun();
+const clean=canonical(runScenario(scenario));
+const counts:Record<string,number>={};
+const inc=(key:string)=>{counts[key]=(counts[key]??0)+1;};
+const selected:Record<string,number>={};
+const competing:Record<string,number>={};
+const reasons:Record<string,number>={};
+const sample:unknown[]=[];
+const transfers:unknown[]=[];
+const think=Brain.prototype.think,score=Brain.prototype.score,execute=ActionSystem.prototype.execute;
+let frame:{actor:number;tick:number;offered:boolean;feasible:boolean;best:string|null}|null=null;
+Brain.prototype.score=function(p,ctx,onResearch){
+ const adult=p.alive&&!p.isChild;
+ const knows=adult&&techPower(p,'taming')>0;
+ const comfortable=knows&&!pressedByNeed(p,ctx.needs.workLimits);
+ // Use the same food reserve and indexed ranges as Brain's taming section.
+ // A geometric opportunity does not certify a usable path.
+ const nutrition=knows?p.inventory.entries().reduce((sum,[id,n])=>sum+(ITEMS[id]?.nutrition??0)*n,0):0;
+ const spare=comfortable&&nutrition-p.needs.hunger-90>0;
+ const owned=spare&&ctx.animalHash.queryRadius(p.x,p.y,ctx.sightRadius*2).some(a=>a.alive&&a.tamedBy===p.id);
+ const nearby=spare&&!owned?ctx.animalHash.findNearest(p.x,p.y,ctx.sightRadius,
+  a=>a.alive&&a.tamedBy===null&&ctx.world.sameRegion(p.x,p.y,a.x,a.y)):null;
+ const result=score.call(this,p,ctx,onResearch);
+ const raw=result.scores.find(r=>r.id==='tame'&&r.score>0);
+ const feasible=!!nearby;
+ const active=frame?.actor===p.id&&frame.tick===ctx.time.tick;
+ if(active){
+  inc('scored');
+  if(adult)inc('adult');
+  if(knows)inc('knows');
+  if(comfortable)inc('comfortable');
+  if(spare)inc('spare');
+  if(spare&&!owned)inc('no_owned');
+  if(feasible)inc('geometric_opportunity');
+  if(raw)inc('raw_tame_offer');
+  if(feasible&&!raw)inc('opportunity_without_raw_offer');
+  if(raw&&!feasible)inc('offer_without_reconstructed_opportunity');
+  frame!.offered=!!raw;frame!.feasible=feasible;
+  frame!.best=[...result.scores].sort((a,b)=>b.score-a.score)[0]?.id??null;
+  if((feasible||raw)&&sample.length<40)sample.push({tick:ctx.time.tick,actor:p.id,nutrition,
+   hunger:p.needs.hunger,thirst:p.needs.thirst,cold:p.needs.cold,load:p.carrying,
+   capacity:p.carryCapacity,animal:nearby?.id??null,distance:nearby?p.distanceTo(nearby):null,
+   tameScore:raw?.score??null,top:[...result.scores].sort((a,b)=>b.score-a.score).slice(0,5)});
+ }
+ return result;
+};
+Brain.prototype.think=function(p,ctx,allowed){
+ const previous=frame;
+ const row={actor:p.id,tick:ctx.time.tick,offered:false,feasible:false,best:null as string|null};
+ frame=row;
+ try{
+  const chosen=think.call(this,p,ctx,allowed);
+  if(row.offered){
+   inc('offered_think');
+   if(allowed&&!allowed.has('tame'))inc('masked_by_allowed');
+   if(chosen!=='tame'){
+    inc('offered_not_selected');
+    const key=chosen??'none';
+    competing[key]=(competing[key]??0)+1;
+   }
+  }
+  if(chosen==='tame'){
+   inc('selected_tame');
+   selected[String(p.id)]=(selected[String(p.id)]??0)+1;
+  }
+  return chosen;
+ }finally{frame=previous;}
+};
+ActionSystem.prototype.execute=function(p,ctx){
+ if(p.action!=='tame')return execute.call(this,p,ctx);
+ inc('tame_execute_ticks');
+ const animal=p.targetAnimalId===null?null:ctx.animalsById.get(p.targetAnimalId);
+ const old=animal?.meals??0;
+ const food=p.inventory.bestFood();
+ const stock=food===null?0:p.inventory.count(food);
+ const distance=animal?p.distanceTo(animal):null;
+ if(distance!==null&&distance>1.6)inc('approach_ticks');
+ if(animal?.isAlarmed(ctx.tick))inc('alarmed_ticks');
+ const prev=ctx.onStopped;
+ // Forward the original callback exactly once, recording actual reasons.
+ ctx.onStopped=(person,action,reason)=>{
+  if(person===p&&action==='tame')reasons[reason]=(reasons[reason]??0)+1;
+  prev(person,action,reason);
+ };
+ try{execute.call(this,p,ctx);}
+ finally{ctx.onStopped=prev;}
+ if(animal&&animal.meals!==old)transfers.push({tick:ctx.tick,actor:p.id,animal:animal.id,
+  mealDelta:animal.meals-old,food,debit:food===null?0:stock-p.inventory.count(food),
+  distance,owner:animal.tamedBy});
+};
+let observed:ReturnType<typeof canonical>;
+try{observed=canonical(runScenario(scenario));}
+finally{Brain.prototype.think=think;Brain.prototype.score=score;ActionSystem.prototype.execute=execute;}
+assert.equal(stableJson(observed),stableJson(clean),'observer must preserve canonical report');
+const check=observed.checks.find(c=>c.id==='animals-are-tamed');
+assert(check);
+const fed=observed.telemetry.animal_fed??0,tamed=observed.telemetry.animal_tamed??0;
+assert.equal(check.ok,arm==='control','reproduce exact CI outcome');
+if(arm==='recovery')assert.equal(fed,0,'reproduce actual zero-meal row');
+assert.equal(transfers.reduce((sum,row)=>sum+(row as {mealDelta:number}).mealDelta,0),fed);
+const result={arm,scenario:'culture',parity:true,check,fed,tamed,counts,competing,selected,reasons,sample,transfers,
+ limitation:'Opportunity counts are nested scorer observations, not distinct people or proof of reachable routes; first trajectory divergence does not establish causality.'};
+writeFileSync(path,JSON.stringify(result,null,2)+'\n');
+console.log(JSON.stringify({...result,sample:sample.slice(0,6),transfers:transfers.slice(0,8)}));
