@@ -10,6 +10,7 @@ import {drivePressures} from '../src/sim/ai/Drives.ts';
 import {ActionSystem,pressedByNeed} from '../src/sim/systems/ActionSystem.ts';
 import {techPower} from '../src/sim/knowledge/Tech.ts';
 import {ITEMS} from '../src/sim/entities/Item.ts';
+import {hydrationOf,knowsPoisonous} from '../src/sim/core/Macros.ts';
 import {SCENARIOS,runScenario,markMatrixRun,type Report} from './simcheck.ts';
 import {stableJson} from './checkpoint-fingerprint.ts';
 
@@ -36,6 +37,12 @@ const sample:unknown[]=[];
 const choiceTrace:unknown[]=[];
 const routeStops:unknown[]=[];
 const shelterCompetition:unknown[]=[];
+// Join a real winning shelter decision to the first actual executor call,
+// without guessing arrival from centre distance or treating idle as refusal.
+const pendingShelter=new Map<number,{tick:number;building:number|null;details:unknown}>();
+const shelterExecutions:unknown[]=[];
+const shelterCounts:Record<string,number>={};
+const shelterInc=(key:string)=>{shelterCounts[key]=(shelterCounts[key]??0)+1;};
 const recentFeeder=new Map<number,{tick:number;animal:number}>();
 const followups:unknown[]=[];
 function actor(p:Person){
@@ -85,12 +92,19 @@ Brain.prototype.score=function(p,ctx,onResearch){
   frame!.best=[...result.scores].sort((a,b)=>b.score-a.score)[0]?.id??null;
   if(raw||p.action==='tame'||recentFeeder.has(p.id)){
    const roof=result.found.shelter;
+   const food=result.found.foodToEat;
    frame!.details={before:actor(p),pressures:drivePressures(p,ctx),temperature:ctx.time.temperature,
     nutrition,spareNutrition:nutrition-p.needs.hunger-90,rawTame:raw?.score??null,
     target:result.found.strayAnimal?.id??null,
     targetAlreadyFed:result.found.strayAnimal?.fedBy.has(p.id)??false,
+    intake:{water:result.found.water,drinkOffered:result.scores.some(r=>r.id==='drink'&&r.score>0),
+      food,foodCount:food===null?0:p.inventory.count(food),
+      foodHydration:food===null?0:hydrationOf(food,ctx.world.waterKind!==undefined),
+      foodKnownPoison:food===null?false:knowsPoisonous(p,food),
+      eatOffered:result.scores.some(r=>r.id==='eat'&&r.score>0)},
     shelter:roof?{id:roof.id,kind:roof.def.id,distance:Math.hypot(roof.centerX-p.x,roof.centerY-p.y),
-      cover:coversShelter(roof,p),room:hasRoomFor(roof,p,ctx.peopleHash),quality:roof.def.shelter}:null,
+      cover:coversShelter(roof,p),contains:roof.contains(p.x,p.y),roofed:!!roof.def.roofed,
+      interior:!!roof.def.interior,room:hasRoomFor(roof,p,ctx.peopleHash),quality:roof.def.shelter}:null,
     scores:result.scores.slice(0,8).map(x=>({id:x.id,score:x.score}))};
   }
   if((feasible||raw)&&sample.length<40)sample.push({tick:ctx.time.tick,actor:p.id,nutrition,
@@ -109,7 +123,11 @@ Brain.prototype.think=function(p,ctx,allowed){
   const chosen=think.call(this,p,ctx,allowed);
   const event={tick:ctx.time.tick,chosen,before,after:actor(p),details:row.details};
   if(before.action==='tame'||chosen==='tame')choiceTrace.push(event);
-  if(row.offered&&chosen==='shelter')shelterCompetition.push(event);
+  if(row.offered&&chosen==='shelter'){
+   shelterCompetition.push(event);
+   if(pendingShelter.has(p.id))shelterInc('superseded_before_execute');
+   pendingShelter.set(p.id,{tick:ctx.time.tick,building:p.targetBuildingId,details:row.details});
+  }else if(pendingShelter.delete(p.id))shelterInc('other_choice_before_execute');
   const meal=recentFeeder.get(p.id);
   if(meal&&ctx.time.tick-meal.tick<=240)followups.push({...event,meal});
   if(meal&&ctx.time.tick-meal.tick>240)recentFeeder.delete(p.id);
@@ -131,6 +149,43 @@ Brain.prototype.think=function(p,ctx,allowed){
  }finally{frame=previous;}
 };
 ActionSystem.prototype.execute=function(p,ctx){
+ const pending=pendingShelter.get(p.id);
+ if(pending&&p.action==='shelter'&&p.targetBuildingId===pending.building){
+  pendingShelter.delete(p.id);
+  const roof=p.targetBuildingId===null?null:ctx.buildingsById.get(p.targetBuildingId);
+  const before=actor(p);
+  const contains=roof?.contains(p.x,p.y)??false;
+  const coverBefore=roof?coversShelter(roof,p):false;
+  const room=roof?hasRoomFor(roof,p,ctx.peopleHash):false;
+  const flags={contains,coverBefore,room,roofed:!!roof?.def.roofed,interior:!!roof?.def.interior,
+   thirstExit:p.needs.thirst>45,hungerExit:p.needs.hunger>55,warmExit:p.needs.cold<8};
+  const stops:string[]=[];
+  const prev=ctx.onStopped;
+  ctx.onStopped=(person,action,reason)=>{
+   if(person===p&&action==='shelter')stops.push(reason);
+   prev(person,action,reason);
+  };
+  try{execute.call(this,p,ctx);}
+  finally{ctx.onStopped=prev;}
+  const after=actor(p);
+  const moved=before.x!==after.x||before.y!==after.y;
+  const coverAfter=roof?coversShelter(roof,p):false;
+  const immediateIdle=after.action==='idle';
+  shelterInc('matched');
+  if(ctx.tick===pending.tick)shelterInc('same_tick');
+  if(immediateIdle)shelterInc('idle_after_first_execute');
+  if(moved)shelterInc('moved');
+  if(stops.length)shelterInc('explicit_stop');
+  if(contains&&room&&!flags.roofed&&flags.interior&&!coverBefore&&!coverAfter&&!moved&&immediateIdle
+    &&(flags.thirstExit||flags.hungerExit)&&stops.length===0)
+   shelterInc('uncovered_footprint_intake_exit');
+  shelterExecutions.push({tick:ctx.tick,decisionTick:pending.tick,actor:p.id,building:pending.building,
+   before,after,flags,coverAfter,moved,immediateIdle,stops,decision:pending.details});
+  return;
+ }
+ if(pending&&p.action!=='shelter'){
+  pendingShelter.delete(p.id);shelterInc('not_shelter_at_execute');
+ }
  if(p.action!=='tame')return execute.call(this,p,ctx);
  inc('tame_execute_ticks');
  const animal=p.targetAnimalId===null?null:ctx.animalsById.get(p.targetAnimalId);
@@ -171,8 +226,10 @@ const fed=observed.telemetry.animal_fed??0,tamed=observed.telemetry.animal_tamed
 // Do not fit expected world outcomes; report each actual arm and preserve all checks.
 assert.equal(transfers.reduce<number>((sum,row)=>sum+(row as {mealDelta:number}).mealDelta,0),fed);
 const result={arm,scenario:'culture',parity:true,check,fed,tamed,counts,competing,selected,reasons,animalRoutes,sample,transfers,choiceTrace,routeStops,shelterCompetition,followups,
+ shelterExecutions,shelterCounts:{...shelterCounts,pendingAtEnd:pendingShelter.size},
  limitation:'Opportunity counts are nested scorer observations, not distinct people or proof of reachable routes; first trajectory divergence does not establish causality.'};
 writeFileSync(path,JSON.stringify(result,null,2)+'\n');
 console.log(JSON.stringify({...result,sample:sample.slice(0,6),transfers:transfers.slice(0,8),
  followups:followups.slice(0,30),shelterCompetition:shelterCompetition.slice(0,12),
- shelterCompetitionCount:shelterCompetition.length,followupCount:followups.length}));
+ shelterCompetitionCount:shelterCompetition.length,followupCount:followups.length,
+ shelterExecutions:shelterExecutions.slice(0,12),shelterExecutionCount:shelterExecutions.length}));
