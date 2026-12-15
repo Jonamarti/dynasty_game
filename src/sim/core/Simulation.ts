@@ -3178,6 +3178,12 @@ export class Simulation {
         // A carried container counts only after it is fitted into its named
         // slot; the pile is also how the player can reclaim one dropped later.
         equipContainer(person, itemId);
+        // Bone/sinew pickups are counted by item beside the generic total:
+        // the butcher chain's ground remainder reaches a needle this way,
+        // and `harvest_*` alone (direct carry at the kill) cannot see it.
+        if (moved > 0 && (itemId === 'bone' || itemId === 'sinew')) {
+          telemetry.count('picked_up_' + itemId, moved);
+        }
       }
     } else {
       for (const [id, stackCount] of pile.contents.entries()) {
@@ -3188,6 +3194,9 @@ export class Simulation {
         if (room <= 0) continue;
         const taken = pile.contents.transferTo(person.inventory, id, Math.min(stackCount, room));
         equipContainer(person, id);
+        if (taken > 0 && (id === 'bone' || id === 'sinew')) {
+          telemetry.count('picked_up_' + id, taken);
+        }
         moved += taken;
       }
     }
