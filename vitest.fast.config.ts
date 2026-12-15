@@ -30,6 +30,8 @@ export default defineConfig({
       'src/sim/__tests__/m16-isolated-teach.test.ts',
       'src/sim/ai/__tests__/FoodChoice.test.ts',
       'src/sim/__tests__/m16-known-well.test.ts',
+      'src/sim/__tests__/m16-shelter-interior-arrival.test.ts',
+      'src/sim/__tests__/m16-shelter-real-route.test.ts',
       'src/sim/__tests__/m16-explicit-salt-water.test.ts',
       'src/sim/__tests__/profile-stats.test.ts',
       'src/sim/__tests__/baseline-diff.test.ts',
