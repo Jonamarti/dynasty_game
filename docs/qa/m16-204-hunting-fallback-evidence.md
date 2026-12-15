@@ -1,0 +1,11 @@
+# M16 #204 — Standalone hunting ammunition fallback evidence
+
+## Hunting ammunition feasibility (2026-12-10)
+
+- Exact paired pilot [48606382867](https://github.com/Jonamarti/dynasty_game/actions/runs/48606382867), artifact 16435155156, control fa6d9d9f and candidate 38b7f5d5: 24 tests per arm, 96 engine replays total. Six original failures on the explicit missing-ammo refusal assertion; all 18 other/control cases passed. Candidate 24/24. Across the six unloaded-bow arms (with or without a carried spear), 984 refusals became zero and all six prepared opportunities killed the quarry. Armed fallback hits used the fitted spear, bare fallback used no weapon, no arrow debits; loaded-bow, ordinary bare/spear, no-prey, thirst and explicit-order controls held. All observed/clean checkpoint and telemetry pairs matched.
+- Scope only the previously selected unloaded carried weapon on unordered non-player hunts, using existing weapon choice and equipment rules; do not extend to new ammunition procurement or adjust risk/hit scores. Manual orders and player-controlled hunting retain the refusal. No global performance/survival inference, no claim of general long-distance hunting success. Broader sling/atlatl and mid-hunt equipment/ammo changes merit additional controls.
+- Promote the exact successful code and test assertions, remove diagnostic log output only. Full exact-head CI and R13 verification still required; no re-pin. #203 physical meat conservation is independent and its old autonomous empty-bow negative premise must be explicitly reconciled if both fixes are integrated.
+
+## Standalone candidate (2026-12-15)
+
+- Source #206 head `891e983d`, exact four blobs (ActionSystem, ToolEquipment, Tech and 24-case hunting fixture) copied to master `d417580f` after #221; no Brain change and no bone-recovery tests or motive. The combined candidate had 3091 passing tests, E2E and R13 green, but four added blocking rows and one paused transition. The previously observed first divergences in hunters and culture were associated with bone retrieval, not proof that the fallback independently preserves the matrix. Verify exact standalone CI. Keep #206 as the pending recovery candidate until this independently integrates.

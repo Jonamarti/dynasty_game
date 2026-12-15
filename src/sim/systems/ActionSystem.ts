@@ -1580,12 +1580,13 @@ export class ActionSystem {
    */
   private prepareTool(
     person: Person, action: ToolAction, ctx: ActionContext, answers?: LethalNeed,
+    desiredOverride?: string | null,
   ): boolean {
     if (!ctx.carry.autoEquipTools) return false;
     const changing = person.toolChangeAction === action && person.toolChangeTicks > 0;
     // Arms and possession can change during setup (a carried baby, a transfer).
     // Recheck the fit rather than finishing a two-handed change with one arm.
-    const fit = fitToolForAction(person, action, ctx.carry, ctx.dropAt);
+    const fit = fitToolForAction(person, action, ctx.carry, ctx.dropAt, desiredOverride);
     if (fit.reason) {
       this.abandon(person, fit.reason, ctx);
       return true;
@@ -3459,12 +3460,20 @@ export class ActionSystem {
     // multi-tick setup before the bow is fitted.
     const carriedWeapon = weaponItemOf(person, true, false, 2, animal.species);
     const carriedAmmo = weaponAmmoItem(carriedWeapon);
-    if (carriedAmmo !== null && !person.inventory.has(carriedAmmo)) {
+    const missingAmmo = carriedAmmo !== null && !person.inventory.has(carriedAmmo);
+    // Keep the explicit order/player refusal intact. An unordered NPC is
+    // choosing a hunt, not commanding a particular weapon: an unloaded bow
+    // must not prevent an otherwise viable spear or ordinary bare hunt.
+    const fallback = missingAmmo && !person.isPlayer && person.order === null;
+    if (missingAmmo && !fallback) {
       this.abandon(person, 'projectile_ammo_missing', ctx);
       return;
     }
+    const fallbackTool = fallback
+      ? weaponItemOf(person, true, false, person.armsTaken === 0 ? 2 : 1, animal.species, true)
+      : undefined;
 
-    if (this.prepareTool(person, 'hunt', ctx, 'hunger')) return;
+    if (this.prepareTool(person, 'hunt', ctx, 'hunger', fallbackTool)) return;
 
     const distance = person.distanceTo(animal);
     if (distance > PURSUIT_LIMIT * 2) {
@@ -3504,8 +3513,8 @@ export class ActionSystem {
     // to win brawls. The atlatl arriving in this pass is a weapon whose *whole
     // point* is the throw, so leaving it would have shipped a third node with a
     // decorative stat.
-    const weapon = weaponOf(person, true, ctx.carry.autoEquipTools, animal.species);
-    const weaponItem = weaponItemOf(person, true, ctx.carry.autoEquipTools, 2, animal.species);
+    const weapon = weaponOf(person, true, ctx.carry.autoEquipTools, animal.species, fallback);
+    const weaponItem = weaponItemOf(person, true, ctx.carry.autoEquipTools, 2, animal.species, fallback);
     if (distance > REACH + (weapon?.reach ?? 0)) {
       person.targetX = animal.x;
       person.targetY = animal.y;
