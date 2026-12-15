@@ -14,7 +14,6 @@ import { pickGaussianTile } from '../world/GaussianPlacement.ts';
  *     reads this; this never reaches back. That is what lets the headless
  *     harness run exactly the code the browser runs.
  */
-import { trustEachOther } from '../social/Factions.ts';
 import { PLACE_CELL_SIZE } from '../social/PlaceMemory.ts';
 import { advanceGrass, grassBuried, CUT_ABOVE } from './Grass.ts';
 import { canDigBankMud, DIG_TO, PILE_TO, digTool, digToolFailure, earthworkWorkRefusal } from './Earth.ts';
@@ -28,6 +27,7 @@ import { SpatialHash } from './SpatialHash.ts';
 import { telemetry } from './Telemetry.ts';
 import { BODY_PARTS, partWord, poisonDaily, wound, woundsDaily } from '../entities/Body.ts';
 import { makeConfig, type SimConfig, type DeepPartial } from './Config.ts';
+import { actionEnabled, requireFullWorldProfile } from './SimulationModules.ts';
 import { ADULT_YEARS, Person } from '../entities/Person.ts';
 import { IdSpace, type IdSpaceSnapshot } from './IdSpace.ts';
 import { ITEMS, Inventory, type GarmentUnit } from '../entities/Item.ts';
@@ -68,10 +68,9 @@ import { WorldKnowledge } from '../social/WorldKnowledge.ts';
 import { SocialSystem } from '../social/SocialSystem.ts';
 import { DEFAULT_NORMS, VARIABLE_NORMS, DEED_WEIGHT, type Norms, type EventType } from '../social/Events.ts';
 import { STRANGER_REGARD_MEAN, STRANGER_REGARD_SPREAD } from '../social/Restraint.ts';
-import { pruneDebts, debtTo, offerFor, OFFER_AT_LEAST, DEBT_DAYS } from '../social/Amends.ts';
-import {
-  judgeOwn, answerDemand, DISMISSED_GRUDGE, SHAME_RENOWN, REFUSED_STANDING, type Case, judgesByLaw, verdictGrudge,
-} from '../social/Justice.ts';
+import { pruneDebts, DEBT_DAYS } from '../social/Amends.ts';
+import type { Case } from '../social/Justice.ts';
+import { hearBandComplaint, putBandCaseToEnvoy, maintainBandDockets, pendingBandVerdictFor, resolveBandVerdict, type JusticeContext } from '../social/JusticeProcedures.ts';
 import {
   Building, BUILDINGS, isTrap, isHerd, isStructure, isStationFor, type BuildingDef,
 } from '../entities/Building.ts';
@@ -103,6 +102,7 @@ import { wearWornGarments } from '../systems/GarmentSystem.ts';
 import { linkFamily } from '../social/SocialSystem.ts';
 import { BandSystem, TERRITORY_RADIUS } from '../systems/BandSystem.ts';
 import { foundBand, type FoundingContext } from '../systems/Founding.ts';
+import { IslandFoundingGround } from '../world/IslandFoundingGround.ts';
 import { KnowledgeSystem, countHolders } from '../systems/KnowledgeSystem.ts';
 import { ORDER_REFUSED, type Notice } from '../knowledge/Synthesis.ts';
 import {
@@ -124,13 +124,16 @@ import { handsEmptyForSwimming, swimRefusal, swimRouteRefusal, swimRefusalText }
 import { claimTransportAnimal, refreshTransportLease, transportOf, releaseTransportAnimal } from './TransportAnimals.ts';
 import { sightIntruders, SIGHTING_EVERY, type Sightings, type Territory } from '../social/Fear.ts';
 import { MAP_CELL } from '../social/BandMaps.ts';
-import { feastVenue, isLarder } from '../social/Feast.ts';
+import { feastVenue } from '../social/Feast.ts';
+import { declareBandStance, submitBandTribute, breakBandPeace, type DiplomaticContext } from '../social/DiplomaticProcedures.ts';
+import { setBandTaxRate, selectTributeStore } from '../systems/BandPoliticalDues.ts';
 import {
-  SERF_REVOLT_QUORUM, serfRefuses,
-  PEACE_BROKEN_REGARD, PEACE_BROKEN_STANDING, TAX_RATES, acceptsPeace, civilisationLacks, governs, keepsAccounts,
+  serfRefuses,
+  civilisationLacks,
   templeOf,
 } from '../social/Polity.ts';
 import { CAPTIVE_ADOPTION_DAYS, CAPTIVE_DAILY_MOOD_LOSS, isCaptive } from '../social/Captivity.ts';
+import { assignSerfOwnership, settleSerfInstitution } from '../social/SerfInstitution.ts';
 import { fromCheckpointRecord as hydrateCheckpointRecord, toCheckpointRecord, type CheckpointState } from '../persistence/CheckpointRecords.ts';
 import type { ExecutionStreamPath } from '../persistence/ExecutionRecords.ts';
 import { ParkedSimulation, assertExecutionOwner, parkExecutionOwner, registerExecutionOwner,
@@ -735,6 +738,7 @@ export class Simulation {
     }
     this.ids = ids;
     this.config = makeConfig(overrides);
+    if (geographicStart) requireFullWorldProfile(this.config.disabledModules);
     this.geographicStart = geographicStart ?? null;
     const localGeography = geographicStart ? this.makeLocalGeography(geographicStart) : undefined;
     this.localGeography = localGeography ?? null;
@@ -756,7 +760,7 @@ export class Simulation {
     this.movementSystem = new MovementSystem(this.world, moveRng, this.pathfinder,
       this.config.motivation.infantsStill, this.config.carry.sledgeSpeed, this.config.childhood);
     this.social = new SocialSystem(
-      this.relationships, this.normsByBand, this.bandRelations, this.strangerRegardByBand, this.ids);
+      this.relationships, this.normsByBand, this.bandRelations, this.strangerRegardByBand, this.ids, this.config.disabledModules);
     this.bindSocialCallbacks(this.social);
     this.actionRng = this.rng.fork();
     this.lifeRng = this.rng.fork();
@@ -1127,7 +1131,7 @@ export class Simulation {
     const normsByBand = ledgers.normsByBand;
     const strangerRegardByBand = ledgers.strangerRegardByBand;
     const social = new SocialSystem(roster.relationships, normsByBand, roster.bandRelations,
-      strangerRegardByBand, state.ids);
+      strangerRegardByBand, state.ids, state.config.disabledModules);
 
     Object.assign(this, {
       ids: state.ids, config: state.config, rng: stream('simulation.rng'), world, time: execution.time,
@@ -1659,6 +1663,13 @@ export class Simulation {
 
   private spawnPeople(rng: RNG): void {
     const { bands, peoplePerBand } = this.config.population;
+    // The random-island start must not distribute founding families over water.
+    // Geographic starts retain their existing policy (including deliberate dry starts).
+    const islandGround = !this.geographicStart && bands > 0 ? new IslandFoundingGround(this.world) : null;
+    const localRoom = peoplePerBand + ['mud_hut', 'mud_hut', 'storage_pit'].reduce((sum, id) => {
+      const def = BUILDINGS[id]!;
+      return sum + def.width * def.height;
+    }, 0);
 
     for (let b = 0; b < bands; b++) {
       // Camps want fresh water within reach; a band placed in the middle of a rock
@@ -1687,7 +1698,20 @@ export class Simulation {
         }
       }
       home = home ?? this.world.randomWalkable(rng, 200);
+      const proposedHome = home;
+      if (islandGround) home = islandGround.selectCamp(home, minLand, localRoom, waterRadius);
       if (!home) continue;
+
+      // If the original camp merely needs to move off a shore tile to an
+      // adjacent dry tile, the intended settlement has not moved to a new
+      // place. Keep its original layout proposals so a valid starter site
+      // does not acquire a different random retry count (and thereby change
+      // the entire founding family roster). All actual placements are still
+      // checked against the corrected dry anchor. A more distant replacement
+      // needs a genuinely new local layout.
+      const layout = islandGround && proposedHome &&
+        Math.max(Math.abs(proposedHome.x - home.x), Math.abs(proposedHome.y - home.y)) <= 1
+        ? proposedHome : home;
 
       const norms: Norms = { ...DEFAULT_NORMS };
       for (const variable of VARIABLE_NORMS) {
@@ -1715,12 +1739,14 @@ export class Simulation {
       // storage pit marked out at the camp centre, waiting for someone to
       // fetch the wood. This is what makes construction observable in a
       // headless run without the player having to place anything.
-      this.placeCampSites(band, rng);
+      this.placeCampSites(band, rng, islandGround, layout);
 
       // The band is filled with families rather than with unrelated adults.
       // See `systems/Founding.ts` — every part of it goes through the same code
       // an in-game marriage, birth or adoption would.
-      const founded = foundBand(band, peoplePerBand, this.foundingContext(rng));
+      const founded = foundBand({ id: band.id, homeX: layout.x, homeY: layout.y }, peoplePerBand, this.foundingContext(rng, islandGround
+        ? (x, y) => islandGround.near({ x: band.homeX, y: band.homeY }, x, y)
+        : undefined));
       let adultFounderIndex = 0;
       for (const person of founded.people) {
         person.placeMemory.configure(this.world.width, this.world.height, this.config.knowledge.placeMemoryPerKind);
@@ -1780,7 +1806,7 @@ export class Simulation {
    * The handles `Founding` needs. Exposed as a method so character creation can
    * build a tribe through exactly the same path world generation does.
    */
-  foundingContext(rng: RNG): FoundingContext {
+  foundingContext(rng: RNG, foundingPlacement?: FoundingContext['placeNear']): FoundingContext {
     this.assertExecutionAuthority();
     return {
       world: this.world,
@@ -1798,20 +1824,25 @@ export class Simulation {
       },
       placeNear: (x, y) => {
         this.assertExecutionAuthority();
-        return this.world.findWalkableNear(x, y) ?? { x, y };
+        return foundingPlacement ? foundingPlacement(x, y) : (this.world.findWalkableNear(x, y) ?? { x, y });
       },
     };
   }
 
   /** Marks out a band's first two structures somewhere near their camp. */
-  private placeCampSites(band: Band, rng: RNG): void {
+  private placeCampSites(
+    band: Band, rng: RNG, islandGround: IslandFoundingGround | null = null,
+    layout = { x: band.homeX, y: band.homeY }
+  ): void {
     // Two huts, because one three-by-three shelter cannot hold a band of
     // fifteen through a winter, and nobody but the player can order a new one
     // built until bands plan for themselves in M3.
     for (const defId of ['mud_hut', 'mud_hut', 'storage_pit']) {
       for (let attempt = 0; attempt < 40; attempt++) {
-        const x = Math.round(band.homeX + rng.range(-6, 6));
-        const y = Math.round(band.homeY + rng.range(-6, 6));
+        const x = Math.round(layout.x + rng.range(-6, 6));
+        const y = Math.round(layout.y + rng.range(-6, 6));
+        const def = BUILDINGS[defId]!;
+        if (islandGround && !islandGround.footprintOnCamp({ x: band.homeX, y: band.homeY }, x, y, def.width, def.height)) continue;
         if (this.place(defId, x, y, band.id)) break;
       }
     }
@@ -2157,6 +2188,7 @@ export class Simulation {
 
   private authorityContext(): AuthorityContext {
     return {
+      disabledModules: this.config.disabledModules,
       relationships: this.relationships,
       householdsById: this.householdsById,
       buildingsById: this.buildingsById,
@@ -2330,6 +2362,10 @@ export class Simulation {
     this.assertCanonical(this.peopleById, leader, 'person');
     this.assertCanonical(this.peopleById, subordinate, 'person');
     if (!leader.alive || !subordinate.alive) return false;
+    if (!actionEnabled(action, this.config.disabledModules)) {
+      this.lastRefusal = t('This action belongs to a disabled simulation module');
+      return false;
+    }
     if (leader.id === subordinate.id) return this.order(leader, action, target);
 
     // M12 phase 4c: a captive has no standing to refuse a direct order from
@@ -2572,21 +2608,10 @@ export class Simulation {
     person.resume = null;
     person.forgetPlans();
     telemetry.count('taken_captive');
-    // M15 phase 39b: among a people with a law or a crown, an adult captive
-    // is not merely held but owned — the serf of the household of whoever
-    // tied them, or of the chief's if the binder has none.
-    const captorChief = captors.chiefId === null ? null : this.peopleById.get(captors.chiefId) ?? null;
-    if (!person.isChild && governs(captorChief)) {
-      person.serfOf = binder.householdId ?? captorChief?.householdId ?? null;
-      if (person.serfOf !== null) {
-        telemetry.count('serf_taken');
-        const master = this.householdsById.get(person.serfOf);
-        person.chronicle.push({
-          tick: this.time.tick, ageDays: person.age,
-          text: t('was made a serf of the {household}', { household: master?.name ?? '' }), kind: 'suffered',
-        });
-      }
-    }
+    assignSerfOwnership(person, binder, captors, {
+      peopleById: this.peopleById, householdsById: this.householdsById,
+      tick: this.time.tick, disabledModules: this.config.disabledModules,
+    });
     person.chronicle.push({
       tick: this.time.tick, ageDays: person.age,
       text: t('was taken captive by the {band}', { band: captors.name }), kind: 'suffered',
@@ -2735,43 +2760,13 @@ export class Simulation {
     return true;
   }
 
-  /**
-   * Daily, M15 phase 39b. Serfdom is heritable: a serf whose household has
-   * died out passes to the household of the captors' chief, as goods do to
-   * the crown. And serfs rise: when at least `SERF_REVOLT_QUORUM` serfs of
-   * one band trust one another (`trustEachOther`, the plot's own test), they
-   * all slip away together, whoever is watching. Deterministic.
-   */
+  /** Daily institutional upkeep, after ordinary captive settlement. */
   private settleSerfs(): void {
-    const byBand = new Map<number, Person[]>();
-    for (const serf of this.people) {
-      if (!serf.alive || serf.serfOf === null || !isCaptive(serf)) continue;
-      telemetry.count('serf_days');
-      const master = this.householdsById.get(serf.serfOf);
-      if (!master || master.extinct) {
-        const band = this.bands.find(b => b.id === serf.captiveOf);
-        const chief = band?.chiefId == null ? null : this.peopleById.get(band.chiefId) ?? null;
-        serf.serfOf = chief?.householdId ?? null;
-        if (serf.serfOf !== null) telemetry.count('serf_inherited');
-      }
-      const list = byBand.get(serf.bandId) ?? [];
-      list.push(serf);
-      byBand.set(serf.bandId, list);
-    }
-    for (const serfs of byBand.values()) {
-      if (serfs.length < SERF_REVOLT_QUORUM) continue;
-      const rising = serfs.filter(a => serfs.filter(b => b !== a && trustEachOther(a.id, b.id, this.relationships)).length >=
-        SERF_REVOLT_QUORUM - 1);
-      if (rising.length < SERF_REVOLT_QUORUM) continue;
-      telemetry.count('serf_revolt');
-      for (const serf of rising) {
-        serf.chronicle.push({
-          tick: this.time.tick, ageDays: serf.age,
-          text: t('rose with the other serfs and broke free'), kind: 'milestone',
-        });
-        this.escape(serf);
-      }
-    }
+    settleSerfInstitution({
+      people: this.people, bands: this.bands, peopleById: this.peopleById,
+      householdsById: this.householdsById, relationships: this.relationships,
+      tick: this.time.tick, escape: serf => this.escape(serf),
+    });
   }
 
   /** Once per day, children who have lived long enough among their captors are
@@ -3084,6 +3079,33 @@ export class Simulation {
   // Goods on the ground
   // -------------------------------------------------------------------------
 
+  /** Preserve nearest-integer pile placement except where rounding a valid
+   * continuous position would leave the terrain (M16 #73). Do not silently
+   * move a genuinely invalid source into the map or weaken checkpoint checks.
+   */
+  private groundPilePosition(x: number, y: number): { x: number; y: number } {
+    if (!this.world.inBounds(x, y)) throw new RangeError('ground pile source outside terrain');
+    return { x: Math.min(this.world.width - 1, Math.round(x)),
+      y: Math.min(this.world.height - 1, Math.round(y)) };
+  }
+
+  private findOrCreateGroundPile(x: number, y: number, ownerId: number | null): ItemPile {
+    const point = this.groundPilePosition(x, y);
+    let pile = this.pileHash.findNearest(x, y, 1.2);
+    // In the outer corner the valid snapped point can be more than 1.2
+    // tiles from the source. Reuse an existing pile at that exact point
+    // rather than spawning a second pile each time the same yield is dropped.
+    if (!pile && (point.x !== Math.round(x) || point.y !== Math.round(y))) {
+      pile = this.pileHash.findNearest(point.x, point.y, 0.001);
+    }
+    if (pile) return pile;
+    pile = new ItemPile(point.x, point.y, ownerId, this.time.tick, this.ids);
+    this.piles.push(pile);
+    this.pilesById.set(pile.id, pile);
+    this.pileHash.rebuild(this.piles);
+    return pile;
+  }
+
   /**
    * Puts something down where a person is standing.
    *
@@ -3100,13 +3122,7 @@ export class Simulation {
     const requested = Math.min(count, available);
     if (requested === 0) return null;
 
-    let pile = this.pileHash.findNearest(person.x, person.y, 1.2);
-    if (!pile) {
-      pile = new ItemPile(Math.round(person.x), Math.round(person.y), person.id, this.time.tick, this.ids);
-      this.piles.push(pile);
-      this.pilesById.set(pile.id, pile);
-      this.pileHash.rebuild(this.piles);
-    }
+    const pile = this.findOrCreateGroundPile(person.x, person.y, person.id);
     const taken = person.inventory.transferTo(pile.contents, itemId, requested);
     if (taken === 0) {
       if (pile.empty) this.removePile(pile);
@@ -3131,13 +3147,7 @@ export class Simulation {
   dropAt(x: number, y: number, itemId: string, count: number, garmentUnits?: readonly GarmentUnit[]): void {
     this.assertExecutionAuthority();
     if (count <= 0) return;
-    let pile = this.pileHash.findNearest(x, y, 1.2);
-    if (!pile) {
-      pile = new ItemPile(Math.round(x), Math.round(y), null, this.time.tick, this.ids);
-      this.piles.push(pile);
-      this.pilesById.set(pile.id, pile);
-      this.pileHash.rebuild(this.piles);
-    }
+    const pile = this.findOrCreateGroundPile(x, y, null);
     if (garmentUnits) {
       if (garmentUnits.length !== count || garmentUnits.some(unit => unit.itemId !== itemId)) {
         throw new RangeError('dropped garment units do not match the requested count');
@@ -3168,14 +3178,25 @@ export class Simulation {
         // A carried container counts only after it is fitted into its named
         // slot; the pile is also how the player can reclaim one dropped later.
         equipContainer(person, itemId);
+        // Bone/sinew pickups are counted by item beside the generic total:
+        // the butcher chain's ground remainder reaches a needle this way,
+        // and `harvest_*` alone (direct carry at the kill) cannot see it.
+        if (moved > 0 && (itemId === 'bone' || itemId === 'sinew')) {
+          telemetry.count('picked_up_' + itemId, moved);
+        }
       }
     } else {
       for (const [id, stackCount] of pile.contents.entries()) {
-        const room = Math.min(person.carryCapacity - person.carrying - moved,
+        // transferTo already credits inventory.total (person.carrying).
+        // moved is the return/telemetry total, not a second capacity debit.
+        const room = Math.min(person.carryCapacity - person.carrying,
           itemCapacityFor(person, this.config.carry, id) - person.inventory.count(id));
         if (room <= 0) continue;
         const taken = pile.contents.transferTo(person.inventory, id, Math.min(stackCount, room));
         equipContainer(person, id);
+        if (taken > 0 && (id === 'bone' || id === 'sinew')) {
+          telemetry.count('picked_up_' + id, taken);
+        }
         moved += taken;
       }
     }
@@ -3430,26 +3451,15 @@ export class Simulation {
     return temple && temple.complete && !temple.ruined ? temple : null;
   }
 
-  /**
-   * The player's government sets the levy — M15 phase 38b. Refused, with the
-   * reason in `lastRefusal`, unless `chief` leads their band and knows how to
-   * tax; and only to one of `TAX_RATES`.
-   */
+  /** Set the levy through the same public authority boundary as before. */
   setTaxRate(chief: Person, rate: number): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
-    const band = this.bands.find(b => b.id === chief.bandId);
-    if (!band || this.bandSystem.chiefByBand.get(band.id) !== chief.id) {
-      this.lastRefusal = t('only the chief can set the levy');
-      return false;
-    }
-    if (techPower(chief, 'taxation') <= 0) {
-      this.lastRefusal = t('nobody here knows how to levy a tax');
-      return false;
-    }
-    if (!(TAX_RATES as readonly number[]).includes(rate)) return false;
-    band.taxRate = rate;
-    return true;
+    return setBandTaxRate(chief, rate, {
+      disabledModules: this.config.disabledModules, bands: this.bands,
+      chiefByBand: this.bandSystem.chiefByBand,
+      setRefusal: text => { this.lastRefusal = text; },
+    });
   }
 
   /**
@@ -3464,7 +3474,7 @@ export class Simulation {
     const under = new Set([bandId, ...this.bandRelations.tributariesOf(bandId)]);
     const adults = this.people.filter(p => p.alive && !p.isChild && under.has(p.bandId));
     const chiefId = this.bandSystem.chiefByBand.get(bandId);
-    return civilisationLacks(adults, chiefId === undefined ? null : this.peopleById.get(chiefId));
+    return civilisationLacks(adults, chiefId === undefined ? null : this.peopleById.get(chiefId), this.config.disabledModules);
   }
 
   /** Whether a band is a civilisation today. See `civilisationLacks`. */
@@ -3473,121 +3483,40 @@ export class Simulation {
     return !!band && !band.outcast && this.civilisationLacks(bandId).length === 0;
   }
 
-  /**
-   * A government declares a war or a peace — M15 phase 39a. The player's
-   * chief through the Government section; NPC governments through
-   * `BandSystem.considerStance`, which calls this too, so both are refused for
-   * the same reasons. Refused, with the reason in `lastRefusal`, unless
-   * `chief` leads their band and governs (`Polity.governs`). Peace with a
-   * people that is itself a government needs its chief to accept; a people
-   * with no government takes a peace offered, having no way to refuse it in
-   * form. Declaring the stance two bands already have is a no-op.
-   */
+  private diplomaticContext(): DiplomaticContext {
+    return {
+      disabledModules: this.config.disabledModules, bands: this.bands,
+      chiefByBand: this.bandSystem.chiefByBand, peopleById: this.peopleById,
+      bandRelations: this.bandRelations, day: this.time.day, tick: this.time.tick,
+      setRefusal: text => { this.lastRefusal = text; },
+      noteInsight: (person, text, kind) => this.noteInsight(person, text, kind),
+    };
+  }
+
+  /** Declare a stance via the canonical public API; NPCs use this as well. */
   declare(chief: Person, otherBandId: number, kind: 'war' | 'peace'): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
-    const band = this.bands.find(b => b.id === chief.bandId);
-    const other = this.bands.find(b => b.id === otherBandId);
-    if (!band || this.bandSystem.chiefByBand.get(band.id) !== chief.id) {
-      this.lastRefusal = t('only the chief can speak for the band');
-      return false;
-    }
-    if (!governs(chief)) {
-      this.lastRefusal = t('nobody here has a law or a crown that could bind the band to a war or a peace');
-      return false;
-    }
-    if (!other || other.outcast || other.id === band.id) return false;
-    const current = this.bandRelations.stance(band.id, other.id);
-    if (current === kind) return true;
-    if (kind === 'peace') {
-      const theirChiefId = this.bandSystem.chiefByBand.get(other.id);
-      const theirChief = theirChiefId === undefined ? null : this.peopleById.get(theirChiefId) ?? null;
-      if (theirChief && governs(theirChief) && !acceptsPeace(theirChief,
-        this.bandRelations.standing(band.id, other.id))) {
-        this.lastRefusal = t('the {band} will not hear of peace', { band: other.name });
-        telemetry.count('peace_refused');
-        return false;
-      }
-    }
-    this.bandRelations.setStance(band.id, other.id, kind, this.time.day);
-    telemetry.count(kind === 'war' ? 'war_declared' : 'peace_made');
-    const text = kind === 'war'
-      ? t('declared war on the {band}', { band: other.name })
-      : t('made peace with the {band}', { band: other.name });
-    chief.chronicle.push({ tick: this.time.tick, ageDays: chief.age, text, kind: 'milestone' });
-    this.noteInsight(chief, text, kind === 'war' ? 'setback' : 'gain');
-    return true;
+    return declareBandStance(chief, otherBandId, kind, this.diplomaticContext());
   }
 
-  /**
-   * A chief submits their band to an enemy as its tributary — M15 phase 39d.
-   * Any chief may, government or none: being beaten needs no law. Only to a
-   * band this one is at war with, and only to a government, which is what
-   * can hold a tributary. The player's chief through the Government section.
-   */
+  /** Offer tribute to a government, through the same public authority boundary. */
   submit(chief: Person, overlordBandId: number): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
-    const band = this.bands.find(b => b.id === chief.bandId);
-    const overlord = this.bands.find(b => b.id === overlordBandId);
-    if (!band || this.bandSystem.chiefByBand.get(band.id) !== chief.id) {
-      this.lastRefusal = t('only the chief can speak for the band');
-      return false;
-    }
-    if (!overlord || overlord.outcast || this.bandRelations.stance(band.id, overlord.id) !== 'war') {
-      this.lastRefusal = t('tribute is offered to a people you are at war with');
-      return false;
-    }
-    const theirChiefId = this.bandSystem.chiefByBand.get(overlord.id);
-    if (!governs(theirChiefId === undefined ? null : this.peopleById.get(theirChiefId))) {
-      this.lastRefusal = t('the {band} have no government to take a tribute', { band: overlord.name });
-      return false;
-    }
-    this.bandRelations.setStance(band.id, overlord.id, 'tributary', this.time.day, overlord.id);
-    telemetry.count('tribute_submitted');
-    const text = t('submitted to the {band}, and will pay them tribute', { band: overlord.name });
-    chief.chronicle.push({ tick: this.time.tick, ageDays: chief.age, text, kind: 'milestone' });
-    this.noteInsight(chief, text, 'setback');
-    return true;
+    return submitBandTribute(chief, overlordBandId, this.diplomaticContext());
   }
 
-  /**
-   * Where tribute to `bandId` is carried: its temple, or else its largest
-   * larder, ties by id. Null if it has nowhere to keep anything.
-   */
+  /** The existing tribute destination rule, not a general storage policy. */
   tributeStoreOf(bandId: number): Building | null {
-    const temple = this.templeOf(bandId);
-    if (temple) return temple;
-    let best: Building | null = null;
-    for (const building of this.buildings) {
-      if (building.ownerBandId !== bandId || !isLarder(building)) continue;
-      if (!best || building.def.storage > best.def.storage ||
-        (building.def.storage === best.def.storage && building.id < best.id)) best = building;
-    }
-    return best;
+    return selectTributeStore(bandId, this.templeOf(bandId), this.buildings);
   }
 
-  /**
-   * A sworn peace broken by `actor`'s deed against `victimBandId` — M15 phase
-   * 39a. The peace ends; the two peoples' standing pays once; and everybody
-   * who saw it thinks the less of the breaker's chief, who swore it. Nobody
-   * else learns of it except by being told.
-   */
+  /** Apply only the treaty consequences of a deed; the deed itself is handled by SocialSystem. */
   private breakPeace(actor: Person, victimBandId: number, witnesses: Person[]): void {
-    this.bandRelations.clearStance(actor.bandId, victimBandId);
-    this.bandRelations.add(actor.bandId, victimBandId, -PEACE_BROKEN_STANDING);
-    telemetry.count('peace_broken');
-    const chiefId = this.bandSystem.chiefByBand.get(actor.bandId);
-    if (chiefId !== undefined) {
-      for (const witness of witnesses) {
-        if (witness.id === chiefId) continue;
-        this.relationships.addDeed(witness.id, chiefId, -PEACE_BROKEN_REGARD, this.time.tick);
-      }
-    }
-    const victims = this.bands.find(b => b.id === victimBandId)?.name ?? '';
-    actor.chronicle.push({
-      tick: this.time.tick, ageDays: actor.age,
-      text: t('broke the peace with the {band}', { band: victims }), kind: 'did',
+    breakBandPeace(actor, victimBandId, witnesses, {
+      bands: this.bands, chiefByBand: this.bandSystem.chiefByBand, tick: this.time.tick,
+      bandRelations: this.bandRelations, relationships: this.relationships,
     });
   }
 
@@ -3726,190 +3655,34 @@ export class Simulation {
   }
 
   // -------------------------------------------------------------------------
-  // Justice — M12 phase 2b, `social/Justice.ts`
+  // Justice: keep world ownership here, delegate the institutional procedures.
   // -------------------------------------------------------------------------
 
-  /**
-   * `teller` has put `told` to `chief`, who judges it. Returns what came of it,
-   * as the stop reason the teller is shown.
-   *
-   * Three cases, by who the accused belongs to. One of the chief's own
-   * people wronged one of theirs: `judgeOwn`. One of the chief's own wronged
-   * a stranger, and the stranger's chief sent word: `answerDemand`. Somebody
-   * of another people wronged one of the chief's: nothing the chief can order
-   * — it goes on their docket, to be put to that people (`parley`).
-   */
+  private justiceContext(): JusticeContext {
+    return {
+      peopleById: this.peopleById, people: this.people, bands: this.bands,
+      householdsById: this.householdsById, peopleHash: this.peopleHash,
+      relationships: this.relationships, bandRelations: this.bandRelations,
+      chiefByBand: this.bandSystem.chiefByBand, social: this.social,
+      pendingVerdicts: this.pendingVerdicts, tick: this.time.tick,
+      ticksPerDay: this.config.time.ticksPerDay, sightRadius: this.config.sightRadius,
+      command: (chief, accused, action, target) => this.command(chief, accused, action, target),
+      exile: (person, band, size) => this.exile(person, band, size),
+      noteInsight: (person, text, kind) => this.noteInsight(person, text, kind),
+      setRefusal: text => { this.lastRefusal = text; },
+    };
+  }
+
   private hearComplaint(teller: Person, chief: Person, told: Case): string {
-    const accused = this.peopleById.get(told.accusedId);
-    const plaintiff = this.peopleById.get(told.plaintiffId);
-    if (!accused || !accused.alive || !plaintiff || !plaintiff.alive) return 'case_gone';
-    // Heard, not seen: the story of it passes to the chief the way any story
-    // does, so what the chief thinks of the accused moves as hearsay moves it.
-    this.tellTheWrong(teller, chief, accused, plaintiff);
-    // M15 phase 38b: a chief who keeps accounts writes the wrong down, and a
-    // written debt does not lapse with the year (`pruneDebts`).
-    if (keepsAccounts(chief)) {
-      const owed = debtTo(accused, plaintiff.id);
-      const grievance = plaintiff.grievances.find(g => g.againstId === accused.id);
-      if (owed && !owed.recorded) telemetry.count('debt_recorded');
-      if (owed) owed.recorded = true;
-      if (grievance) grievance.recorded = true;
-    }
-
-    if (accused.bandId !== chief.bandId) {
-      if (!chief.docket.some(c => c.accusedId === told.accusedId && c.plaintiffId === told.plaintiffId)) {
-        chief.docket.push(told);
-      }
-      telemetry.count('case_taken_up');
-      return 'chief_takes_it_up';
-    }
-
-    const debt = debtTo(accused, plaintiff.id);
-    if (!debt) return 'case_settled';
-    const canPay = offerFor(accused, debt).value >= debt.worth * OFFER_AT_LEAST;
-    const foreign = plaintiff.bandId !== chief.bandId;
-    if (foreign) {
-      const band = this.bands.find(b => b.id === chief.bandId);
-      const verdict = answerDemand(chief, accused, band?.strangerRegard ?? 0.5,
-        this.bandRelations.standing(chief.bandId, plaintiff.bandId), this.relationships, canPay);
-      telemetry.count('demand_' + verdict);
-      if (verdict === 'refuse') {
-        this.bandRelations.add(chief.bandId, plaintiff.bandId, -REFUSED_STANDING);
-        const text = t('{chief} refused what another people asked for {name}', { chief: chief.name, name: plaintiff.name });
-        chief.chronicle.push({ tick: this.time.tick, ageDays: chief.age, text, kind: 'did' });
-        return 'demand_refused';
-      }
-      return verdict === 'order' ? this.orderAmends(chief, accused, plaintiff) : this.shame(chief, accused, plaintiff);
-    }
-
-    // The player's chief is the one judge the simulation must not replace.
-    // Keep the case after the testimony has reached the chief; the UI can now
-    // offer the four legal outcomes instead of silently choosing for the player.
-    if (chief.isPlayer) {
-      if (!this.pendingVerdicts.some(existing => existing.accusedId === told.accusedId &&
-        existing.plaintiffId === told.plaintiffId)) this.pendingVerdicts.push(told);
-      this.noteInsight(chief, t('A case awaits your verdict'), 'setback');
-      telemetry.count('verdict_waiting_for_player');
-      return 'verdict_waiting_for_player';
-    }
-
-    const verdict = judgeOwn(chief, plaintiff, accused, this.relationships, canPay);
-    telemetry.count('verdict_' + verdict);
-    if (judgesByLaw(chief)) telemetry.count('verdict_by_law');
-    if (verdict === 'dismiss') {
-      this.relationships.addDeed(plaintiff.id, chief.id, -DISMISSED_GRUDGE, this.time.tick);
-      const text = t('{chief} would not hear {name} against {accused}',
-        { chief: chief.name, name: plaintiff.name, accused: accused.name });
-      plaintiff.chronicle.push({ tick: this.time.tick, ageDays: plaintiff.age, text, kind: 'suffered' });
-      return 'chief_dismissed';
-    }
-    return verdict === 'order' ? this.orderAmends(chief, accused, plaintiff) : this.shame(chief, accused, plaintiff);
+    return hearBandComplaint(teller, chief, told, this.justiceContext());
   }
 
-  /**
-   * A chief puts a case to `envoy`, one of the accused's people. Their chief
-   * answers on the spot; anybody else carries it home, and it waits on their
-   * telling (`complain`) — the owner's rule, and why a demand made to a
-   * herdsman at the edge of the woods may never reach anybody.
-   */
   private putToEnvoy(chief: Person, envoy: Person, told: Case): string {
-    const accused = this.peopleById.get(told.accusedId);
-    const plaintiff = this.peopleById.get(told.plaintiffId);
-    if (!accused || !accused.alive || !plaintiff || !plaintiff.alive) return 'case_gone';
-    this.tellTheWrong(chief, envoy, accused, plaintiff);
-    if (this.bandSystem.chiefByBand.get(envoy.bandId) === envoy.id) {
-      telemetry.count('parley_with_chief');
-      const outcome = this.hearComplaint(chief, envoy, told);
-      return outcome === 'demand_refused' ? 'demand_refused' : 'demand_answered';
-    }
-    envoy.carriedDemand = told;
-    telemetry.count('demand_carried');
-    return 'demand_carried';
+    return putBandCaseToEnvoy(chief, envoy, told, this.justiceContext());
   }
 
-  /** The chief orders amends made. Refused, it is shamed instead. */
-  private orderAmends(chief: Person, accused: Person, plaintiff: Person): string {
-    // The player is told, not moved: an order from a chief is the player's to
-    // obey or not, and `command` would take their character out of their hands.
-    if (accused.isPlayer) {
-      const text = t('{chief} ordered {name} to make amends to {other}',
-        { chief: chief.name, name: accused.name, other: plaintiff.name });
-      accused.chronicle.push({ tick: this.time.tick, ageDays: accused.age, text, kind: 'suffered' });
-      this.noteInsight(accused, text, 'setback');
-      telemetry.count('amends_ordered');
-      return 'chief_ordered_amends';
-    }
-    if (this.command(chief, accused, 'make_amends', { personId: plaintiff.id })) {
-      const text = t('{chief} ordered {name} to make amends to {other}',
-        { chief: chief.name, name: accused.name, other: plaintiff.name });
-      accused.chronicle.push({ tick: this.time.tick, ageDays: accused.age, text, kind: 'suffered' });
-      telemetry.count('amends_ordered');
-      return 'chief_ordered_amends';
-    }
-    telemetry.count('amends_order_defied');
-    return this.shame(chief, accused, plaintiff);
-  }
-
-  /**
-   * A public shaming: the chief tells the wrong to everybody of the band in
-   * sight — hearsay, so it moves each of them as a story does — and the
-   * accused's household loses renown for it. No blow, no goods: what is taken
-   * is standing, which is what a household in a stratifying band has to lose.
-   */
-  private shame(chief: Person, accused: Person, plaintiff: Person): string {
-    for (const listener of this.peopleHash.queryRadius(chief.x, chief.y, this.config.sightRadius)) {
-      if (!listener.alive || listener.id === chief.id || listener.bandId !== chief.bandId) continue;
-      this.tellTheWrong(chief, listener, accused, plaintiff);
-    }
-    const household = accused.householdId === null ? null : this.householdsById.get(accused.householdId);
-    if (household) household.renown -= SHAME_RENOWN;
-    this.relationships.addDeed(accused.id, chief.id, -verdictGrudge(chief), this.time.tick);
-    const text = t('{chief} shamed {name} before the band', { chief: chief.name, name: accused.name });
-    accused.chronicle.push({ tick: this.time.tick, ageDays: accused.age, text, kind: 'suffered' });
-    chief.chronicle.push({ tick: this.time.tick, ageDays: chief.age, text, kind: 'did' });
-    telemetry.count('shamed');
-    return 'chief_shamed_them';
-  }
-
-  /** Passes on `teller`'s own memory of what `accused` did to `plaintiff`, if they still have it. */
-  private tellTheWrong(teller: Person, listener: Person, accused: Person, plaintiff: Person): void {
-    let story = null;
-    for (const memory of teller.memory.all()) {
-      if (memory.actorId !== accused.id || memory.targetId !== plaintiff.id) continue;
-      if (DEED_WEIGHT[memory.type] >= 0) continue;
-      if (!story || memory.salience > story.salience) story = memory;
-    }
-    if (story) this.social.tellStory(teller, listener, story, this.peopleById, this.time.tick);
-  }
-
-  /**
-   * Daily, M12 phase 2b: a chief's own grievance against a stranger goes on
-   * their own docket with no walk to anybody — they are who it would be
-   * taken to — and cases nobody has put to the other people in a year go.
-   */
   private keepDockets(): void {
-    const stale = DEBT_DAYS * this.config.time.ticksPerDay;
-    for (const [bandId, chiefId] of this.bandSystem.chiefByBand) {
-      const chief = this.peopleById.get(chiefId);
-      if (!chief || !chief.alive) continue;
-      for (const grievance of chief.grievances) {
-        if (grievance.lodged || grievance.againstBandId === bandId) continue;
-        grievance.lodged = true;
-        chief.docket.push({
-          plaintiffId: chief.id, plaintiffBandId: bandId,
-          accusedId: grievance.againstId, accusedBandId: grievance.againstBandId,
-          kind: grievance.kind, tick: grievance.tick,
-        });
-      }
-    }
-    for (const person of this.people) {
-      // M15 phase 38b: a chief who keeps accounts keeps the docket too.
-      const written = keepsAccounts(person) && this.bandSystem.chiefByBand.get(person.bandId) === person.id;
-      if (person.docket.length > 0 && !written) {
-        person.docket = person.docket.filter(c => this.time.tick - c.tick <= stale);
-      }
-      if (person.carriedDemand && this.time.tick - person.carriedDemand.tick > stale) person.carriedDemand = null;
-    }
+    maintainBandDockets(this.justiceContext());
   }
 
   private noteStop(person: Person, action: string, reason: string): void {
@@ -3937,24 +3710,32 @@ export class Simulation {
     // still fully described. Reasons that are not needs — the tree is gone, the
     // bush is empty — are not worth coming back to.
     if (!RESUMABLE_STOPS.has(reason)) return;
+    // The controlled builder temporarily executes gather/haul/earthwork under
+    // the original build order. Resuming the sub-action as an independent order
+    // loses that intent (and a gather's node when order() handles buildingId
+    // first). Return to the exact project, rechecking the remaining materials
+    // and ground work. Keep the actual stopped verb in the notice above.
+    const buildStep = person.isPlayer && person.order === 'build' &&
+      person.targetBuildingId !== null &&
+      (action === 'gather' || action === 'haul' || action === 'dig' || action === 'pile');
     person.resume = {
-      action,
+      action: buildStep ? 'build' : action,
       expiresAt: this.time.tick + RESUME_WINDOW,
-      nodeId: person.targetNodeId,
-      treeId: person.targetTreeId,
+      nodeId: buildStep ? null : person.targetNodeId,
+      treeId: buildStep ? null : person.targetTreeId,
       buildingId: person.targetBuildingId,
-      personId: person.targetPersonId,
-      animalId: person.targetAnimalId,
-      recipe: person.targetRecipe,
-      inscriptionId: person.targetInscriptionId,
-      pileId: person.targetPileId,
-      tech: person.targetTech,
-      itemId: person.targetItemId,
-      count: person.targetItemCount,
-      garmentUnitId: person.targetGarmentUnitId,
-      garmentMendingMethod: person.targetGarmentMendingMethod,
-      x: person.targetX,
-      y: person.targetY,
+      personId: buildStep ? null : person.targetPersonId,
+      animalId: buildStep ? null : person.targetAnimalId,
+      recipe: buildStep ? null : person.targetRecipe,
+      inscriptionId: buildStep ? null : person.targetInscriptionId,
+      pileId: buildStep ? null : person.targetPileId,
+      tech: buildStep ? null : person.targetTech,
+      itemId: buildStep ? null : person.targetItemId,
+      count: buildStep ? null : person.targetItemCount,
+      garmentUnitId: buildStep ? null : person.targetGarmentUnitId,
+      garmentMendingMethod: buildStep ? null : person.targetGarmentMendingMethod,
+      x: buildStep ? null : person.targetX,
+      y: buildStep ? null : person.targetY,
       ...(person.saltDrinkTarget === true ? { saltDrinkTarget: true } : {}),
     };
   }
@@ -4437,6 +4218,10 @@ export class Simulation {
     this.assertCanonical(this.peopleById, person, 'person');
     if (!person.alive) {
       if (action.startsWith('equip_') || action.startsWith('unequip_')) this.lastRefusal = t('That owner is no longer alive');
+      return false;
+    }
+    if (!actionEnabled(action, this.config.disabledModules)) {
+      this.lastRefusal = t('This action belongs to a disabled simulation module');
       return false;
     }
     if (!canWalk(person, this.config.childhood)) {
@@ -5417,70 +5202,16 @@ export class Simulation {
     return building;
   }
 
-  /** A queued local case can outlive either party or their membership. */
-  private verdictCaseAvailable(told: Case): boolean {
-    const accused = this.peopleById.get(told.accusedId);
-    const plaintiff = this.peopleById.get(told.plaintiffId);
-    return !!accused?.alive && !!plaintiff?.alive &&
-      told.accusedBandId === told.plaintiffBandId &&
-      accused.bandId === told.accusedBandId && plaintiff.bandId === told.plaintiffBandId;
-  }
-
-  /**
-   * The overlay must not get stuck on a dead party, or offer powers to a
-   * deposed chief. Validate here as well as on click: a case may change while
-   * the player reads it. Other bands' cases stay available for their chief.
-   */
+  /** The institutional procedure discards stale cases before presenting a live one. */
   pendingVerdictFor(chief: Person): Case | null {
-    if (!chief.isPlayer || !chief.alive ||
-      this.bandSystem.chiefByBand.get(chief.bandId) !== chief.id) return null;
-    for (let i = 0; i < this.pendingVerdicts.length;) {
-      const told = this.pendingVerdicts[i]!;
-      if (!this.verdictCaseAvailable(told)) {
-        this.pendingVerdicts.splice(i, 1);
-        if (told.plaintiffBandId === chief.bandId) {
-          this.noteInsight(chief, t('The case was closed: a party died or left the band'), 'setback');
-        }
-      } else i++;
-    }
-    return this.pendingVerdicts.find(told => told.plaintiffBandId === chief.bandId) ?? null;
+    return pendingBandVerdictFor(chief, this.justiceContext());
   }
 
   /** Resolves a local case explicitly chosen by the player-chief. */
   resolveVerdict(chief: Person, told: Case, verdict: 'order' | 'shame' | 'dismiss' | 'exile'): boolean {
     this.assertExecutionAuthority();
     this.assertCanonical(this.peopleById, chief, 'person');
-    if (!chief.isPlayer || !chief.alive || this.bandSystem.chiefByBand.get(chief.bandId) !== chief.id ||
-      told.plaintiffBandId !== chief.bandId || told.accusedBandId !== chief.bandId) {
-      this.lastRefusal = t('Only the current chief can judge this case');
-      return false;
-    }
-    const index = this.pendingVerdicts.findIndex(caseFile =>
-      caseFile.accusedId === told.accusedId && caseFile.plaintiffId === told.plaintiffId &&
-      caseFile.tick === told.tick && caseFile.kind === told.kind &&
-      caseFile.plaintiffBandId === told.plaintiffBandId && caseFile.accusedBandId === told.accusedBandId);
-    if (index < 0 || !this.verdictCaseAvailable(this.pendingVerdicts[index]!)) {
-      this.lastRefusal = t('This case is no longer available for judgment');
-      return false;
-    }
-    const accused = this.peopleById.get(told.accusedId);
-    const plaintiff = this.peopleById.get(told.plaintiffId);
-    if (!accused || !plaintiff || !accused.alive || !plaintiff.alive) return false;
-    this.pendingVerdicts.splice(index, 1);
-    if (verdict === 'order') this.orderAmends(chief, accused, plaintiff);
-    else if (verdict === 'shame') this.shame(chief, accused, plaintiff);
-    else if (verdict === 'exile') {
-      const band = this.bands.find(candidate => candidate.id === chief.bandId);
-      if (!band) return false;
-      const size = this.people.filter(person => person.alive && person.bandId === band.id).length;
-      this.exile(accused, band, size);
-      telemetry.count('verdict_exile');
-    } else {
-      this.relationships.addDeed(plaintiff.id, chief.id, -DISMISSED_GRUDGE, this.time.tick);
-      telemetry.count('verdict_dismiss');
-    }
-    telemetry.count('verdict_chosen_by_player');
-    return true;
+    return resolveBandVerdict(chief, told, verdict, this.justiceContext());
   }
 
   /**
@@ -5935,11 +5666,12 @@ export class Simulation {
    */
   private removeBuilding(building: Building): void {
     for (const [itemId, count] of building.delivered.entries()) {
+      // Keep cancellation's distinct per-material piles; use the same
+      // coordinate rule, before removing delivered stock.
+      const point = this.groundPilePosition(building.centerX, building.centerY);
       const taken = building.delivered.remove(itemId, count);
       if (taken <= 0) continue;
-      const pile = new ItemPile(
-        Math.round(building.centerX), Math.round(building.centerY), null, this.time.tick, this.ids
-      );
+      const pile = new ItemPile(point.x, point.y, null, this.time.tick, this.ids);
       pile.contents.add(itemId, taken);
       this.piles.push(pile);
       this.pilesById.set(pile.id, pile);
@@ -6316,6 +6048,7 @@ export class Simulation {
       }
 
       this.bandSystem.daily(this.bands, this.people, {
+        disabledModules: this.config.disabledModules,
         relationships: this.relationships,
         authority: (leader, listener, action) => this.standing(leader, listener, action).chance,
         rng: this.forestRng,
@@ -6435,6 +6168,7 @@ export class Simulation {
     stepMark?.('daily (all blocks)');
 
     const brainCtx = {
+      disabledModules: this.config.disabledModules,
       observerSight: (person: Person) => this.sightOf(person),
       world: this.world,
       drownAt: this.config.world.drownAt,
@@ -6509,6 +6243,7 @@ export class Simulation {
       homes: this.bandHomes(),
     };
     const actionCtx = {
+      disabledModules: this.config.disabledModules,
       fineWorkPace: (person: Person) => this.config.light.enabled
         ? lightFactor(this.lightAt(person.x, person.y), this.config.light.fineWorkDark) : 1,
       huntLightFactor: (person: Person) => this.config.light.enabled
@@ -6527,10 +6262,12 @@ export class Simulation {
       placeFurniture: (person: Person, host: Building, itemId: string) =>
         this.placeFurniture(person, host, itemId),
       takeFurniture: (person: Person, furniture: Building) => this.takeFurniture(person, furniture),
-      onBuildNeedsMaterials: (person: Person) => {
+      onBuildNeedsMaterials: (person: Person, site: Building) => {
         if (!person.isPlayer) return null;
-        return this.brain.think(person, brainCtx, new Set(['gather_for_site'])) === 'gather_for_site'
-          ? 'started' : 'unavailable';
+        // An explicit work order is not permission to choose a different site
+        // just because the character once backed it or it lies slightly nearer.
+        return this.brain.think(person, { ...brainCtx, orderedConstructionSiteId: site.id },
+          new Set(['gather_for_site'])) === 'gather_for_site' ? 'started' : 'unavailable';
       },
       onEarthworkCutOff: (person: Person, site: Building, reason: string) => {
         this.removeBuilding(site);

@@ -5,7 +5,7 @@ const captureDir = 'artifacts/playwright/captures/m16-bedding-player-use/m16-202
 
 test('orders sleep on household bedding and picks it up from the radial menu', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.goto('/?seed=m16-bedding-player-use&skipIntro=1&lang=es');
+  await page.goto('/?seed=m16-bedding-player-use&skipIntro=1&defaults=1&lang=es');
   await expect(page.locator('.hud-clock')).not.toBeEmpty({ timeout: 15000 });
   await page.locator('.hud-button', { hasText: 'Pausa' }).click();
   const bedding = await page.evaluate(() => {
@@ -35,18 +35,42 @@ test('orders sleep on household bedding and picks it up from the radial menu', a
     const piece = sim.buildings.find((candidate: any) => candidate.def.id === 'bedding' && candidate.hostId === home.id);
     if (!piece) throw new Error('bedding was not placed');
     camera.following = false;
+    // The animation frame clamps the camera even when the simulation is paused.
+    // Clamp now as well: otherwise a click near the map edge can use stale coordinates.
+    camera.zoom = 4;
     camera.snapTo(piece.centerX, piece.centerY);
+    camera.clampTo(sim.world.width, sim.world.height);
     renderer.fogEnabled = false;
     return { x: piece.centerX, y: piece.centerY, id: piece.id };
   });
   mkdirSync(captureDir, { recursive: true });
-  const point = await page.evaluate(({ x, y }) => {
-    const camera = (window as never as { __dynasty: { camera: any } }).__dynasty.camera;
-    return { x: camera.worldToScreenX(x), y: camera.worldToScreenY(y) };
-  }, bedding);
-  await page.mouse.click(point.x, point.y, { button: 'right' });
-  const picker = page.locator('.picker-item', { hasText: 'Lecho' }).first();
-  if (await picker.isVisible().catch(() => false)) await picker.click();
+  const openBeddingMenu = async () => {
+    const point = await page.evaluate(({ x, y }) => {
+      const { sim, camera } = (window as never as { __dynasty: { sim: any; camera: any } }).__dynasty;
+      camera.clampTo(sim.world.width, sim.world.height);
+      const canvas = document.getElementById('view') as HTMLCanvasElement;
+      const rect = canvas.getBoundingClientRect();
+      // worldToScreen is canvas-local, but Playwright clicks in viewport pixels.
+      const clientX = Math.round(rect.left + camera.worldToScreenX(x));
+      const clientY = Math.round(rect.top + camera.worldToScreenY(y));
+      const picked = sim.buildingAt(camera.screenToWorldX(clientX - rect.left),
+        camera.screenToWorldY(clientY - rect.top));
+      return { x: clientX, y: clientY, buildingId: picked?.id ?? null,
+        hit: document.elementFromPoint(clientX, clientY)?.id ?? null };
+    }, bedding);
+    expect(point.buildingId, JSON.stringify(point)).toBe(bedding.id);
+    expect(point.hit, JSON.stringify(point)).toBe('view');
+    await page.mouse.click(point.x, point.y, { button: 'right' });
+    // Any real building target opens the map picker; skipping an absent picker
+    // hid whether the click reached the bedding or only the surrounding ground.
+    const picker = page.locator('.picker');
+    await expect(picker).toBeVisible();
+    const choice = picker.locator('.picker-label', { hasText: /^Lecho$/ });
+    await expect(choice).toBeVisible();
+    await choice.click();
+    await expect(page.locator('.radial-title')).toHaveText('Lecho');
+  };
+  await openBeddingMenu();
   const sleep = page.locator('.radial-item', { hasText: 'Dormir aquí' }).first();
   await expect(sleep).toBeVisible({ timeout: 5000 });
   await expect(page.locator('.radial-item', { hasText: 'Recoger lecho' }).first()).toBeVisible();
@@ -57,9 +81,7 @@ test('orders sleep on household bedding and picks it up from the radial menu', a
     return d.sim.player.action === 'sleep';
   })).toBe(true);
 
-  await page.mouse.click(point.x, point.y, { button: 'right' });
-  const secondPicker = page.locator('.picker-item', { hasText: 'Lecho' }).first();
-  if (await secondPicker.isVisible().catch(() => false)) await secondPicker.click();
+  await openBeddingMenu();
   const take = page.locator('.radial-item', { hasText: 'Recoger lecho' }).first();
   await expect(take).toBeVisible({ timeout: 5000 });
   await page.screenshot({ path: `${captureDir}/02-pick-up-bedding-menu-es.png` });

@@ -73,8 +73,10 @@ import {
 } from '../entities/Inscription.ts';
 import type { CarryConfig, ChildhoodConfig, MotivationConfig, NeedsConfig } from '../core/Config.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { actionEnabled, type ModuleId } from '../core/SimulationModules.ts';
+import { exchangeLocalFood } from '../social/LocalBarter.ts';
 import { recordBlowVictimState } from '../social/ViolenceDiagnostics.ts';
-import { bestFoodFor, consumeFood, consumeFoodAtSource, knowsPoisonous } from '../core/Macros.ts';
+import { bestFoodFor, bestFoodToFeed, consumeFood, consumeFoodAtSource, knowsPoisonous } from '../core/Macros.ts';
 import { expectedFood } from '../ai/Beliefs.ts';
 import {
   TECH, awlFactor, axeFactor, buildFactor, calendarFactor, forageYieldFactor,
@@ -82,10 +84,11 @@ import {
   workableIdea as chooseWorkableIdea, weaponOf, weaponItemOf, weaponAmmoItem, armourOf, protectionOf, type Tech,
 } from '../knowledge/Tech.ts';
 import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
+import { activeDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 import { hasFellingAxe } from '../knowledge/Felling.ts';
 import { mayUse, type PropertyUse } from '../social/Property.ts';
 import {
-  caughtOffender, usingPropertyOf, isHeld, isBound, noteCall, INTERVENABLE,
+  caughtOffender, usingPropertyOf, isHeld, isBound, noteCall,
   RESTRAIN_TICKS, HOLD_TICKS, HOLD_RENEW, HOLD_FOR_ROPE, CALL_TICKS, BIND_TICKS, BOUND_TICKS,
   PATROL_LINGER, GUARD_REASSURES, assailantOf, UNDER_ATTACK_TICKS,
 } from '../social/Defence.ts';
@@ -94,7 +97,7 @@ import {
   FEAST_COMPANY, FEAST_CUP_RELIEF, FEAST_SEAT, FEAST_TICKS, SERVE_EVERY, dishFor, feastVenue, isLarder,
   mayHostFeast,
 } from '../social/Feast.ts';
-import { recordContribution } from '../social/Polity.ts';
+import { noteTempleContribution } from './InstitutionalFoodAccounting.ts';
 import { knowledgeOfPerson } from '../social/Knowledge.ts';
 import {
   weighEvidence, concludeFrom, BLOODIED_TICKS, ASK_TICKS, ASK_RADIUS,
@@ -105,12 +108,18 @@ import { fightingPower } from '../social/Vulnerability.ts';
 import { CORRECT_TICKS, CORRECTION_STEP, hadItComing } from '../social/Restraint.ts';
 import {
   incur, debtTo, settleDebt, offerFor, acceptance, OFFER_AT_LEAST, THREAT_WORTH, ASSAULT_WORTH,
-  AMENDS_TICKS, type Grievance,
+  AMENDS_TICKS,
 } from '../social/Amends.ts';
-import { COMPLAIN_TICKS, PARLEY_TICKS, type Case } from '../social/Justice.ts';
+import type { Case } from '../social/Justice.ts';
+import { executePoliticalRender } from './PoliticalDuesAction.ts';
+import { executeComplaint, executeParley, type JusticeActionServices } from './JusticeActions.ts';
+import { executeGossipAbout } from './DirectedGossipAction.ts';
+import { relayCaughtOffender, relayMurderWitness } from './WitnessTestimony.ts';
+export { worstGrievance } from './JusticeActions.ts';
 import type { EventType } from '../social/Events.ts';
 import { t, aNoun, genderOfNoun } from '../../i18n/i18n.ts';
 import { noteWorkOutcome } from '../core/Mood.ts';
+import { activeWorkEvidenceAudit } from '../knowledge/WorkEvidenceAudit.ts';
 import { support } from '../social/Persuasion.ts';
 import { swimRefusal, swimRouteRefusal } from '../core/Swimming.ts';
 import { canWork } from '../knowledge/Ore.ts';
@@ -121,6 +130,7 @@ import { igniteTorch, TORCH_IGNITION_TICKS } from '../core/Torch.ts';
 import { transferBetweenPeople } from '../core/PersonTransfer.ts';
 
 export interface ActionContext {
+  disabledModules?: readonly ModuleId[];
   fineWorkPace?: (person: Person) => number;
   huntLightFactor?: (person: Person) => number;
   /** A completed, unruined hearth within lighting reach. */
@@ -646,10 +656,6 @@ const ANSWERS_A_BLOW: ReadonlySet<string> = new Set(['flee', 'attack', 'sleep', 
 /** What a child is told to stop when corrected in the middle of it. */
 const MISCHIEF_ACTIONS: ReadonlySet<string> = new Set(['steal', 'sabotage', 'threaten', 'attack']);
 
-/** Ticks to tell somebody what you think of a third party. As short as `give`: a
- * remark, not a negotiation. */
-const GOSSIP_TICKS = 14;
-
 /** Ticks before a person will deliberately approach anyone again. */
 const SOCIAL_COOLDOWN = 220;
 const REJECTED_PROPOSAL_COOLDOWN_DAYS = 3;
@@ -777,6 +783,12 @@ export function shelterNeedsEntry(building: Building, x: number, y: number): boo
 export class ActionSystem {
   execute(person: Person, ctx: ActionContext): void {
     if (!person.alive) return;
+    // Also cover a restored or otherwise already committed action, before
+    // movement, timers, transfers, or event emission can run the module.
+    if (!actionEnabled(person.action, ctx.disabledModules)) {
+      this.abandon(person, 'module_disabled', ctx);
+      return;
+    }
     if (person.action !== 'idle') {
       person.actionTicks++;
       person.lastActionTick = ctx.tick;
@@ -963,9 +975,15 @@ export class ActionSystem {
    * delegate to it — so `noteDid` needs one call site rather than one per verb,
    * and a verb added later cannot forget to record itself.
    */
-  private finish(person: Person, outcome: 'completed' | 'interrupted' | 'failed' = 'completed'): void {
+  private finish(person: Person, outcome: 'completed' | 'interrupted' | 'failed' = 'completed',
+    recordPractice = true): void {
     if (WORK_ACTIONS.has(person.action)) {
       noteWorkOutcome(person, outcome, person.lastActionTick);
+    }
+    if (activeWorkEvidenceAudit && person.yieldKey !== null) {
+      activeWorkEvidenceAudit.recordAttempt({ actor: person.id, key: person.yieldKey,
+        ticks: person.actionTicks, workTicks: person.workedTicks,
+        carriedNutrition: person.yieldNutrition, outcome });
     }
     if (person.yieldKey !== null && person.actionTicks >= 20) {
       const alpha = 0.3 * (1.5 - person.traits.tradition);
@@ -978,7 +996,7 @@ export class ActionSystem {
     person.actionTicks = 0;
     person.yieldKey = null;
     person.yieldNutrition = 0;
-    person.noteDid(person.action);
+    if (recordPractice) person.noteDid(person.action);
     person.clearTarget();
     person.clearOrder();
     person.action = 'idle';
@@ -1023,13 +1041,15 @@ export class ActionSystem {
    * the reason is only meaningful attached to what was being attempted.
    */
   private abandon(person: Person, reason: string, ctx: ActionContext): void {
+    activeDiscoveryAudit?.researchAttention.recordEnd(person.action, 'refusal', reason);
     telemetry.count('abandoned_' + reason);
     ctx.onStopped(person, person.action, reason);
     // Recorded on the person as well as reported to the player. Being stopped
     // is one of the senses an idea can be built out of: somebody whose hands
     // keep being full is somebody who might think of a carrying strap.
     person.noteSaw(reason);
-    this.finish(person, 'failed');
+    // Refusing a disabled module is not even an attempt at its practice.
+    this.finish(person, 'failed', reason !== 'module_disabled');
   }
 
   /**
@@ -1136,6 +1156,8 @@ export class ActionSystem {
     if (reason === 'under_attack') {
       telemetry.count('answered_interrupted_under_attack_action_' + person.action);
     }
+    activeDiscoveryAudit?.researchAttention.recordEnd(person.action,
+      reason === 'nothing_came_of_it' ? 'no_insight' : 'interruption', reason);
     telemetry.count(prefix + reason);
     ctx.onStopped(person, person.action, reason);
     person.noteSaw(reason);
@@ -1185,7 +1207,7 @@ export class ActionSystem {
     // A changed shore must not silently change the source the player chose.
     // Check the requested salt source first; if it disappeared, refuse visibly.
     const freshWithinReach = !orderedToSalt && this.waterWithinReach(person.x, person.y, ctx);
-    if ((!freshWithinReach || orderedToSalt) && this.saltWaterWithinReach(person.x, person.y, ctx)) {
+    if (orderedToSalt && this.saltWaterWithinReach(person.x, person.y, ctx)) {
         // Salt water is available to a person the player explicitly sends to
         // it, but it worsens thirst and harms them. The action ends after one
         // attempt so a standing order cannot turn that warning into repeated
@@ -2019,11 +2041,13 @@ export class ActionSystem {
     let eatenAtSource = 0;
     if (feeds && person.needs.hunger >= ctx.carry.eatAtSourceAt) {
       while (eatenAtSource < pullUnits && person.needs.hunger >= ctx.carry.eatAtSourceAt &&
-        node.amount > 0 && node.take(1) > 0) {
+        node.amount > 0) {
+        const portion = node.take(Math.min(1, pullUnits - eatenAtSource));
+        if (portion <= 0) break;
         consumeFoodAtSource(person, node.itemId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined);
+          ctx.world.waterKind !== undefined, portion);
         person.handled.set(node.itemId, ctx.tick);
-        eatenAtSource++;
+        eatenAtSource += portion;
         telemetry.count('ate_at_source');
       }
     }
@@ -2032,6 +2056,13 @@ export class ActionSystem {
       itemCapacityFor(person, ctx.carry, node.itemId) - person.inventory.count(node.itemId),
     ));
     const taken = node.take(Math.min(pullUnits - eatenAtSource, room));
+    if (activeWorkEvidenceAudit && feeds) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id,
+        key: node.kind === 'fish' ? 'yield:fish' : 'yield:forage',
+        resource: node.kind + ':' + node.itemId, tool: harpoon ? 'spear' : 'no-harpoon',
+        offeredUnits: pullUnits, carriedUnits: taken, sourceEatenUnits: eatenAtSource,
+        room, remaining: node.amount });
+    }
     if (room === 0 && !node.depleted) telemetry.count('hand_capacity_blocked');
     if (taken > 0 || eatenAtSource > 0) {
       telemetry.count('compact_food_nutrition_' + (node.kind === 'fish' ? 'fish' : 'gather'), (ITEMS[node.itemId]?.nutrition ?? 0) * (taken + eatenAtSource));
@@ -2705,15 +2736,23 @@ export class ActionSystem {
     if (fruitId && (ITEMS[fruitId]?.nutrition ?? 0) > 0 &&
       person.needs.hunger >= ctx.carry.eatAtSourceAt) {
       while (eatenAtSource < yieldUnits && person.needs.hunger >= ctx.carry.eatAtSourceAt &&
-        tree.fruit > 0 && tree.pick(1) > 0) {
+        tree.fruit > 0) {
+        const portion = tree.pick(Math.min(1, yieldUnits - eatenAtSource));
+        if (portion <= 0) break;
         consumeFoodAtSource(person, fruitId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined);
+          ctx.world.waterKind !== undefined, portion);
         person.handled.set(fruitId, ctx.tick);
-        eatenAtSource++;
+        eatenAtSource += portion;
         telemetry.count('ate_at_source');
       }
     }
     const picked = tree.pick(Math.min(Math.max(0, yieldUnits - eatenAtSource), room));
+    if (activeWorkEvidenceAudit && fruitId) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id, key: 'yield:pick',
+        resource: 'fruit:' + fruitId, tool: 'not-recorded',
+        offeredUnits: yieldUnits, carriedUnits: picked, sourceEatenUnits: eatenAtSource,
+        room, remaining: tree.fruit });
+    }
     if (room === 0 && tree.fruit > 0) telemetry.count('hand_capacity_blocked');
     if ((picked > 0 || eatenAtSource > 0) && tree.def.fruitItem) {
       telemetry.count('compact_food_nutrition_gather', (ITEMS[tree.def.fruitItem]?.nutrition ?? 0) * (picked + eatenAtSource));
@@ -2755,7 +2794,6 @@ export class ActionSystem {
       return;
     }
 
-    if (person.yieldKey === null) person.yieldKey = 'yield:pick';
     person.targetX = tree.x;
     person.targetY = tree.y;
     if (!this.travel(person, ctx)) return;
@@ -3204,14 +3242,7 @@ export class ActionSystem {
   private noteFoodStored(person: Person, store: Building, food: number, ctx: ActionContext): void {
     if (store.ownerBandId !== person.bandId) return;
     telemetry.count('food_stored_own', food);
-    if (store.id !== ctx.templeByBand?.get(person.bandId)) return;
-    telemetry.count('food_stored_temple', food);
-    // `accounting`: the chief's ledger credits the giver's household.
-    const chiefId = ctx.chiefByBand.get(person.bandId);
-    const household = person.householdId === null ? null : ctx.householdsById.get(person.householdId) ?? null;
-    if (recordContribution(household, food, chiefId === undefined ? null : ctx.peopleById.get(chiefId))) {
-      telemetry.count('contribution_recorded', food);
-    }
+    noteTempleContribution(person, store, food, ctx);
   }
 
   private doTake(person: Person, ctx: ActionContext): void {
@@ -3576,6 +3607,13 @@ export class ActionSystem {
     const room = person.carryCapacity - person.carrying;
     const meatTaken = Math.max(0, Math.min(yielded, room,
       itemCapacityFor(person, ctx.carry, 'meat') - person.inventory.count('meat')));
+    if (activeWorkEvidenceAudit) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id, key: 'yield:hunt',
+        resource: 'animal:' + animal.species, tool: weaponItem ?? 'unarmed',
+        offeredUnits: yielded, carriedUnits: meatTaken, sourceEatenUnits: 0,
+        room: Math.max(0, Math.min(room, itemCapacityFor(person, ctx.carry, 'meat') - person.inventory.count('meat'))),
+        remaining: null });
+    }
     if (meatTaken < yielded) telemetry.count('hand_capacity_blocked');
     person.inventory.add('meat', meatTaken);
     person.yieldNutrition += ITEMS.meat.nutrition * meatTaken;
@@ -3619,12 +3657,17 @@ export class ActionSystem {
     // `isLaden` moves everything.
     if (techPower(person, 'bone_working') > 0) {
       for (const [itemId, count] of [['bone', 3], ['sinew', 2]] as const) {
-        if (person.carryCapacity - person.carrying > 0) {
-          person.inventory.add(itemId, count);
-          telemetry.count('harvest_' + itemId, count);
-        } else {
-          ctx.dropAt(animal.x, animal.y, itemId, count);
+        // As with fat, respect both total room and the item's own limit.
+        // Leave the exact uncarried remainder beside the quarry, not in an
+        // overfilled pack awaiting a later reconciliation at another place.
+        const room = Math.max(0, Math.min(person.carryCapacity - person.carrying,
+          itemCapacityFor(person, ctx.carry, itemId) - person.inventory.count(itemId)));
+        const taken = Math.min(count, room);
+        if (taken > 0) {
+          person.inventory.add(itemId, taken);
+          telemetry.count('harvest_' + itemId, taken);
         }
+        if (taken < count) ctx.dropAt(animal.x, animal.y, itemId, count - taken);
       }
     }
 
@@ -3816,12 +3859,14 @@ export class ActionSystem {
           this.endFeast(person, household, ctx);
           return;
         }
-        if (fromStore !== null) store.store.remove(dish, 1);
-        else person.inventory.remove(dish, 1);
-        // `consumeFoodAtSource` eats one unit that never entered the pack —
-        // the plate is set down and eaten, not carried off.
-        consumeFoodAtSource(guest, dish, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined);
+        const portion = (fromStore !== null ? store.store : person.inventory).remove(dish, 1);
+        // The plate is set down and eaten, not carried off. A small remainder
+        // is not a full meal, but the social event is still a shared meal.
+        if (!consumeFoodAtSource(guest, dish, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
+          ctx.world.waterKind !== undefined, portion)) {
+          this.endFeast(person, household, ctx);
+          return;
+        }
         guest.needs.company = Math.max(0, guest.needs.company - FEAST_COMPANY -
           (dish === 'beer' ? FEAST_CUP_RELIEF * techPower(person, 'brewing') : 0));
         served.push(guest.id);
@@ -3866,69 +3911,13 @@ export class ActionSystem {
     else this.finish(person);
   }
 
-  /**
-   * Carrying a household's due to the temple — M15 phase 38b, `taxation`.
-   *
-   * Two legs. The first takes the due: out of the bearer's own hands when the
-   * order names no building, or out of the household's home store when it
-   * does (as much of `targetItemId` as was asked and as the hands will hold).
-   * The second walks it to the temple and puts it in. Walking only, no long
-   * work, so no interruption check beyond the walk's own; what is in hand when
-   * an interruption comes stays in hand, and is the household's again.
-   */
+  /** Mandatory dues use the same physical movement, refusal and finish paths as before. */
   private doRender(person: Person, ctx: ActionContext): void {
-    if (person.renderTo === null) {
-      // A tribute names its overlord's store; a tax goes to the band's own temple.
-      const templeId = person.renderInto ?? ctx.templeByBand?.get(person.bandId);
-      const temple = templeId === undefined ? null : ctx.buildingsById.get(templeId) ?? null;
-      if (!temple || !isLarder(temple)) {
-        this.abandon(person, 'no_temple', ctx);
-        return;
-      }
-      const itemId = person.targetItemId;
-      const wanted = person.targetItemCount ?? 1;
-      let taken = 0;
-      let garmentUnitIds: string[] | undefined;
-      if (itemId !== null && person.targetBuildingId === null) {
-        taken = Math.min(wanted, person.inventory.count(itemId));
-        if (ITEMS[itemId]?.garment) {
-          garmentUnitIds = person.inventory.garmentUnitsOf(itemId).slice(0, taken).map(unit => unit.unitId);
-        }
-      } else if (itemId !== null) {
-        const home = this.reachBuilding(person, ctx, { ok: isLarder, reason: 'nothing_to_render' });
-        if (!home) return;
-        const room = Math.max(0, itemCapacityFor(person, ctx.carry, itemId) - person.inventory.count(itemId));
-        const before = ITEMS[itemId]?.garment
-          ? new Set(person.inventory.garmentUnitsOf(itemId).map(unit => unit.unitId))
-          : null;
-        taken = home.store.transferTo(person.inventory, itemId, Math.min(wanted, room));
-        if (before) {
-          garmentUnitIds = person.inventory.garmentUnitsOf(itemId)
-            .filter(unit => !before.has(unit.unitId)).slice(0, taken).map(unit => unit.unitId);
-        }
-      }
-      if (taken <= 0 || itemId === null) {
-        this.abandon(person, 'nothing_to_render', ctx);
-        return;
-      }
-      person.renderGoods = { itemId, count: taken, ...(garmentUnitIds ? { garmentUnitIds } : {}) };
-      person.renderTo = temple.id;
-      person.targetBuildingId = temple.id;
-      return;
-    }
-    const temple = this.reachBuilding(person, ctx, { ok: isLarder, reason: 'no_temple' });
-    if (!temple) return;
-    const goods = person.renderGoods;
-    const paid = goods
-      ? temple.accept(person.inventory, goods.itemId, goods.count, goods.garmentUnitIds)
-      : 0;
-    if (paid <= 0) {
-      this.abandon(person, 'store_full', ctx);
-      return;
-    }
-    reconcileCarry(person, ctx.carry, ctx.dropAt);
-    telemetry.count(person.renderInto !== null ? 'tribute_delivered' : 'tax_collected', paid);
-    this.finish(person);
+    executePoliticalRender(person, ctx, {
+      reachBuilding: requirement => this.reachBuilding(person, ctx, requirement),
+      abandon: reason => this.abandon(person, reason, ctx),
+      finish: () => this.finish(person),
+    });
   }
 
   /**
@@ -5692,6 +5681,7 @@ export class ActionSystem {
     person.actionTimer--;
     person.workedTicks++;
     idea.effort++;
+    activeDiscoveryAudit?.researchAttention.recordEffort(idea, 'ponder');
     if (person.actionTimer > 0) {
       // Thinking needs a head, not hands, so a full pack is no reason to stop —
       // but hunger and cold still reach them, which is the whole point of this
@@ -5714,6 +5704,7 @@ export class ActionSystem {
       (0.18 + person.traits.intelligence * 0.3 + person.traits.curiosity * 0.15
         + person.skillFactor(def.skill) * 0.2) * (shelvesNear ? LIBRARY_INSIGHT : 1));
     if (!ctx.rng.chance(chance)) {
+      activeDiscoveryAudit?.researchAttention.recordRoll(idea, false);
       telemetry.count('ponder_nothing');
       // Nothing came of it, and the player is told so. An hour of a character's
       // day disappearing without explanation is the exact complaint this
@@ -5816,6 +5807,7 @@ export class ActionSystem {
     }
     person.actionTimer--;
     idea.effort++;
+    activeDiscoveryAudit?.researchAttention.recordEffort(idea, 'discuss');
     if (person.actionTimer > 0) {
       this.interruptSocialWork(person, ctx, 'interrupted_discuss_',
         answersColdTech(idea.tech) ? 'cold' : undefined);
@@ -5843,6 +5835,7 @@ export class ActionSystem {
     this.settleOverWork(person, partner, ctx, DISCUSS_WARMTH, DISCUSS_RELIEF);
 
     if (!ctx.rng.chance(chance)) {
+      activeDiscoveryAudit?.researchAttention.recordRoll(idea, false);
       telemetry.count('discuss_nothing');
       this.stop(person, 'nothing_came_of_it', ctx, 'talked_');
       person.socialCooldownUntil = ctx.tick + SOCIAL_COOLDOWN;
@@ -5866,6 +5859,7 @@ export class ActionSystem {
     route: string
   ): void {
     const def = TECH[idea.tech];
+    activeDiscoveryAudit?.researchAttention.recordRoll(idea, true);
     telemetry.count('breakthrough_' + route);
     const refined = ctx.knowledge.advance(person, idea, amount, ctx.tick);
     if (refined) {
@@ -6215,7 +6209,12 @@ export class ActionSystem {
       return;
     }
 
-    const foodId = bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice);
+    // Re-evaluate the offer at delivery: the eater may have learned plant
+    // lore, or the acceptable stock may have changed on the way here.
+    // Ordinary physical handovers are not consumption.
+    const foodId = feedsDependentChild
+      ? bestFoodToFeed(person, other, ctx.motivation.cravings, ctx.motivation.beliefChoice)
+      : bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice);
     if (!foodId) {
       this.abandon(person, 'nothing_to_give', ctx);
       return;
@@ -6232,7 +6231,7 @@ export class ActionSystem {
       // out of a full child's inventory and dropped at their feet.
       for (let i = 0; i < given; i++) {
         consumeFoodAtSource(other, foodId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined);
+          ctx.world.waterKind !== undefined, Math.min(1, given - i));
       }
     } else {
       other.inventory.add(foodId, given);
@@ -6280,43 +6279,11 @@ export class ActionSystem {
       return;
     }
 
-    const myFood = person.inventory.bestFood();
-    const theirFood = other.inventory.bestFood();
-    if (!myFood || !theirFood) {
+    const value = exchangeLocalFood(person, other);
+    if (value === null) {
       this.abandon(person, 'nothing_to_trade', ctx);
       return;
     }
-    const myUnits = Math.max(1, Math.min(2, Math.floor(person.inventory.count(myFood) / 3)));
-    // M15 phase 36 (fase 18b): without `trade`, nobody is weighing the two
-    // sides against each other — the old behaviour, two counts picked
-    // independently of what either heap is worth. Knowing it balances the
-    // swap by `ItemDef.baseValue` instead, which is the whole effect the
-    // node declares.
-    let theirUnits: number;
-    if (techPower(person, 'trade') > 0) {
-      const theirCap = Math.max(1, Math.floor(other.inventory.count(theirFood) / 3));
-      const myValue = myUnits * (ITEMS[myFood]?.baseValue ?? 1);
-      const theirValuePerUnit = ITEMS[theirFood]?.baseValue ?? 1;
-      const fairUnits = Math.max(1, Math.round(myValue / theirValuePerUnit));
-      theirUnits = Math.min(theirCap, fairUnits);
-    } else {
-      theirUnits = Math.max(1, Math.min(2, Math.floor(other.inventory.count(theirFood) / 3)));
-    }
-    const givenByMe = person.inventory.remove(myFood, myUnits);
-    const givenByThem = other.inventory.remove(theirFood, theirUnits);
-    if (givenByMe === 0 || givenByThem === 0) {
-      // Put back whatever the failing side already gave, so a trade that
-      // cannot complete on both legs leaves neither party out of pocket.
-      if (givenByMe > 0) person.inventory.add(myFood, givenByMe);
-      if (givenByThem > 0) other.inventory.add(theirFood, givenByThem);
-      this.abandon(person, 'nothing_to_trade', ctx);
-      return;
-    }
-    other.inventory.add(myFood, givenByMe);
-    person.inventory.add(theirFood, givenByThem);
-
-    const value =
-      (ITEMS[myFood]?.nutrition ?? 0) * givenByMe + (ITEMS[theirFood]?.nutrition ?? 0) * givenByThem;
     ctx.social.emit(
       'trade', person, other,
       Math.min(1, value / 100),
@@ -6533,82 +6500,21 @@ export class ActionSystem {
     this.finishSocial(person, ctx.tick);
   }
 
-  /**
-   * Taking something to the chief — M12 phase 2b. Either a wrong done to this
-   * person that nobody has put right, or a demand another people's chief put
-   * to them to carry home; the demand first, since it is not theirs to sit on.
-   * Walk up, say it, and hear what the chief makes of it — the verdict is
-   * `Simulation.hearComplaint`'s, and comes back as the reason this ended.
-   */
-  private doComplain(person: Person, ctx: ActionContext): void {
-    const chief = this.approach(person, ctx);
-    if (!chief) return;
-    if (ctx.chiefByBand.get(person.bandId) !== chief.id) {
-      this.abandon(person, 'not_the_chief', ctx);
-      return;
-    }
-    const told = person.carriedDemand ?? caseOf(person, worstGrievance(person));
-    if (!told) {
-      this.abandon(person, 'nothing_to_complain_of', ctx);
-      return;
-    }
-
-    if (person.actionTimer <= 0) {
-      person.actionTimer = COMPLAIN_TICKS;
-      return;
-    }
-    person.actionTimer--;
-    if (person.actionTimer > 0) {
-      const stopped = this.interruption(person, ctx, { ignoreLaden: true });
-      if (stopped) this.stop(person, stopped, ctx, 'complaint_');
-      return;
-    }
-
-    if (person.carriedDemand) {
-      person.carriedDemand = null;
-      telemetry.count('demand_carried_heard');
-    } else {
-      const grievance = person.grievances.find(g => g.againstId === told.accusedId);
-      if (grievance) grievance.lodged = true;
-      // Keep the phase-1 check's numerator to a victim telling their own
-      // chief. A demand brought home after a parley reaches a chief too, but
-      // it is a different route and must not count as a victim complaint.
-      telemetry.count('complaint_grievance_heard');
-    }
-    const outcome = ctx.onComplaint(person, chief, told);
-    telemetry.count('complaint_heard');
-    this.stop(person, outcome, ctx, 'complaint_');
+  private justiceActionServices(person: Person, ctx: ActionContext): JusticeActionServices {
+    return {
+      approach: () => this.approach(person, ctx),
+      abandon: reason => this.abandon(person, reason, ctx),
+      interruption: () => this.interruption(person, ctx, { ignoreLaden: true }),
+      stop: (reason, prefix) => this.stop(person, reason, ctx, prefix),
+    };
   }
 
-  /**
-   * A chief putting a wrong done to their people to somebody of the people
-   * who did it — M12 phase 2b. Whoever of them is at hand: their chief if
-   * possible, and anybody else to carry it home if not.
-   */
+  private doComplain(person: Person, ctx: ActionContext): void {
+    executeComplaint(person, ctx, this.justiceActionServices(person, ctx));
+  }
+
   private doParley(person: Person, ctx: ActionContext): void {
-    const envoy = this.approach(person, ctx);
-    if (!envoy) return;
-    const index = person.docket.findIndex(c => c.accusedBandId === envoy.bandId);
-    if (index < 0) {
-      this.abandon(person, 'no_case_against_them', ctx);
-      return;
-    }
-
-    if (person.actionTimer <= 0) {
-      person.actionTimer = PARLEY_TICKS;
-      return;
-    }
-    person.actionTimer--;
-    if (person.actionTimer > 0) {
-      const stopped = this.interruption(person, ctx, { ignoreLaden: true });
-      if (stopped) this.stop(person, stopped, ctx, 'parley_');
-      return;
-    }
-
-    const [told] = person.docket.splice(index, 1);
-    const outcome = ctx.onParley(person, envoy, told!);
-    telemetry.count('parley_held');
-    this.stop(person, outcome, ctx, 'parley_');
+    executeParley(person, ctx, this.justiceActionServices(person, ctx));
   }
 
   /**
@@ -6822,15 +6728,7 @@ export class ActionSystem {
   private doAnswerCall(person: Person, ctx: ActionContext): void {
     const caller = this.approach(person, ctx);
     if (!caller) return;
-    const offenderId = caughtOffender(caller, ctx.tick);
-    if (offenderId !== null && offenderId !== person.id) {
-      person.caughtId = offenderId;
-      person.caughtTick = ctx.tick;
-      const story = caller.memory.all().find(m =>
-        m.actorId === offenderId && m.firsthand && INTERVENABLE.has(m.type));
-      if (story) ctx.social.tellStory(caller, person, story, ctx.peopleById, ctx.tick);
-      telemetry.count('help_told');
-    }
+    relayCaughtOffender(caller, person, ctx);
     person.helpCallerId = null;
     telemetry.count('help_answered');
     this.finish(person);
@@ -7041,12 +6939,7 @@ export class ActionSystem {
       if (!other.alive || other.id === person.id || other.isChild || open.asked.has(other.id)) continue;
       open.asked.add(other.id);
       telemetry.count('investigation_asked');
-      for (const memory of other.memory.all()) {
-        if (memory.type === 'murder' && memory.targetId === dead.id && memory.firsthand &&
-          memory.actorId !== other.id) {
-          ctx.social.tellStory(other, person, memory, ctx.peopleById, ctx.tick);
-        }
-      }
+      relayMurderWitness(other, person, dead.id, ctx);
       weighEvidence(other, dead, open.diedTick, true, person.id, scores);
     }
     telemetry.count('investigation_rounds');
@@ -7223,62 +7116,16 @@ export class ActionSystem {
     this.finishSocial(person, ctx.tick);
   }
 
-  /**
-   * Telling somebody what you think of a third party — `slander` when the
-   * story is bad, `praise` when it is good. Both share this body; only the
-   * `sign` handed to `Memory.bestStoryAbout` differs.
-   *
-   * M11 phases 3c and 5c together. Two things happen, and they are different
-   * questions: `tellStory` passes the underlying fact on as hearsay, exactly
-   * as an ordinary conversation's gossip would, and `emit` records the act of
-   * saying it as its own judged deed. The subject is *not* told automatically
-   * — `emit`'s `notifyTarget: false` is the point of this whole pass: nobody
-   * learns they were talked about unless they happen to be standing close
-   * enough to overhear it, the same rule that already governs everything
-   * else in this game.
-   *
-   * The story is re-fetched here rather than trusted from when the scorer
-   * chose it, on the same principle `talkModeOf` already follows: the walk
-   * over takes time, and by the time it ends the listener may have heard it
-   * from somebody else, or it may have decayed below the telling floor.
-   */
+  /** Directed gossip uses the shared movement and completion lifecycle. */
   private doGossipAbout(person: Person, ctx: ActionContext, sign: 'bad' | 'good'): void {
-    const other = this.approach(person, ctx);
-    if (!other) return;
-
-    if (person.actionTimer <= 0) {
-      person.actionTimer = GOSSIP_TICKS;
-      return;
-    }
-    person.actionTimer--;
-    if (person.actionTimer > 0) {
-      const stop = this.interruption(person, ctx, { ignoreLaden: true });
-      if (stop) this.stop(person, stop, ctx, 'gossiped_');
-      return;
-    }
-
-    const subjectId = person.targetSubjectId;
-    const subject = subjectId === null ? null : ctx.peopleById.get(subjectId);
-    if (!subject || !subject.alive) {
-      this.abandon(person, 'subject_gone', ctx);
-      return;
-    }
-    const story = person.memory.bestStoryAbout(subjectId!, other.memory, sign);
-    if (!story) {
-      this.abandon(person, 'nothing_to_tell', ctx);
-      return;
-    }
-
-    ctx.social.tellStory(person, other, story, ctx.peopleById, ctx.tick);
-    ctx.social.emit(
-      sign === 'bad' ? 'slander' : 'praise', person, subject,
-      Math.min(1, story.salience),
-      ctx.tick, ctx.peopleHash, ctx.sightRadius,
-      false
-    );
-    telemetry.count(sign === 'bad' ? 'slander_told' : 'praise_told');
-    other.socialCooldownUntil = ctx.tick + SOCIAL_COOLDOWN;
-    this.finishSocial(person, ctx.tick);
+    executeGossipAbout(person, ctx, sign, {
+      approach: () => this.approach(person, ctx),
+      interruption: () => this.interruption(person, ctx, { ignoreLaden: true }),
+      stop: (reason, prefix) => this.stop(person, reason, ctx, prefix),
+      abandon: reason => this.abandon(person, reason, ctx),
+      finishSocial: () => this.finishSocial(person, ctx.tick),
+      socialCooldown: SOCIAL_COOLDOWN,
+    });
   }
 
   private doSlander(person: Person, ctx: ActionContext): void {
@@ -7451,28 +7298,3 @@ export class ActionSystem {
   }
 }
 
-/**
- * The grievance somebody most wants put right, M12 phase 2b: not yet taken to
- * the chief, the worst kind of wrong first and the latest of those.
- */
-export function worstGrievance(person: Person): Grievance | null {
-  const rank: Record<Grievance['kind'], number> = { theft: 1, threaten: 2, assault: 3 };
-  let best: Grievance | null = null;
-  for (const g of person.grievances) {
-    if (g.lodged) continue;
-    if (!best || rank[g.kind] > rank[best.kind] || (rank[g.kind] === rank[best.kind] && g.tick > best.tick)) {
-      best = g;
-    }
-  }
-  return best;
-}
-
-/** A grievance as a case put to a chief. */
-function caseOf(person: Person, grievance: Grievance | null): Case | null {
-  if (!grievance) return null;
-  return {
-    plaintiffId: person.id, plaintiffBandId: person.bandId,
-    accusedId: grievance.againstId, accusedBandId: grievance.againstBandId,
-    kind: grievance.kind, tick: grievance.tick,
-  };
-}

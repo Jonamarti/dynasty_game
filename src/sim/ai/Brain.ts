@@ -17,6 +17,9 @@
  * steal, talk, attack, teach) on the same interface.
  */
 import type { Person } from '../entities/Person.ts';
+import { activeDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
+import type { ResearchSelection } from '../knowledge/ResearchAttentionAudit.ts';
+import { localSupplyProbe } from '../knowledge/ResearchSupplyAudit.ts';
 import { cannotRun, needsTending, poisonGrade } from '../entities/Body.ts';
 import { RESOURCE_KINDS, type ResourceNode } from '../entities/ResourceNode.ts';
 import { isBuried, SNOW_BURY_AT } from '../core/Snow.ts';
@@ -38,13 +41,15 @@ import { hasFellingAxe } from '../knowledge/Felling.ts';
 import { averageRenown, type Household } from '../entities/Household.ts';
 import { statusPressure } from './Status.ts';
 import { ATTEND, FEAST, FEAST_MIN_GUESTS, FEAST_RADIUS, feastVenue, mayHostFeast } from '../social/Feast.ts';
-import { SOLDIER_DRILL, SOLDIER_FORAGE, SOLDIER_RATION_PULL, templePull } from '../social/Polity.ts';
+import { SOLDIER_DRILL, SOLDIER_FORAGE, SOLDIER_RATION_PULL } from '../social/Polity.ts';
+import { storageHouseholdId, surplusTemplePreference, hasTempleRations, institutionalLarderPreference } from './InstitutionalStorageScoring.ts';
 import { curiosityNeed } from './Temperament.ts';
 import { possessionPressure } from './Possession.ts';
 import type { BandRelations } from '../social/BandRelations.ts';
 import type { Tree } from '../entities/Tree.ts';
 import type { Animal } from '../entities/Animal.ts';
 import { chooseCravingFood } from './FoodChoice.ts';
+import { observeFoodDecision } from './FoodDecisionEvidence.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { GARMENT_SLOTS } from '../entities/Equipment.ts';
 import { houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
@@ -65,6 +70,7 @@ import { INSCRIPTIONS, type Inscription } from '../entities/Inscription.ts';
 import { pressedByNeed, EARSHOT } from '../systems/ActionSystem.ts';
 import type { NeedsConfig } from '../core/Config.ts';
 import { DEFAULT_CONFIG } from '../core/Config.ts';
+import { actionEnabled, moduleEnabled, type ModuleId } from '../core/SimulationModules.ts';
 import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
 import { JOBS, WORK_ACTIONS } from '../entities/Job.ts';
 import { chooseAmongBest } from '../core/Choice.ts';
@@ -79,9 +85,9 @@ import type { Corpse } from '../entities/Corpse.ts';
 import type { ItemPile } from '../entities/ItemPile.ts';
 import type { CarryConfig } from '../core/Config.ts';
 import { canTake } from '../core/Carry.ts';
+import { planPantryUnload } from './PantryAccess.ts';
 import {
   isCaptive, isEscapee, captorWatching, ESCAPE, ESCAPE_HOME, HOME_REACHED, CAPTURE_OVER_PREDATION,
-  RAID_CAPTURE,
 } from '../social/Captivity.ts';
 import { TERRITORY_RADIUS } from '../systems/BandSystem.ts';
 import {
@@ -91,14 +97,17 @@ import {
 } from '../social/Defence.ts';
 import { recordUnderAttackDecision } from '../social/ViolenceDiagnostics.ts';
 import { offerFor, OFFER_AT_LEAST, REFUSAL_COOLDOWN, AMENDS } from '../social/Amends.ts';
-import { COMPLAIN, COMPLAIN_AFTER, PARLEY } from '../social/Justice.ts';
+import { scoreInstitutionalJustice } from './InstitutionalJusticeScoring.ts';
+import { scoreRaidCapture } from './RaidCaptureScoring.ts';
+import { conversationNewsWeight, NEWS_PULL, NEWS_URGE } from './ConversationNewsScoring.ts';
+import { scoreDirectedGossip } from './DirectedGossipScoring.ts';
 import {
   ownPeopleLicence, tailLicence, conscienceBrake, strangerBrake, mischiefChild, CORRECT,
 } from '../social/Restraint.ts';
 import { drivePressures, urgencyCurve, type DrivePressures } from './Drives.ts';
 import { actionsForDrive, carriesEdibleFood, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
 import { purposeAppetite, sensitivity } from './Temperament.ts';
-import { appealOf, bestFoodFor, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';
+import { appealOf, bestFoodFor, bestFoodToFeed, cravings, hydrationOf, knowsPoisonous, VARIETY_WEIGHT } from '../core/Macros.ts';
 import type { ChildhoodConfig, MotivationConfig } from '../core/Config.ts';
 import { anchorOf, childRadius, reachOf, withinReach, type Anchor } from './Anchor.ts';
 import { cryOf, infantNeedingNursing } from './Nursing.ts';
@@ -113,6 +122,9 @@ import { handsEmptyForSwimming } from '../core/Swimming.ts';
 import { findDraftPen, claimDraftTeam, hasSeedContainer } from '../systems/Draft.ts';
 
 export interface BrainContext {
+  /** Only the controlled builder's material-fetch handoff supplies this. */
+  orderedConstructionSiteId?: number;
+  disabledModules?: readonly ModuleId[];
   observerSight?: (person: Person) => number;
   world: World;
   /** Cold/fatigue limit for the estimated swimming route. */
@@ -288,6 +300,7 @@ interface FoundTargets {
   storeTarget: Building | null;
   storeItemId: string | null;
   storeItemCount: number | null;
+  pantryUnload: boolean;
   larderTarget: Building | null;
   /** A household fat store selected specifically to keep its lamp lit. */
   lampFatStore: Building | null;
@@ -425,6 +438,7 @@ function actionAnswersDrive(drive: CommitmentDrive, action: string, found: Found
       if (action === 'hunt') return found.quarry !== null;
       if (action === 'reap') return found.fieldTarget !== null;
       if (action === 'take') return found.larderTarget !== null;
+      if (action === 'store') return found.pantryUnload && found.storeTarget !== null && found.storeItemId !== null;
       if (action === 'pickup') return found.pickupPile !== null && found.pickupItem !== null &&
         (ITEMS[found.pickupItem]?.nutrition ?? 0) > 0;
       if (action === 'bring_food') return found.bringFoodPoint !== null && carriesEdibleFood(person);
@@ -782,30 +796,6 @@ const COMPOST_WANTED = 0.97;
  * transmission column before the death count: it moves first, and it moves
  * because teaching needs somebody with years to be taught.
  */
-/**
- * How far somebody will go out of their way toward a listener who has not heard
- * their news, in the same units as `opinion`.
- *
- * `bond` is 12 and buys about a dozen tiles of walking toward one's own chief.
- * This is under half of that at full salience, which is the intended ordering:
- * news redirects a conversation that was going to happen, it does not
- * manufacture one across the camp. That is the same argument the `bond` comment
- * below already makes for why belonging is absent from `talk`'s own score.
- */
-const NEWS_PULL = 5;
-
-/**
- * What having something untold is worth on `talk`'s own score.
- *
- * Sits beside the 0.09 floor rather than scaling the loneliness term, and is of
- * the same order as it: a fresh grievance roughly doubles a comfortable
- * person's baseline inclination to go and find somebody. Bigger than this and
- * `ai-uses-many-actions` starts reporting a world that does nothing but talk,
- * which is the failure the floor's own comment already warns about from the
- * other direction.
- */
-const NEWS_URGE = 0.1;
-
 const PREDATION = 0.7;
 
 /**
@@ -905,11 +895,15 @@ export class Brain {
     const answeringAssailant = telemetry.isEnabled() && assailantOf(
       person, id => ctx.peopleById?.get(id), ctx.time.tick,
     ) !== null;
+    const attention = activeDiscoveryAudit?.researchAttention;
+    let selection: ResearchSelection | undefined;
     const recordDecision = (action: string | null): string | null => {
       if (answeringAssailant) recordUnderAttackDecision(action);
       return action;
     };
-    const { scores, found } = this.score(person, ctx);
+    const { scores, found } = this.score(person, ctx,
+      attention && !person.isChild && person.ideas.length > 0
+        ? value => { selection = value; } : undefined);
     // `score` sorts descending and only keeps positive scores, so the best
     // thing this person is inclined to do is at the front of whichever list
     // survives the filter — and the filtered list is still sorted, which is
@@ -922,6 +916,25 @@ export class Brain {
     const tieMargin = ctx.commitmentTieMargin ?? DEFAULT_CONFIG.ai.commitmentTieMargin;
     const pressures = lastDrives.get(person.id);
     let decisionPool = pool;
+    const observeDecision = (action: string | null) => {
+      if (telemetry.isEnabled()) {
+        observeFoodDecision(person, found, scores, pool, decisionPool, action,
+          ctx.world.waterKind !== undefined, allowed !== undefined);
+      }
+      if (attention && selection) {
+        attention.observeDecision(person, selection, scores, pool, decisionPool, action);
+        // Observe actual choices only, before setup changes targets. A matching
+        // material errand is an incidental match, not inferred research intent.
+        activeDiscoveryAudit?.researchSupply.observeDecision(person, () => localSupplyProbe(
+          person, ctx, !pressedByNeed(person, ctx.needs.workLimits),
+          action === 'gather' || action === 'gather_for_site' ? found.matNode?.itemId ?? null :
+          action === 'forage' ? found.foodNode?.itemId ?? null :
+          action === 'pickup' ? found.pickupItem :
+          action === 'take' ? found.takeItemId :
+          action === 'cut_grass' && found.grassSpot ? 'thatch' : null,
+        ));
+      }
+    };
     let preferredDrive: CommitmentDrive | null = null;
     const saveCommitment = (action: string) => {
       if (person.isPlayer || allowed || person.order !== null || person.targetX === null || person.targetY === null) {
@@ -1017,6 +1030,7 @@ export class Brain {
     if (urgentDrink || urgentFoodAction || urgentFoodExplore || continuingRoute) {
       const chosen = urgentDrink ? 'drink' : urgentFoodAction ? urgentFoodRow!.id :
         urgentFoodExplore ? 'explore' : person.action;
+      observeDecision(chosen);
       this.setup(person, chosen, ctx, found);
       saveCommitment(chosen);
       return recordDecision(chosen);
@@ -1028,6 +1042,7 @@ export class Brain {
     // rather than in `score`.
     const chosen = chooseAmongBest(decisionPool, ctx.choiceRng, ctx.choiceSpread)?.id
       ?? (allowed ? null : 'wander');
+    observeDecision(chosen);
     if (chosen === null) return recordDecision(null);
     this.setup(person, chosen, ctx, found);
     saveCommitment(chosen);
@@ -1043,7 +1058,8 @@ export class Brain {
    * surface and the game surface are the same code path, so a score table that
    * looks wrong in play is the same one the tools print.
    */
-  score(person: Person, ctx: BrainContext): { scores: ScoredAction[]; found: FoundTargets } {
+  score(person: Person, ctx: BrainContext,
+    onResearch?: (selection: ResearchSelection) => void): { scores: ScoredAction[]; found: FoundTargets } {
     const scores: ScoredAction[] = [];
     this.rememberedNodeTargets.clear();
     this.toldNodeTargets.clear();
@@ -1080,10 +1096,9 @@ export class Brain {
     // does not go looking for their own. Measured: with the job bias alone a
     // soldier on `polity` spent a quarter of their samples foraging and
     // carried food three samples in four, so never once went to the temple.
-    const rationTemple = person.job === 'soldier' ? ctx.templeByBand?.get(person.bandId) : undefined;
-    const rationed = rationTemple !== undefined &&
-      (ctx.buildingsById.get(rationTemple)?.store.bestFood() ?? null) !== null;
+    const rationed = hasTempleRations(person, ctx);
     const add = (id: string, score: number) => {
+      if (!actionEnabled(id, ctx.disabledModules)) return;
       const appetite = WORK_ACTIONS.has(id) ? industriousAppetite : IDLE_ACTIONS.has(id) ? idle : 1;
       const jobBias = job && WORK_ACTIONS.has(id)
         ? (job.actions.includes(id) ? JOB_BIAS_UP : JOB_BIAS_DOWN)
@@ -1605,8 +1620,6 @@ export class Brain {
     let kinDefence = '';
     let correctee: Person | null = null;
     let amendsTo: Person | null = null;
-    let complainTo: Person | null = null;
-    let parleyWith: Person | null = null;
     let peaceWith: Person | null = null;
     let helpCallerTarget: Person | null = null;
     let bindTarget: Person | null = null;
@@ -1629,6 +1642,7 @@ export class Brain {
     let storeTarget: Building | null = null;
     let storeItemId: string | null = null;
     let storeItemCount: number | null = null;
+    let pantryUnload = false;
     let larderTarget: Building | null = null;
     let lampFatStore: Building | null = null;
     let takeItemId: string | null = null;
@@ -1670,24 +1684,7 @@ export class Brain {
       // Somebody you have not just spoken to. Without this cooldown two people
       // standing together re-open the same conversation forever and never do
       // anything else.
-      // What this person is carrying that somebody nearby might not have heard.
-      //
-      // The owner's rule is that nothing is known until it is seen or told, and
-      // the machinery for it was already right: `emit` tells the victim and
-      // whoever was in sight and nobody else, a victim's memory floors at
-      // `VICTIM_FLOOR` so it never fades, and `converse` passes the best untold
-      // story on. The half that was missing is the *wanting to*. A robbed man
-      // would keep his grievance for the rest of his life and mention it only
-      // if loneliness happened to send him to somebody, which is why a theft in
-      // an empty clearing could stay unknown for a season with the victim
-      // walking past the whole band every day.
-      //
-      // Read once per think tick rather than per candidate — see
-      // `Memory.bestStory` for why that matters here.
-      const myNews = person.memory.bestStory();
-      const newsWeight = myNews === null ? 0 : myNews.salience;
-      const untold = (other: Person) =>
-        myNews !== null && !other.memory.has(myNews.eventId) ? newsWeight : 0;
+      const untold = conversationNewsWeight(person, ctx.disabledModules);
 
       // M11 phase 14b: a frightened person keeps to their own — as a
       // preference over company, never a refusal. See `STRANGER_AVERSION`.
@@ -1760,49 +1757,11 @@ export class Brain {
           + (person.householdId !== null && person.householdId === companion.householdId &&
             seatedOnBench(companion, ctx.buildingsById) ? belongingNeed(person) * 0.08 : 0));
 
-        // Slander and praise: the sharpest bad story and the sharpest good
-        // one this person is carrying, told to the same listener `talk`
-        // would go to and framed as a judgement of whoever they are about.
-        // Notes 6 and 8 — nobody invents a story, and `malice` is what makes
-        // somebody want to tell the bad one unkindly rather than merely
-        // mention it.
-        //
-        // Deliberately *not* `myNews` above: `DEED_SALIENCE` weighs a wrong
-        // far above a kindness and a victim's memory of it never fades, so
-        // the single most-vivid thing almost anybody is carrying is a
-        // grievance. Scoring gossip from `myNews` alone left `praise`
-        // unreachable for anyone who had ever witnessed anything bad — which
-        // by the second season is everybody. See `Memory.bestSignedStory`.
-        const signedNews = person.memory.bestSignedStory();
-        const badNews = signedNews.bad;
-        // The 0.15 floor matches `bestStoryAbout`'s own — scoring this from a
-        // fainter memory would send somebody on a walk `doSlander` can only
-        // refuse at the other end.
-        if (badNews && badNews.salience >= 0.15 &&
-            badNews.actorId !== person.id && badNews.actorId !== companion.id &&
-            !companion.memory.has(badNews.eventId)) {
-          // Privacy, on the model `steal` already uses below: what a gossip
-          // actually risks is being overheard running somebody down, not the
-          // walk over. A crowd does not kill the urge, it just makes
-          // somebody wait for a thinner one — note 6/3c, the half of
-          // "nothing is known unless seen or told" that applies to a
-          // conversation as much as to a theft.
-          const listenerId = companion.id;
-          const onlookers = ctx.peopleHash
-            .queryRadius(person.x, person.y, ctx.sightRadius)
-            .filter(o => o.alive && o.id !== person.id && o.id !== listenerId).length;
-          const privacy = 1 / (1 + onlookers * 0.45);
-          add('slander', badNews.salience * (0.4 + person.traits.malice * 1.4) * privacy
-            * this.proximityBonus(person, companion, ctx.sightRadius));
-          slanderSubjectId = badNews.actorId;
-        }
-        const goodNews = signedNews.good;
-        if (goodNews && goodNews.salience >= 0.15 &&
-            goodNews.actorId !== person.id && goodNews.actorId !== companion.id &&
-            !companion.memory.has(goodNews.eventId)) {
-          add('praise', goodNews.salience * (0.25 + person.traits.loyalty * 0.5 + status * STATUS_READER_PULL)
-            * this.proximityBonus(person, companion, ctx.sightRadius));
-          praiseSubjectId = goodNews.actorId;
+        if (moduleEnabled('directedGossip', ctx.disabledModules)) {
+          ({ slanderSubjectId, praiseSubjectId } = scoreDirectedGossip(person, companion, ctx, status, STATUS_READER_PULL, {
+            add,
+            proximityBonus: target => this.proximityBonus(person, target, ctx.sightRadius),
+          }));
         }
       }
 
@@ -2042,16 +2001,26 @@ export class Brain {
       const carriedNut = this.carriedNutrition(person);
       const roleOf = (other: Person) => other.needs.hunger >= CHILD_FEED_AT
         ? feederRole(person, other, ctx.childhood, ctx.peopleById, ctx.sightRadius) : null;
-      const ownChildren = carriedNut > 0 ? neighbours.filter(other => roleOf(other) === 'parent') : [];
+      // Scope this new gate to a refusal by the eater. A null carriedFood
+      // already meant an impossible offer before this fix; do not change
+      // those unrelated legacy decision opportunities here. The executor
+      // still refuses them. Reuse the donor's normal selection above, and
+      // rescan only if the recipient recognizes that food as poisonous.
+      const canFeed = (other: Person) => carriedFood === null ||
+        !knowsPoisonous(other, carriedFood) ||
+        bestFoodToFeed(person, other, ctx.motivation.cravings, ctx.motivation.beliefChoice) !== null;
+      const ownChildren = carriedNut > 0
+        ? neighbours.filter(other => roleOf(other) === 'parent' && canFeed(other)) : [];
       const bandChildren = ownChildren.length === 0 &&
         carriedNut - person.needs.hunger - DEPENDANT_RESERVE > 0
-        ? neighbours.filter(other => roleOf(other) === 'band') : [];
+        ? neighbours.filter(other => roleOf(other) === 'band' && canFeed(other)) : [];
       const spareFood = carriedNut - person.needs.hunger - GIVING_RESERVE;
       // M15 phase 20 (owner, 2026-09-30): somebody they care for, seen dying
       // of hunger, is fed from what they carry, reserve or none. After their
       // own children and before anybody else's.
       const starvingLoved = ownChildren.length === 0 && carriedNut > 0
-        ? neighbours.filter(other => starvingInCare(person, other, ctx.relationships, ctx.childhood)) : [];
+        ? neighbours.filter(other => starvingInCare(person, other, ctx.relationships, ctx.childhood) &&
+          canFeed(other)) : [];
 
       if (ownChildren.length > 0) {
         beneficiary = this.pickBest(ownChildren,
@@ -2083,7 +2052,12 @@ export class Brain {
         // And only ever to someone hungrier than you. Generosity that flows
         // uphill is just an infinite loop with good manners.
         const hungrier = neighbours.filter(other =>
-          !isNursling(other, ctx.childhood) && other.needs.hunger > person.needs.hunger + 15
+          !isNursling(other, ctx.childhood) && other.needs.hunger > person.needs.hunger + 15 &&
+          // Unnamed give uses the same direct-meal route for a child or
+          // starving loved one. Do not retry a refused meal as a gift.
+          (!(starvingInCare(person, other, ctx.relationships, ctx.childhood) ||
+            feederRole(person, other, ctx.childhood, ctx.peopleById, ctx.sightRadius) !== null) ||
+            canFeed(other))
         );
         beneficiary = this.pickBest(hungrier, other => {
           const regard = ctx.relationships.opinion(person.id, other.id);
@@ -2118,7 +2092,7 @@ export class Brain {
       // person's own surplus too, read directly off their carried food
       // rather than guessed at, so nobody is scored toward a partner with
       // nothing to trade back.
-      if (spareFood > 0) {
+      if (spareFood > 0 && actionEnabled('trade', ctx.disabledModules)) {
         const partners = neighbours.filter(other =>
           other.bandId !== person.bandId ||
           (other.householdId !== person.householdId && person.job !== null &&
@@ -2656,50 +2630,12 @@ export class Brain {
       }
     }
 
-    // --- Going to the chief ------------------------------------------------------
-    // M12 phase 2b. A wrong left unpaid past `COMPLAIN_AFTER`, or a demand
-    // another people's chief put to this person, is taken to their own chief
-    // when the chief is at hand. How much it still rankles is read off this
-    // person's own opinion of whoever did it; how readily they go to the chief
-    // rather than nursing it is `tradition` — the ones who hold to the ways of
-    // their people are the ones who bring their troubles to its head. A
-    // carried demand is a duty, weighed by loyalty.
-    if (!person.isChild && !pressedByNeed(person, ctx.needs.workLimits)) {
-      const chiefId = ctx.chiefByBand.get(person.bandId);
-      const chief = chiefId === undefined || chiefId === person.id
-        ? undefined : neighbours.find(other => other.id === chiefId);
-      if (chief) {
-        let urge = person.carriedDemand ? 0.6 + person.traits.loyalty * 0.6 : 0;
-        for (const grievance of person.grievances) {
-          if (grievance.lodged || ctx.time.tick - grievance.tick < COMPLAIN_AFTER) continue;
-          const rankle = Math.min(1, Math.max(0,
-            -ctx.relationships.opinion(person.id, grievance.againstId) / 50));
-          urge = Math.max(urge, rankle * (0.4 + person.traits.tradition));
-        }
-        if (urge > 0) {
-          add('complain', COMPLAIN * urge * this.proximityBonus(person, chief, ctx.sightRadius));
-          complainTo = chief;
-          telemetry.count('complain_offered');
-        }
-      }
-    }
-
-    // --- Putting a wrong to another people ------------------------------------------
-    // M12 phase 2b. A chief with a case against another people puts it to
-    // whoever of them is at hand — their chief by preference, since anybody
-    // else has to carry it home.
-    if (person.docket.length > 0 && !person.isChild && !pressedByNeed(person, ctx.needs.workLimits)) {
-      const accused = new Set(person.docket.map(c => c.accusedBandId));
-      const envoy = this.pickBest(neighbours.filter(other =>
-        accused.has(other.bandId) && !other.isChild && other.captiveOf === null
-      ), other => (ctx.chiefByBand.get(other.bandId) === other.id ? 20 : 0) - person.distanceTo(other));
-      if (envoy) {
-        add('parley', PARLEY * (0.4 + person.traits.tradition) * (1 + drive.safety * 0.6) *
-          this.proximityBonus(person, envoy, ctx.sightRadius));
-        parleyWith = envoy;
-        telemetry.count('parley_offered');
-      }
-    }
+    const { complainTo, parleyWith } = scoreInstitutionalJustice(person, neighbours, ctx, ctx.time.tick, drive.safety, {
+      add,
+      pressedByNeed: () => pressedByNeed(person, ctx.needs.workLimits),
+      proximityBonus: target => this.proximityBonus(person, target, ctx.sightRadius),
+      pickBest: (candidates, score) => this.pickBest(candidates, score),
+    });
 
     // M15 phase 8: a costly feud leaves fear behind. When the person also
     // holds a personal grievance against a reachable rival, that fear can
@@ -2745,35 +2681,11 @@ export class Brain {
         }
       }
     }
-    // The second, the raid's: a raider on the people they came for takes
-    // whoever the party can overpower between them — see `RAID_CAPTURE`. The same nerve test as
-    // holding one's own, counting the raiders standing by. **No rope of
-    // their own needed**: whoever can, holds, and whichever of the party has
-    // a rope ties (the bind rung above). Measured: gated on the holder's own
-    // rope like the other two routes, `lean`'s twelve raids offered it not
-    // once.
-    if (!person.isChild && person.captiveOf === null && person.raidingBandId !== null &&
-      ctx.time.tick < person.raidingUntil && !pressedByNeed(person, ctx.needs.workLimits)) {
-      const tick = ctx.time.tick;
-      const raided = person.raidingBandId;
-      const target = this.pickBest(neighbours.filter(other =>
-        other.bandId === raided && !isHeld(other, tick) &&
-        ctx.relationships.kinship(person.id, other.id) === 0
-      ), other => -person.distanceTo(other));
-      if (target) {
-        const raiders = neighbours.filter(other =>
-          other.raidingBandId === raided && tick < other.raidingUntil &&
-          other.distanceTo(target) <= 6).length;
-        if (fightingPower(person) * (1 + raiders * 0.5) >= fightingPower(target) * RESTRAIN_NERVE) {
-          const score = RAID_CAPTURE * this.proximityBonus(person, target, ctx.sightRadius);
-          if (score > restrainScore) {
-            restrainScore = score;
-            restrainee = target;
-            telemetry.count('raid_capture_offered');
-          }
-        }
-      }
-    }
+    ({ restrainScore, restrainee } = scoreRaidCapture(person, neighbours, ctx, restrainScore, restrainee, {
+      pressedByNeed: () => pressedByNeed(person, ctx.needs.workLimits),
+      pickBest: (candidates, score) => this.pickBest(candidates, score),
+      proximityBonus: target => this.proximityBonus(person, target, ctx.sightRadius),
+    }));
     if (restrainScore > 0) add('restrain', restrainScore);
 
     // --- Patrol ------------------------------------------------------------------
@@ -3074,6 +2986,7 @@ export class Brain {
     if (comfortNow > 0.45) {
       site = this.pickBest(
         ctx.buildings.filter(b =>
+          (ctx.orderedConstructionSiteId === undefined || b.id === ctx.orderedConstructionSiteId) &&
           (!b.complete ||
           // M11 phase 11b: a sabotaged building of one's own band draws the
           // same builder a fresh frame would, at the same skill and the same
@@ -3406,7 +3319,7 @@ export class Brain {
         // person can be pulled toward it below. Null for anyone whose
         // household has never slept under a roof yet.
         // M15 phase 39b: a serf's work goes to the household that owns them.
-        const keeper = person.serfOf ?? person.householdId;
+        const keeper = storageHouseholdId(person);
         const home = keeper === null
           ? null
           : ctx.householdsById.get(keeper)?.homeBuildingId ?? null;
@@ -3418,11 +3331,7 @@ export class Brain {
         // M15 phase 38b: the temple pulls too, against the pull of home.
         // Only surplus food is the temple's business — a load of sticks is
         // put down wherever is nearest, as it always was.
-        const templeId = foodToStore !== null && unloadItem === null
-          ? ctx.templeByBand?.get(person.bandId) : undefined;
-        const chiefId = ctx.chiefByBand.get(person.bandId);
-        const chief = chiefId === undefined ? null : ctx.peopleById?.get(chiefId) ?? null;
-        const toTemple = templeId !== undefined && chief ? templePull(person, chief) : 0;
+        const { templeId, toTemple } = surplusTemplePreference(person, ctx, foodToStore !== null && unloadItem === null);
         const store = this.pickBest(
           stores.filter(b => b.storageFree > 0 && this.canUse(person, b, ctx) &&
             !isTrap(b.def) && !isHerd(b.def) && !isHeap(b.def)),
@@ -3486,15 +3395,7 @@ export class Brain {
       //    traps in them at all. Traps get walked to by the separate route
       //    below rather than by bending this one.
       if (carried < person.needs.hunger && person.needs.hunger > 25) {
-        const household = person.householdId === null
-          ? null : ctx.householdsById.get(person.householdId) ?? null;
-        const chiefId = ctx.chiefByBand.get(person.bandId);
-        const chief = chiefId === undefined ? null : ctx.peopleById?.get(chiefId) ?? null;
-        const elite = household !== null && chief !== null &&
-          (household.headId === chief.id ||
-            ctx.relationships.opinion(person.id, chief.id) >= 25);
-        // M15 phase 38b: a soldier eats from the temple that keeps them.
-        const ration = person.job === 'soldier' ? ctx.templeByBand?.get(person.bandId) : undefined;
+        const { elite, ration } = institutionalLarderPreference(person, ctx);
         const larder = this.pickBest(
           stores.filter(b => this.canUse(person, b, ctx) && b.store.bestFood() !== null),
           b => -person.distanceTo({ x: b.centerX, y: b.centerY }) + (elite ? 12 : 0) +
@@ -3913,6 +3814,13 @@ export class Brain {
       }
     }
 
+    // Only actual think calls request this observation; inspector score reads do not.
+    if (onResearch) onResearch({ idea, buildable,
+      comfortAllowed: comfortNow > researchComfort, partnerFound: colleague !== null,
+      rawResearch: scores.some(row => row.id === 'ponder' || row.id === 'discuss'),
+      rawPrototype: scores.some(row => row.id === 'prototype'),
+    });
+
     // --- Craft -------------------------------------------------------------
     // Actual placed pieces end the residents' keep loop. This first ladder
     // supplies one shared surface; individual bed assignments follow later.
@@ -3997,8 +3905,8 @@ export class Brain {
     // Fireplace parts are both gathered directly from ordinary clay/flint
     // nodes. Bound the pull to this recipe's remaining quantity so a clay bank
     // cannot fill both hands before the scorer gets a chance to fetch flint.
-    if (furnitureRecipe === 'fireplace' && site === null && ctx.nodeHash &&
-        ctx.time !== undefined && ctx.carry && fireplaceWorkAllowed) {
+    if (furnitureRecipe === 'fireplace' && site === null && ctx.orderedConstructionSiteId === undefined &&
+        ctx.nodeHash && ctx.time !== undefined && ctx.carry && fireplaceWorkAllowed) {
       const recipe = RECIPES.fireplace!;
       const missing = Object.entries(recipe.ingredients)
         .find(([itemId, count]) => person.inventory.count(itemId) < count);
@@ -4314,6 +4222,27 @@ export class Brain {
     // same futile counterattack that ActionSystem must then abandon.
     const setUpon = detectedAssailant && detectedAssailant.knockedOutUntil < ctx.time.tick
       ? detectedAssailant : null;
+    // The existing hunger withdrawal is impossible at full capacity. If this
+    // actor has no other food answer and can prepare the very same pantry,
+    // keep the already calibrated take score but first deposit material there.
+    // Do not reinterpret ordinary storing, other work, or an attack response.
+    if (!setUpon && ctx.carry && larderTarget && !lampFatStore && takeItemId === null &&
+        person.needs.hunger > 25 && foodToEat === null && foodNode === null && fruitTree === null &&
+        !scores.some(row => row.id === 'store' || row.id === 'eat' || row.id === 'forage' ||
+          row.id === 'pick' || row.id === 'hunt' || row.id === 'reap' ||
+          (row.id === 'pickup' && pickupItem !== null && (ITEMS[pickupItem]?.nutrition ?? 0) > 0))) {
+      const take = scores.find(row => row.id === 'take');
+      const plan = take ? planPantryUnload(person, ctx.carry, larderTarget) : null;
+      if (take && plan) {
+        take.id = 'store';
+        storeTarget = larderTarget;
+        storeItemId = plan.itemId;
+        storeItemCount = plan.count;
+        pantryUnload = true;
+        larderTarget = null;
+        telemetry.count('pantry_unload_candidate');
+      }
+    }
     if (person.isChild && neighbours.some(other =>
       person.distanceTo(other) <= 6 &&
       assailantOf(other, id => neighbours.find(candidate => candidate.id === id), ctx.time.tick) !== null
@@ -4412,7 +4341,7 @@ export class Brain {
         water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
-        site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, larderTarget,
+        site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
         lampFatStore, takeItemId, takeItemCount, lampToRefuel, fireplaceGatherHome,
         fireplaceGatherItem, fireplaceGatherCount, furnitureRecipe, sabotageTarget, fruitTree, fellTree,
         recipe: craftRecipe, craftStation, fieldTarget, record, unfinished,
@@ -4588,9 +4517,20 @@ export class Brain {
 
   private noteKnownTarget(
     person: Person, action: string, x: number, y: number, kinds: readonly string[], sightRadius: number,
+    tick: number,
   ): void {
-    const visible = person.distanceTo({ x, y }) <= sightRadius;
+    const distance = person.distanceTo({ x, y });
+    const visible = distance <= sightRadius;
     const remembered = kinds.some(kind => person.placeMemory.hasNear(kind, x, y));
+    const unknownCounter = `action_target_knowledge_unknown_${action}`;
+    // Evidence, never a rule change: emit ONE example of an unknown target per
+    // action/scenario while headless telemetry is enabled, before incrementing
+    // the counter. Neither selection nor seeded RNG is touched.
+    if (telemetry.isEnabled() && !visible && !remembered && telemetry.get(unknownCounter) === 0) {
+      console.warn(`[knowledge:first-unknown] tick=${tick} person=${person.id} action=${action}` +
+        ` target=(${x},${y}) distance=${distance.toFixed(2)} sight=${sightRadius}` +
+        ` expected-memory=${kinds.join('|')}`);
+    }
     telemetry.count('action_target_knowledge_checked');
     telemetry.count(visible || remembered ? 'action_target_knowledge_known' : 'action_target_knowledge_unknown');
     telemetry.count(`action_target_knowledge_${visible ? 'visible' : remembered ? 'remembered' : 'unknown'}_${action}`);
@@ -4609,7 +4549,15 @@ export class Brain {
     const shore = visible && remembered
       ? person.distanceTo(visible) <= person.distanceTo(remembered) ? visible : remembered
       : visible ?? remembered;
-    if (visible) telemetry.count('water_visible_candidate');
+    if (visible) {
+      telemetry.count('water_visible_candidate');
+      // Audit the offered shore independently of the executor: refusing a
+      // stale/invalid freshwater arrival must not hide a corrupted shore hash.
+      if (telemetry.isEnabled() && ctx.world.waterKind !== undefined &&
+          ctx.world.isSaltShore(visible.x, visible.y) && !ctx.world.isFreshShore(visible.x, visible.y)) {
+        telemetry.count('water_salt_only_visible_candidate');
+      }
+    }
     if (remembered) telemetry.count('water_memory_candidate');
 
     // `well`: open to anyone the way natural water is — see
@@ -5076,7 +5024,7 @@ export class Brain {
         break;
       case 'drink':
         if (found.water) {
-          this.noteKnownTarget(person, 'drink', found.water.x, found.water.y, ['water', 'building:well'], ctx.sightRadius);
+          this.noteKnownTarget(person, 'drink', found.water.x, found.water.y, ['water', 'building:well'], ctx.sightRadius, ctx.time.tick);
           person.targetX = found.water.x;
           person.targetY = found.water.y;
         }
@@ -5084,7 +5032,7 @@ export class Brain {
       case 'hunt': {
         const animal = found.quarry;
         if (animal) {
-          this.noteKnownTarget(person, 'hunt', animal.x, animal.y, [`herd:${animal.species}`], ctx.sightRadius);
+          this.noteKnownTarget(person, 'hunt', animal.x, animal.y, [`herd:${animal.species}`], ctx.sightRadius, ctx.time.tick);
           person.targetAnimalId = animal.id;
           person.targetX = animal.x;
           person.targetY = animal.y;
@@ -5104,7 +5052,7 @@ export class Brain {
         const tree = action === 'pick' ? found.fruitTree : found.fellTree;
         if (tree) {
           const kind = action === 'pick' && tree.def.fruitItem ? `fruit:${tree.def.fruitItem}` : 'tree';
-          this.noteKnownTarget(person, action, tree.x, tree.y, [kind], ctx.sightRadius);
+          this.noteKnownTarget(person, action, tree.x, tree.y, [kind], ctx.sightRadius, ctx.time.tick);
           person.targetTreeId = tree.id;
           person.targetX = tree.x;
           person.targetY = tree.y;
@@ -5180,7 +5128,7 @@ export class Brain {
         const node = action === 'forage' ? found.foodNode : found.matNode;
         if (node) {
           if (action === 'forage') this.noteKnownTarget(person, action, node.x, node.y,
-            [`resource:${node.kind}`], ctx.sightRadius);
+            [`resource:${node.kind}`], ctx.sightRadius, ctx.time.tick);
           if (this.rememberedNodeTargets.has(node.id)) {
             telemetry.count('action_target_from_memory_' + action);
             if (action === 'forage' && this.toldNodeTargets.has(node.id)) telemetry.count('food_place_target_from_told');

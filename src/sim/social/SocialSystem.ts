@@ -25,16 +25,21 @@ import { DEED_WEIGHT, HEARSAY_WEIGHT, VICTIM_MULTIPLIER, describeEvent } from '.
 import type { MemoryEntry } from './Memory.ts';
 import type { ConversationMode } from './Conversation.ts';
 import { CONVERSATION_MODES, crossBand } from './Conversation.ts';
-import { techPower, wornGarmentStatus } from '../knowledge/Tech.ts';
+import { wornGarmentStatus } from '../knowledge/Tech.ts';
 import type { BandRelations } from './BandRelations.ts';
 import { WORK_ACTIONS } from '../entities/Job.ts';
 import { noteCaught } from './Defence.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { activeWorkEvidenceAudit } from '../knowledge/WorkEvidenceAudit.ts';
 import { t } from '../../i18n/i18n.ts';
 import { frighten, opennessOf } from './Fear.ts';
 import { noteMischief, partiality, STRANGER_REGARD_MEAN, type Culture } from './Restraint.ts';
 import type { IdSpace } from '../core/IdSpace.ts';
 import { WorldNews, type NewsChannel } from './WorldNews.ts';
+import { conversationStoryCount, tellConversationStories, transmitStory } from './StoryTransmission.ts';
+import { noteLearnedSpouseDeath } from './DeathNotification.ts';
+import { conversationStoryEligibility } from './ConversationNewsPolicy.ts';
+import type { ModuleId } from '../core/SimulationModules.ts';
 
 export interface LifeEvent {
   tick: number;
@@ -169,9 +174,6 @@ const ELBOW_ROOM = 2.5;
 const ALONGSIDE_WARMTH = 0.6;
 const ALONGSIDE_RELIEF = 0.03;
 
-/** Confidence lost each time a story is passed on. */
-const RUMOR_DECAY = 0.75;
-
 /**
  * How much a listener's own opinion of the subject of a `slander` or `praise`
  * spills onto their opinion of whoever did the telling.
@@ -286,7 +288,8 @@ export class SocialSystem {
      * reads as the middle of the curve, which is what every band was before.
      */
     private readonly strangerRegardByBand: Map<number, number> = new Map(),
-    private readonly ids?: IdSpace
+    private readonly ids?: IdSpace,
+    private readonly disabledModules?: readonly ModuleId[]
   ) {}
 
   /** Bind the owning Simulation's lease and canonical-reference checks. */
@@ -552,16 +555,7 @@ export class SocialSystem {
       (observer.worldNews ??= new WorldNews()).witnessTheft(
         event, observer.memory, event.originComarca.cx, event.originComarca.cy);
     }
-    // M11 phase 16c: a husband or a wife is widowed when they come to know
-    // the other is dead — by finding the body, by being told it was found,
-    // or by seeing the killing — and not a tick before. Until then they are
-    // still married to somebody who is not coming back, and do not court.
-    if (observer.spouseId !== null &&
-      ((event.type === 'body_found' && event.actorId === observer.spouseId) ||
-        (event.type === 'murder' && event.targetId === observer.spouseId))) {
-      observer.spouseId = null;
-      telemetry.count(firsthand ? 'widowed_by_seeing' : 'widowed_by_word');
-    }
+    noteLearnedSpouseDeath(observer, event, firsthand);
     if (observer.id === actor.id) return;
     const canonicalActor = this.worldPersonById?.(actor.id);
     if (canonicalActor && canonicalActor !== actor) {
@@ -649,23 +643,7 @@ export class SocialSystem {
     telemetry.count('conversation');
     telemetry.count('conversation_' + mode);
 
-    // News travels down the long conversations. A greeting carries none at
-    // all, which is the mechanical difference that makes the dear rungs worth
-    // their price: gossip is the only channel a deed reaches anyone who did
-    // not see it, and `next-steps.md` §0 names transmission as the bottleneck.
-    //
-    // M11 phase 9b: `storytelling` buys one more, and only at `deep` — a
-    // greeting has no room in it for a story at all, so the practice's whole
-    // benefit would be invisible below the rung it is actually about. Either
-    // side having it is enough, the same as either side's `curiosity` firing
-    // a spark: the story is a joint performance and it does not matter which
-    // of the two is carrying it.
-    let stories = def.stories;
-    if (mode === 'deep' &&
-        (techPower(a, 'storytelling') > 0 || techPower(b, 'storytelling') > 0)) {
-      stories += 1;
-      telemetry.count('storytelling_extra_tale');
-    }
+    const stories = conversationStoryCount(a, b, mode, def.stories);
     // Beliefs travel by the same rungs as stories, but what gets passed is
     // chosen for the listener: the best-supported claim furthest from their
     // current expectation is the one most likely to change their mind.
@@ -678,10 +656,9 @@ export class SocialSystem {
       this.shareOnePlace(a, b);
       this.shareOnePlace(b, a);
     }
-    for (let i = 0; i < stories; i++) {
-      this.gossip(a, b, peopleById, tick);
-      this.gossip(b, a, peopleById, tick);
-    }
+    tellConversationStories(a, b, peopleById, tick, stories,
+      (teller, listener, story, people, atTick) => this.tellStory(teller, listener, story, people, atTick),
+      conversationStoryEligibility(this.disabledModules));
   }
 
   /** Pass one useful, newer food or water location down each conversational rung. */
@@ -819,6 +796,7 @@ export class SocialSystem {
           if (theirs > person.alongside[i]!) person.alongside[i] = theirs;
         }
         if (other.id > person.id) {
+          activeWorkEvidenceAudit?.recordAlongside(person.id, other.id, person.action, other.action);
           this.settle(person, other, tick, ALONGSIDE_WARMTH, 0, 0);
           telemetry.count('worked_alongside');
         }
@@ -936,13 +914,6 @@ export class SocialSystem {
       observer.id, subject.id, firstImpression(observer, subject, this.bandRelations));
   }
 
-  /** `teller` passes their best story to `listener`. */
-  private gossip(teller: Person, listener: Person, peopleById: Map<number, Person>, tick: number): void {
-    const story = teller.memory.bestGossipFor(listener.memory);
-    if (!story) return;
-    this.tellStory(teller, listener, story, peopleById, tick);
-  }
-
   /**
    * Retells one particular story, already chosen by the caller, rather than
    * whichever one `bestGossipFor` would have picked.
@@ -959,51 +930,11 @@ export class SocialSystem {
     atTick: number = story.tick, channelOverride?: NewsChannel
   ): void {
     this.mutationGuard([teller, listener]);
-    // A story can outlive its subject in the active roster: travelers leave a
-    // detailed comarca behind, but the archived person is still the referent.
-    const actor = peopleById.get(story.actorId) ?? this.worldPersonById?.(story.actorId);
-    if (!actor) return;
-
-    const confidence = story.confidence * RUMOR_DECAY;
-    if (confidence < 0.15) return;
-
-    const event: SocialEvent = {
-      id: story.eventId,
-      type: story.type,
-      actorId: story.actorId,
-      targetId: story.targetId,
-      x: teller.x,
-      y: teller.y,
-      tick: story.tick,
-      magnitude: 1,
-      // A retelling through `absorb`, never an event `recent` will surface:
-      // nobody *saw* this happen, they only heard it, and the count belongs to
-      // the original deed. Leaving it 0 keeps the "no witnesses" statement
-      // true for a story told after the fact.
-      witnesses: 0,
-      victimBandId: story.victimBandId,
-      ...(story.originComarca ? { originComarca: { ...story.originComarca } } : {}),
-    };
-
-    const before = listener.memory.size;
-    const alreadyRemembered = listener.memory.has(story.eventId);
-    this.absorb(listener, event, actor, false, confidence, teller.id,
-      story.targetId === null ? null : peopleById.get(story.targetId)?.bandId ?? story.victimBandId);
-    if (listener.memory.size > before) telemetry.count('rumor_spread');
-    // A full ledger can retain this story by evicting a faint memory without
-    // changing its size. Forward news based on the retained event, not growth.
-    if (!alreadyRemembered && listener.memory.has(story.eventId)) {
-      // A normal conversation passes the selected theft only; unrelated stories
-      // in the teller's bag wait for the conversation that actually tells them.
-      if (story.type === 'theft' && story.originComarca && teller.worldNews) {
-        (listener.worldNews ??= new WorldNews());
-        const channel = channelOverride ?? (teller.spouseId === listener.id || listener.spouseId === teller.id
-          ? 'spouse'
-          : teller.captiveOf !== null || listener.captiveOf !== null ? 'captive' : 'conversation');
-        teller.worldNews.tellEventTo(listener.worldNews, teller.id, story.eventId,
-          story.originComarca.cx, story.originComarca.cy, channel, atTick);
-      }
-    }
+    transmitStory(teller, listener, story, peopleById, atTick, channelOverride, {
+      archivedPerson: id => this.worldPersonById?.(id),
+      absorb: (observer, event, actor, firsthand, confidence, sourceId, targetBandId) =>
+        this.absorb(observer, event, actor, firsthand, confidence, sourceId, targetBandId),
+    });
   }
 
   /**

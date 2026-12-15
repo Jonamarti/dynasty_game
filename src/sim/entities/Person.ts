@@ -317,6 +317,7 @@ export class Person {
    * move once a day, so without this nothing on screen answers a meal. Cleared
    * with `macroIntakeToday`; nothing in the simulation reads it.
    */
+  // Item units consumed (including fractional portions), not meal events.
   eatenToday = new Map<string, number>();
   /**
    * M11 phase 8c. What `macroBalance` is judged against, shifted by how hard

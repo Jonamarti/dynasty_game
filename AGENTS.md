@@ -27,6 +27,19 @@ steps, performance, and a changelog with the reason for every change.
 
 ## Rules you must not break
 
+**Modular simulation (owner decision, 2026-12-02; #95).** Repair core mechanics
+before adding AI sophistication. Refactor in independent, behavior-preserving
+slices; keep physical contracts, call order, RNG and the full default profile.
+Only register a module when its actual decision, entry, execution and update
+paths are gated; UI-only filtering is not isolation. Shared survival, permission,
+kinship and physical resource rules must not disappear with political modules.
+Use [the module contract](docs/qa/m16-modular-simulation.md), verify full-profile
+parity, on/off opportunity fixtures, and current-build checkpoint continuation.
+Lab configurations start a new detailed world; no live toggles or unsupported
+world-root/compact mode. This extends M16 D-21/R15 for isolation, not a license
+to re-pin or bypass existing CI. Do not mix independent mechanics fixes into
+a structural change.
+
 **Never call `Math.random()`.** Anywhere. Every draw comes from a seeded `RNG`.
 A determinism test is the tripwire.
 
@@ -255,6 +268,17 @@ string to express that opinion yourself.
 ---
 
 ## Verifying your work
+
+**Mechanics first (owner direction, 2026-12-01).** Preserve reproducible seeded
+simulation; do not add decision randomness during the basic-mechanics repair.
+See [M16 mechanism-first verification](docs/qa/m16-mechanism-first-verification.md)
+for the complete matrix classification and shadow diagnostics. A changed history
+is not by itself a functional bug, nor is N/A a pass. **Owner direction
+2026-12-09 (#182):** during isolated capability repair, CI reports but does not
+block on historical adverse transitions in the emergence layer. All other
+layers, full coverage, actual unit/controlled tests, E2E, pinned R13 and full
+job proof remain required. Do not waive mixed interaction failures or re-pin.
+See the isolated capability plan; reactivate emergence by explicit owner review.
 
 **Commit every functional change separately.** Use an `m16:` prefix for M16 work,
 and keep each commit focused on one feature, instrument or measured fix. After

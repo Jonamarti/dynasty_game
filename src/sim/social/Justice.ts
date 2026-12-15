@@ -16,9 +16,9 @@
  * a grievance). Nobody learns a case any other way — the owner's standing
  * rule, and the same one `Investigation.ts` holds a killing to.
  *
- * What a verdict *does* is `Simulation.hearComplaint`'s: it orders, shames
- * and moves standing, which are the simulation's business. This module only
- * decides, from what the judge knows and feels, and draws nothing.
+ * `JusticeProcedures.ts` applies the existing outcomes, through canonical
+ * simulation callbacks for orders and exile. This module only decides,
+ * from what the judge knows and feels, and draws nothing.
  */
 import type { Person } from '../entities/Person.ts';
 import type { Debt } from './Amends.ts';

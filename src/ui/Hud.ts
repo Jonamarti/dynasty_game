@@ -1364,7 +1364,7 @@ export class Hud {
       .filter((b): b is NonNullable<typeof b> => !!b && !b.outcast);
     if (others.length === 0) return [];
     const rows: string[] = ['<div class="hud-sub">' + escapeHtml(t('Other peoples')) + '</div>'];
-    const canDeclare = governs(chief);
+    const canDeclare = governs(chief, sim.config.disabledModules);
     for (const other of others) {
       const stance = sim.bandRelations.stance(bandId, other.id);
       const overlord = stance === 'tributary' ? sim.bandRelations.stanceRecord(bandId, other.id)?.overlord : null;

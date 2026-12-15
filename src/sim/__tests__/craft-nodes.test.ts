@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { Simulation } from '../core/Simulation.ts';
 import { RNG } from '../core/RNG.ts';
 import { KnowledgeSystem } from '../systems/KnowledgeSystem.ts';
+import { testPrototypes } from '../knowledge/ResearchLifecycle.ts';
 import { Person, DAYS_PER_YEAR } from '../entities/Person.ts';
 import { SpatialHash } from '../core/SpatialHash.ts';
 import { World } from '../core/World.ts';
@@ -125,7 +126,6 @@ describe('stone_boiling and the broth', () => {
   });
 
   it('is proven by tasting the first broth, which the food scorer then believes in', () => {
-    const knowledge = new KnowledgeSystem();
     const person = adult('Taster');
     person.knownTech.add('cooking');
     person.knownTech.add('leatherwork');
@@ -142,7 +142,12 @@ describe('stone_boiling and the broth', () => {
       pileHash: new SpatialHash(8), buildingHash: new SpatialHash(8), carry: config.carry,
       onInsight: () => {},
     };
-    (knowledge as unknown as { prove(p: Person, i: typeof idea, c: typeof ctx): void }).prove(person, idea, ctx);
+    // Exercise the real proof path, with a successful trial supplied by the fixture.
+    // The seeded trial probabilities themselves are covered by research-lifecycle.test.ts.
+    ctx.rng.chance = () => true;
+    testPrototypes(person, ctx);
+    expect(idea.stage).toBe('proven');
+    expect(idea.trials).toBe(1);
     expect(person.knownTech.has('stone_boiling')).toBe(true);
     const belief = person.beliefs.expect('eat:broth');
     expect(belief.confidence).toBeGreaterThan(0);

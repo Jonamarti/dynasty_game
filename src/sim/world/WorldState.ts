@@ -18,6 +18,7 @@ import { chooseLocalMigrationReason } from './ComarcaMigration.ts';
 import { Simulation, worldFrameOf, type GeographicStart } from '../core/Simulation.ts';
 import { IdSpace } from '../core/IdSpace.ts';
 import type { DeepPartial, SimConfig } from '../core/Config.ts';
+import { requireFullWorldProfile } from '../core/SimulationModules.ts';
 import { isWell } from '../entities/Building.ts';
 import { t } from '../../i18n/i18n.ts';
 import { toCheckpointRecord } from '../persistence/CheckpointRecords.ts';
@@ -69,6 +70,7 @@ export class WorldState {
   private _current!: Simulation;
   get current(): Simulation { return this._current; }
   set current(value: Simulation) {
+    requireFullWorldProfile(value.config.disabledModules);
     if (value.ids !== this.ids) throw new RangeError('A world root must keep its global IdSpace');
     this._current = value;
   }
@@ -86,6 +88,7 @@ export class WorldState {
   readonly peoples: PeopleWorld | null;
 
   constructor(config: DeepPartial<SimConfig> = {}, geographicStart?: WorldStateGeographicStart) {
+    requireFullWorldProfile(config.disabledModules);
     this.geography = geographicStart?.geography ?? legacyIslandGeography();
     this.initialGeographicStart = retainStart(this.geography, geographicStart ?? null);
     this.frontier = new ComarcaFrontier(frontierIdentityAt(this.geography, geographicStart));
@@ -811,6 +814,7 @@ export class WorldState {
   static fromRestored(current: Simulation, geography: WorldGeography,
     geographicStart: WorldStateGeographicStart | null, peoplesRecord: PeopleWorldRecord | null = null,
     tileLedger = new TileLedger(), frontierRecord?: ComarcaFrontierRecord, trafficRecord?: WorldTrafficRecord): WorldState {
+    requireFullWorldProfile(current.config.disabledModules);
     // The JSON reader is not the only caller of this public assembly path.
     // A classic checkpoint cannot acquire a salt coast merely by attaching
     // macro metadata. Geographic water provenance must come from its terrain.
@@ -835,12 +839,14 @@ export class WorldState {
     const expectedActive = frontierIdentityAt(geography, geographicStart);
     if (JSON.stringify(active) !== JSON.stringify(expectedActive)) throw new RangeError('Frontier active comarca does not match current placement');
     for (const parked of frontier.toRecord().parked) {
+      requireFullWorldProfile(parked.checkpoint.config.disabledModules);
       if (geography.kind === 'legacyIsland' || JSON.stringify(parked.identity) !== JSON.stringify(comarcaIdentityAt(geography, parked.identity.cx, parked.identity.cy))) {
         throw new RangeError('Parked checkpoint geography does not match its world root');
       }
     }
     const journey = frontier.pendingJourney;
     if (journey) {
+      requireFullWorldProfile(journey.transit.config.disabledModules);
       if (geography.kind === 'legacyIsland' || JSON.stringify(journey.source) !== JSON.stringify(active) || JSON.stringify(journey.destination) !== JSON.stringify(comarcaIdentityAt(geography, journey.destination.cx, journey.destination.cy)) || journey.lastAdvancedTick !== current.time.tick || journey.arrivalTick < current.time.tick || frontier.parkedAt(journey.destination)) throw new RangeError('Journey ownership or date does not match its world root');
       const transitPeople = journey.transit.roster.people.map(record => fromPersonRecord(record));
       const transitIds = new Set(transitPeople.map(person => person.id));
@@ -870,6 +876,7 @@ export class WorldState {
       if(!schedule || JSON.stringify(schedule.source)!==JSON.stringify(ticket.source) || JSON.stringify(schedule.destination)!==JSON.stringify(ticket.destination) || JSON.stringify(schedule.route)!==JSON.stringify(ticket.route) || !schedule.travellers.some(person=>person.personId===ticket.actorId)) throw new RangeError('Traffic schedule differs from party');
       if(ticket.lastAdvancedTick>current.time.tick) throw new RangeError('Traffic party exceeds root clock');
       if(ticket.party) {
+        requireFullWorldProfile(ticket.party.config.disabledModules);
         if(ticket.party.lastAdvancedTick!==ticket.lastAdvancedTick) throw new RangeError('Traffic party checkpoint clock differs');
         const detached=Simulation.fromCheckpointRecord(ticket.party),rootIds=current.ids.snapshot(),partyIds=detached.ids.snapshot();
         for(const kind of Object.keys(rootIds.next) as (keyof typeof rootIds.next)[]) if(rootIds.next[kind]<partyIds.next[kind]) throw new RangeError('Traffic allocator exceeds root allocator');

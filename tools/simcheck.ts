@@ -29,7 +29,7 @@ import {
 
 /** Whether somebody holds a technology at any strength — for the civilisation check. */
 const TECH_KNOWN = (person: import('../src/sim/entities/Person.ts').Person, tech: Tech) => techPower(person, tech) > 0;
-import { JOB_IDS, JOBS, type JobId } from '../src/sim/entities/Job.ts';
+import { JOB_IDS, type JobId } from '../src/sim/entities/Job.ts';
 import { fightsBack, HEAVY_ACTIONS, trimesterOf } from '../src/sim/entities/Pregnancy.ts';
 import { isTrap, isHeap, isHerd, isWell } from '../src/sim/entities/Building.ts';
 import { Building, BUILDINGS } from '../src/sim/entities/Building.ts';
@@ -56,6 +56,8 @@ import { setupNights, observeNights, nightsMeasurements } from './nightsFixture.
 import { createFrontier, setupFrontier, observeFrontier, createFrontierCohort, observeFrontierCohort } from './frontierFixture.ts';
 import { applyHouseWalls, houseDoor, houseInteriorTiles } from '../src/sim/world/HouseInterior.ts';
 import { MAP_CELL } from '../src/sim/social/BandMaps.ts';
+import { discoveryRouteEvidence } from './discovery-evidence.ts';
+import { PersonActionObserver } from './person-action-observer.ts';
 
 /**
  * The outer band of a fire's circle that `fire-keeps-wolves-off` does not count.
@@ -1805,8 +1807,10 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
     const wading = tel.frontier_cohort_wading_steps ?? 0;
     add('continental-water-is-used', sim.world.freshShore.length > 0 && fresh > 0,
       fresh + ' actual freshwater drinking ticks; dehydration deaths=' + (tel.death_dehydration ?? 0));
-    add('continental-sea-is-avoided', saltSeen > 0 && sea === 0,
-      saltSeen + ' autonomous coastal opportunities, ' + sea + ' autonomous sea drinking ticks');
+    const saltOffers = tel.water_salt_only_visible_candidate ?? 0;
+    add('continental-sea-is-avoided', saltSeen > 0 && sea === 0 && saltOffers === 0,
+      saltSeen + ' autonomous coastal opportunities, ' + sea + ' autonomous sea drinking ticks, ' +
+      saltOffers + ' salt-only visible shore offers');
     add('continental-fords-are-used', wading > 0,
       wading + ' autonomous shallow-river observations; proven crossings=' + (tel.frontier_cohort_bank_to_bank ?? 0));
   }
@@ -2819,9 +2823,10 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
     .filter(([k]) => k.startsWith(prefix))
     .reduce((total, [, v]) => total + v, 0);
 
-  const conceived = sum('conceived_');
+  const discovery = discoveryRouteEvidence(tel);
+  const conceived = discovery.conceived;
   const proven = sum('proven_');
-  const sparkRoutes = Object.keys(tel).filter(k => k.startsWith('spark_'));
+  const sparkRoutes = discovery.routeKeys;
 
   // Which technologies were ever thought of at all, and which of them were
   // anything more than a starting point.
@@ -3505,7 +3510,14 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
   // hides and two lengths of sinew are in the same pack, and only then is there
   // a coat. `techs-have-effects` would call all three nodes wired and be right
   // about the code and wrong about the world.
-  const boneTaken = (tel.harvest_bone ?? 0) + (tel.harvest_sinew ?? 0);
+  // Acquisition events, not unique units: what hunters carried directly at
+  // the kill (`harvest_*`) plus what was later picked up from the ground
+  // remainder a full pack left at the quarry (`picked_up_*`, counted by
+  // `takeFromPile`). Counting only the first read the #206 hunters run as
+  // "0 of bone and sinew, worked into 1 tools" — the needle was made from
+  // picked-up bone the check refused to see.
+  const boneTaken = (tel.harvest_bone ?? 0) + (tel.harvest_sinew ?? 0) +
+    (tel.picked_up_bone ?? 0) + (tel.picked_up_sinew ?? 0);
   const boneTools = (tel.crafted_bone_point ?? 0) + (tel.crafted_needle ?? 0);
   const coats = tel.crafted_fur_coat ?? 0;
   // Gated on the scenario's *starting* knowledge rather than on the world's,
@@ -3665,15 +3677,17 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
   // a correlation, because a two-year run has too few discoveries in it for a
   // correlation to mean anything — a check that looks reassuring and detects
   // nothing is worse than no check.
-  if (sparkRoutes.length === 0) {
+  if (!discovery.hasEvidence) {
     skip('discovery-is-situated', 'no idea was conceived in this run');
   } else {
     const cold = sparkRoutes.filter(k => k.startsWith('spark_clothing_') ||
       k.startsWith('spark_firemaking_')).length;
-    add('discovery-is-situated',
-      conceived === sparkRoutes.reduce((total, k) => total + tel[k]!, 0),
-      'every one of ' + conceived + ' ideas came by a named route; ' + cold +
-        ' of them into the technologies cold suggests');
+    add('discovery-is-situated', discovery.consistent,
+      conceived + ' conceptions, ' + discovery.named + ' named-route events, ' +
+      discovery.wanting + ' wanting-tagged events (subset); ' + cold +
+      ' distinct clothing/firemaking routes' +
+      (discovery.invalidWantingKeys.length > 0
+        ? '; inconsistent wanting tags: ' + discovery.invalidWantingKeys.join(', ') : ''));
   }
 
   add(
@@ -4151,8 +4165,8 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
   const SLEEP_SAMPLE = 5;
   if (base.wildlife.sleepStarts < SLEEP_SAMPLE) {
     skip('sleep-restores', base.wildlife.sleepStarts === 0
-      ? 'nobody had a roof to sleep under in this run'
-      : 'only ' + base.wildlife.sleepStarts + ' sleeps were caught by the sampler; ' +
+      ? 'no sleep starts were observed in this run'
+      : 'only ' + base.wildlife.sleepStarts + ' sleeps were observed; ' +
         'too few to say whether sleep restores anybody');
   } else {
     add('sleep-restores',
@@ -4701,18 +4715,13 @@ export function runScenario(scenario: Scenario, stepsOverride?: number): Report 
   };
   const lastAnimalPos = new Map<number, { x: number; y: number }>();
   const threatened = new Map<number, { personId: number; distance: number }>();
-  const sleeperFatigue = new Map<number, number>();
   let drift = 0;
   const WATCH_EVERY = 20;
 
   // See `StallWatch`. Position and action from the previous step, and how many
   // consecutive steps have gone by without either changing while under order.
   const stall: StallWatch = { stalledPeople: 0 };
-  const stallState =
-    new Map<number, { x: number; y: number; action: string; workedTicks: number; ticks: number }>();
-
-  /** Latches the first moment anybody in the world holds a job. See `JobWatch`. */
-  let jobsExist = false;
+  const personObserver = new PersonActionObserver(actionTotals, jobs, watch, stall);
 
   // See `ConflictWatch`. `recent` is bounded, so it is read every step.
   const conflict: ConflictWatch = { blows: 0, blowsNearHome: 0, incidents: 0, apart: [],
@@ -4789,79 +4798,7 @@ export function runScenario(scenario: Scenario, stepsOverride?: number): Report 
     // Every step, not every sample: a behaviour that only ever runs for a few
     // ticks at a time is still the AI using it, and sparse sampling misses it.
     const living = sim.livingPeople();
-    // Cheap: a scan of the living once per step, and only until it latches.
-    if (!jobsExist && living.some(person => person.job !== null)) jobsExist = true;
-    for (const person of living) {
-      actionTotals[person.action] = (actionTotals[person.action] ?? 0) + 1;
-
-      // Every job, not just the one this person holds: the control group for
-      // "does a forager forage more than a non-forager" is everyone who is
-      // not a forager, which includes hunters, builders and the unemployed
-      // alike.
-      //
-      // **Only from the first job in the world onward.** M9.5 phase 4c put
-      // `division_of_labour` in front of every job, so a run now opens with a
-      // stretch — a whole year on some seeds — in which nobody holds one and
-      // every tick of it lands in the control group. That is not a control
-      // group: it is the same world before the arrangement existed, and
-      // comparing a handful of late holders against it measures the calendar
-      // rather than the bias. On `craft` it inverted the reading outright,
-      // 12.1% against 12.9%, on a seed that read +4.9 points when jobs were
-      // handed out from day one. The measurement was wrong, not the world.
-      if (!jobsExist) continue;
-      for (const id of JOB_IDS) {
-        const onThatJobsWork = JOBS[id].actions.includes(person.action);
-        if (person.job === id) {
-          jobs.holderTicks[id]++;
-          if (onThatJobsWork) jobs.holderMatchTicks[id]++;
-        } else {
-          jobs.otherTicks[id]++;
-          if (onThatJobsWork) jobs.otherMatchTicks[id]++;
-        }
-      }
-
-      // Sleep: did fatigue actually fall while they were under the roof?
-      if (person.action === 'sleep') {
-        const before = sleeperFatigue.get(person.id);
-        if (before === undefined) {
-          watch.sleepStarts++;
-          sleeperFatigue.set(person.id, person.needs.fatigue);
-        } else if (person.needs.fatigue < before) {
-          watch.sleepFatigueFalls++;
-          sleeperFatigue.set(person.id, person.needs.fatigue);
-        }
-      } else {
-        sleeperFatigue.delete(person.id);
-      }
-
-      // Stalled: under an order, mid-action rather than walking there
-      // (`actionTimer === 0` means no committed action is under way), and
-      // neither position, action, nor `workedTicks` moved since the last
-      // step. `workedTicks` matters alongside position: `doBuild` tracks its
-      // progress on the site rather than on a timer, so a person can stand
-      // at the same spot doing the same `build` action, genuinely working,
-      // for longer than a day on a big structure — indistinguishable from a
-      // freeze by position and action alone. `workedTicks` climbing is what
-      // tells the two apart without this watch needing to know anything
-      // about buildings specifically.
-      if (person.order !== null && person.actionTimer === 0) {
-        const was = stallState.get(person.id);
-        const moved = was ? Math.hypot(person.x - was.x, person.y - was.y) : Infinity;
-        const workedMore = was ? person.workedTicks > was.workedTicks : true;
-        const ticks =
-          was && moved <= 0.05 && was.action === person.action && !workedMore ? was.ticks + 1 : 0;
-        if (ticks >= sim.config.time.ticksPerDay) {
-          stall.stalledPeople++;
-          stallState.set(person.id,
-            { x: person.x, y: person.y, action: person.action, workedTicks: person.workedTicks, ticks: 0 });
-        } else {
-          stallState.set(person.id,
-            { x: person.x, y: person.y, action: person.action, workedTicks: person.workedTicks, ticks });
-        }
-      } else {
-        stallState.delete(person.id);
-      }
-    }
+    personObserver.observe(living, sim.config.time.ticksPerDay);
 
     watchConflict(sim, conflict, lastEventId);
     lastEventId = sim.social.recent.length > 0

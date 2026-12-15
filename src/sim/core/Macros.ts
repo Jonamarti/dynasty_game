@@ -20,6 +20,7 @@ import { expectedFood } from '../ai/Beliefs.ts';
 import { isRisky, sicken } from '../entities/Body.ts';
 import type { RNG } from './RNG.ts';
 import { t } from '../../i18n/i18n.ts';
+import { captureMealEvidence, recordMealOutcome, type MealOutcome } from './MealOutcomeEvidence.ts';
 
 export type Macro = 'fat' | 'protein' | 'carb';
 export const MACROS: readonly Macro[] = ['fat', 'protein', 'carb'];
@@ -84,10 +85,12 @@ export function appealOf(
 export function bestFoodFor(
   person: Person, varietyWeight = VARIETY_WEIGHT,
   cravingsEnabled = true, beliefsEnabled = true,
+  accepts?: (itemId: string) => boolean,
 ): string | null {
   let chosen: string | null = null;
   let best = 0;
   for (const [itemId] of person.inventory.entries()) {
+    if (accepts && !accepts(itemId)) continue;
     const appeal = appealOf(person, itemId, varietyWeight, cravingsEnabled, beliefsEnabled);
     // When two meals answer the same craving equally, spend the less durable
     // one first. Otherwise a preserved batch can sit behind an equal raw
@@ -101,6 +104,18 @@ export function bestFoodFor(
     }
   }
   return chosen;
+}
+
+/**
+ * Offer a direct meal from the giver's own preferred foods. The eater may
+ * refuse something they recognize as poisonous, even if the giver does not.
+ * This is a recipient-side acceptance constraint, not shared plant knowledge.
+ */
+export function bestFoodToFeed(
+  giver: Person, eater: Person, cravingsEnabled = true, beliefsEnabled = true,
+): string | null {
+  return bestFoodFor(giver, undefined, cravingsEnabled, beliefsEnabled,
+    itemId => !knowsPoisonous(eater, itemId));
 }
 
 /** A person's rolling diet, three fractions that always sum to 1. */
@@ -138,11 +153,14 @@ export function consumeFood(
   return eatFoodUnit(person, itemId, tick, cravingsEnabled, true, sickRng, continentalWater);
 }
 
-/** A freshly picked unit never entered the pack. It still nourishes exactly as a carried meal does. */
+/** An already debited portion never enters the pack. One call is one meal
+ * event of at most one unit; callers pass the exact amount removed.
+ */
 export function consumeFoodAtSource(
   person: Person, itemId: string, tick = 0, cravingsEnabled = true, sickRng?: RNG, continentalWater = false,
+  portion = 1,
 ): boolean {
-  return eatFoodUnit(person, itemId, tick, cravingsEnabled, false, sickRng, continentalWater);
+  return eatFoodUnit(person, itemId, tick, cravingsEnabled, false, sickRng, continentalWater, portion);
 }
 
 /**
@@ -174,29 +192,39 @@ function illnessText(itemId: string): string {
  * `sickRng` is optional so a caller with no `healthRng` (a unit test) eats
  * without risk; every real path passes it, and nothing is drawn for a safe food.
  */
-function fallIll(person: Person, itemId: string, eaten: number, tick: number, sickRng: RNG | undefined): void {
-  if (!sickRng || !isRisky(itemId)) return;
+function fallIll(person: Person, itemId: string, eaten: number, tick: number, sickRng: RNG | undefined): MealOutcome {
+  if (!isRisky(itemId)) return 'no_modelled_risk';
+  if (!sickRng) return 'unassessed';
   telemetry.count('risky_meals_' + itemId);
   const ill = sicken(person.conditions, itemId, sickRng);
-  if (!ill) return;
+  if (!ill) return 'no_new_illness';
   telemetry.count('poisoned_' + itemId);
   telemetry.count('poison_grade_' + ill.severity);
   person.needs.hunger = Math.min(100, person.needs.hunger + eaten);
   person.needs.thirst = Math.min(100, person.needs.thirst + 10 * (1 + ['mild', 'moderate', 'severe'].indexOf(ill.severity)));
   person.beliefs.learn('sick:' + itemId, 1, 0.7, 'own', tick);
   person.chronicle.push({ tick, ageDays: person.age, kind: 'suffered', text: illnessText(itemId) });
+  return 'poisoning_event';
 }
 
 function eatFoodUnit(
   person: Person, itemId: string, tick: number, cravingsEnabled: boolean, fromPack: boolean,
-  sickRng?: RNG, continentalWater = false,
+  sickRng?: RNG, continentalWater = false, portion = 1,
 ): boolean {
   const def = ITEMS[itemId];
   if (!def || def.nutrition <= 0) return false;
   // M15 11c: forage already removed this unit from the bush/tree. Requiring
   // another unit in inventory destroyed the harvest without relieving hunger.
   // Check before telemetry too, or a failed meal masquerades as a real one.
-  if (fromPack && person.inventory.remove(itemId, 1) === 0) return false;
+  if (!Number.isFinite(portion) || portion <= 0 || portion > 1) return false;
+  const amount = fromPack ? person.inventory.remove(itemId, portion) : portion;
+  if (amount <= 0) return false;
+  // Observe only actual debited meals, before learning or physiological relief.
+  const evidence = telemetry.isEnabled()
+    ? captureMealEvidence(person, itemId, amount, fromPack, knowsPoisonous(person, itemId))
+    : null;
+  // These historic counters count events, not item units. The diet ledger
+  // and all physiological relief below account for the actual portion.
   telemetry.count('ate_' + itemId);
   if (person.knownTech.has('cooking') && (itemId === 'meat' || itemId === 'fish' ||
       itemId === 'roast_meat' || itemId === 'roast_fish')) {
@@ -220,13 +248,13 @@ function eatFoodUnit(
   // knowing something, and it compounds: a band that cooks needs a third less
   // forage than one that does not, and can therefore support more people on
   // the same ground.
-  const eaten = def.nutrition * nutritionFactor(person, itemId);
+  const eaten = def.nutrition * nutritionFactor(person, itemId) * amount;
   // M13 phase 0 cohort observer: pooled nutrition from genuinely protein-rich
   // food, recorded at the same point as consumed nutrition without touching the sim.
   telemetry.count('diet_nutrition_total', eaten);
   if ((def.macros?.protein ?? 0) >= 0.3) telemetry.count('diet_nutrition_protein', eaten);
   person.needs.hunger = Math.max(0, person.needs.hunger - eaten);
-  const hydration = hydrationOf(itemId, continentalWater);
+  const hydration = hydrationOf(itemId, continentalWater) * amount;
   if (hydration > 0) {
     const relieved = Math.min(person.needs.thirst, hydration);
     person.needs.thirst -= relieved;
@@ -240,7 +268,7 @@ function eatFoodUnit(
     person.macroIntakeToday.protein += eaten * def.macros.protein;
     person.macroIntakeToday.carb += eaten * def.macros.carb;
   }
-  person.eatenToday.set(itemId, (person.eatenToday.get(itemId) ?? 0) + 1);
+  person.eatenToday.set(itemId, (person.eatenToday.get(itemId) ?? 0) + amount);
   telemetry.count('eat');
   // Per-item, on the same `completed_<id>`/`crafted_<id>` idiom the rest of
   // the health report uses — added for `milk`, which has no other way to
@@ -252,7 +280,10 @@ function eatFoodUnit(
     // here, so this is the counter that would catch the gate being removed.
     telemetry.count(person.knownTech.has('plant_lore') ? 'ate_toxic_wise' : 'ate_toxic_unwise');
   }
-  fallIll(person, itemId, eaten, tick, sickRng);
+  // Keep the existing risk per eating event and RNG contract. A fractional
+  // dose-response model would be a separate design change (M16 #76).
+  const outcome = fallIll(person, itemId, eaten, tick, sickRng);
+  if (evidence) recordMealOutcome(evidence, outcome, person);
   return true;
 }
 

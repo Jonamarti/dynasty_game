@@ -31,6 +31,16 @@ Then follow the **phase protocol** (section 4) to the letter.
 
 ## 1. What M16 is
 
+Owner clarification (2026-12-01): prioritize correct basic mechanics and preserve
+seeded deterministic replay; defer added decision randomness and demographic
+balancing. See [mechanism-first verification](../qa/m16-mechanism-first-verification.md)
+for the classification of matrix evidence and proposed acceptance policy.
+Owner update 2026-12-09 (#182): temporarily pause emergence-layer historical
+regression blocking in CI only; keep raw measurements and all other gates.
+Prioritize unit and controlled autonomous capability tests, then incremental
+integration and only later emergence. See [isolated capability plan](../qa/m16-isolated-capabilities.md).
+R13/R22 and the non-emergent part of R21 remain operative; no automatic re-pin.
+
 All features working, with algorithms still to be tuned. **Still alpha**
 (`0.16.x-alpha`). Never write "beta" anywhere; if you think the game is ready
 to leave alpha, say so in `docs/next-steps.md` and touch nothing else.
@@ -87,7 +97,7 @@ and a card that depends on one names it.
 | D-18 | From what age does a child dress itself? | default: from the "child" `LifeStage`; before that it is never dressed, and its warmth is that of whoever carries it. A carer dressing someone else is out of M16 | 2.27 |
 | D-19 | Coast card when choosing a comarca | default: the card says "coast: there may be no reachable shore"; no per-cell water forecast | 11.5 |
 | D-20 | Changelog fragments per lane | moot: one agent in series, so `AGENTS.md` applies unchanged (version bump and `changelog.md` entry in the same commit) | — |
-| D-21 | Which blocks get a switch? | **owner:** only the AI blocks: `foresight` (4, and 6.2/6.7 which extend the agenda), `assembly` (5), `rivalry` (7.1–7.4, 7.6), `experiment` (8, 6.4). Everything else changes the world directly and re-pins the baseline (section 5) | all |
+| D-21 | Which blocks get a switch? | Original AI blocks: `foresight`, `assembly`, `rivalry`, `experiment` retain their existing phase contracts. **Owner extension 2026-12-02 (#95):** isolate already implemented advanced systems with independent startup laboratory modules; keep the full default world unchanged. Extract and verify one coherent slice at a time; no new randomness or automatic re-pin. See [module architecture](../qa/m16-modular-simulation.md). | all |
 
 ---
 
@@ -113,7 +123,7 @@ the new ones. A card may cite them by number.
 | R12 | Values computed once a day are stored on the person and **not** recomputed on load |
 | R13 | **Off equals before.** With a block's switch off, seeds `1`, `2`, `3` of scenario `band` at 3,000 steps give the same checkpoint fingerprint as the pinned baseline. The test exists from phase 1.3 (`switches-off.test.ts`) |
 | R14 | `Brain.ts` only receives hooks. New logic lives in new modules (`ai/Lessons.ts`, `ai/Foresight.ts`, `ai/Agenda.ts`, `social/Assembly.ts`, `social/Rivalry.ts`, …); in `Brain.ts` you add the call |
-| R15 | One switch per AI block (D-21): `motivation.foresight`, `motivation.assembly`, `motivation.rivalry`, `motivation.experiment`. All default `false` until block 10 |
+| R15 | One switch per planned AI block (D-21): `motivation.foresight`, `motivation.assembly`, `motivation.rivalry`, `motivation.experiment`. All default `false` until block 10. Separate startup-only laboratory ablations (#95) use the typed module policy; full behavior remains enabled by default and existing R13/R21/R22 still apply. |
 | R16 | Every threshold in a card comes with a starting value. Put it in `Config` with that value. Do not change it to make a test pass; tuning happens in block 10 |
 | R17 | Before trusting a new test or check, make it fail without your change (comment the fix out, run, restore) |
 | R18 | Never delete or loosen an existing test or check. If its premise changed, rewrite it and say so in the commit |

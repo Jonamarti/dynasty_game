@@ -1,8 +1,72 @@
-## Estado vigente — 2026-10-16
+## Estado vigente — 2026-11-02 (M16, todavía alfa)
 
-M15 sigue siendo el único plan activo y **permanece abierto**. El estado
-autoritativo de sus fases es [m15_plan.md](m15_plan.md); esta página conserva
-el diario de decisiones y entregas históricas debajo de este resumen.
+**M16 es el plan de desarrollo activo**, en `0.16.x-alpha`; la versión alfa no
+se abandona sin decisión expresa del propietario. El protocolo de fases está
+en [m16/README.md](m16/README.md) y la auditoría con dependencias, en
+[issue #31](https://github.com/Jonamarti/dynasty_game/issues/31). Los informes
+de M15 que aparecen más abajo son **históricos**, no instrucciones para iniciar
+otra vez M15 ni una señal de que las fases M16 estén cerradas.
+
+Corte de referencia: `master` `c87bf268` (2-11-2026). En GitHub se han integrado
+las PR #3, #5, #6 (ocupación, hacha, refugio inicial), #33 (contrato de cuevas),
+#35 (protección de capturas), #36 (inventario E2E), #39 (runtime fijado),
+#46 (pozos conocidos), #47 (diagnóstico de matrices), #48 (E2E de equipo),
+#50 (testigo de presa desconocida) y #40 (diagnóstico de identidad de grafo).
+**Una PR integrada no cierra automáticamente su issue ni acredita el resultado
+de una cohorte.**
+
+Prioridades actuales y dependencias:
+
+- **15-12-2026 (#167/#136):** recuperar la reparación independiente de aceptación del destinatario en comidas directas. Las dos ingestas conocidas de generations en el diagnóstico 49017482782 ocurren durante give, no hidratación autónoma; conservar ignorancia, entrega física y consumo explícito. Validar la candidata exacta y la ruta real antes de integrar; mantener separado el riesgo propio de último recurso.
+
+- **11-12-2026 (#204):** separar la corrección física de capacidad de hueso/tendón de #206. Validación independiente 48891249081: 18/18, R13 intacto, ningún bloqueo ni aplazamiento nuevo frente a 040a8f68. Completar CI exacto antes de integrar; reconciliar #206 sin duplicar la prueba ni el cambio físico. Las regresiones de autonomía de #206 y las de #199/#205 siguen abiertas.
+
+- **10-12-2026 (#187):** #193/#194 aprobadas individualmente sobre a0d8466; reconciliación conjunta de las dos correcciones del jugador sobre master e37ace0, versión candidata 0.16.63-alpha. Verificar los quince casos focales, continuidad actual, R13, E2E y comparación exacta de matrices (master ya tiene diez bloqueos de #184). No declarar verde un CI rojo. Las tareas autónomas #190/#192 pasan al seguimiento #200, no fusionarlas como parte de esta reparación.
+
+- **29-11-2026 (#68):** reconciliado presupuesto de comida compartida sobre #65 y #71; validar las cuotas, conservación y continuidad JSON en CI completo una vez integrada #65. No modificar la baseline.
+
+- **29-11-2026 (#65):** reconciliar admisión de hogares fuera del mapa sobre #70 y #71, sin restaurar los cambios detallados de #63. Validar CI y cohortes, mantener referencia y conservar la dependencia de #71 hasta su integración. #68 requerirá actualización posterior.
+
+- **29-11-2026:** #70 integrada tras CI verde (2517 pruebas, cero regresiones nuevas, tres fingerprints correctos). Recuperar por separado la validación del hogar compacto; después reconciliar #65 y medir demografía. No volver a introducir el lote #63 ni cambiar la baseline sin evidencia.
+
+- **Bloqueante CI (28-11-2026):** #69 reproduce en master las regresiones de #65. Evaluar primero una reversión temporal de #63 conservando #42/#51; no re-fijar baseline. Si recupera estabilidad, volver a aplicar de forma aislada y verificada los cambios de sueño/refugio. #65 depende de `isUsableRoof` de #63 y necesita reconciliación si se integra la reversión. No fusionar #64–#68 hasta recuperar master.
+
+- **#58 (27-11-2026):** correcciones propuestas por inspección estática de descanso: normalizar la presión de comodidad frente a fatiga, corregir el último tramo hacia la cama y compartir con la IA los límites de hambre y sed que interrumpen dormir/descansar y liberar de inmediato las plazas de construcción de obras abandonadas, y separar la capacidad real de refugio de la proyectada para elegir diseños y patrocinadores, reconocer la cubierta real al descansar sobre mobiliario y descartar hogares compactos inválidos; verificar primero el test focal y luego las mismas semillas de `herders` y `orchard`. No dar por resuelto el problema demográfico ni cambiar la baseline sin evidencia.
+
+- **CI:** [#8](https://github.com/Jonamarti/dynasty_game/issues/8) mantiene
+  regresiones heredadas en las matrices; la pila #34 → #37 → #38
+  (inventario estricto, veredicto global y Pages seguro) sigue sin integrarse.
+  [#9](https://github.com/Jonamarti/dynasty_game/issues/9) conserva pruebas E2E
+  funcionales diferidas pese al inventario de #36.
+- **Persistencia actual:** [#17](https://github.com/Jonamarti/dynasty_game/issues/17)
+  tiene evidencia de pérdida de alias entre crónicas de actor y víctima tras
+  guardar/cargar; #40 es diagnóstico integrado, #51 es una corrección en
+  borrador. #42 (definiciones de árboles) también permanece en borrador.
+- **Conocimiento de la IA:** [#18](https://github.com/Jonamarti/dynasty_game/issues/18)
+  detecta caza de presas invisibles de otra especie junto a manadas recordadas.
+  #45 provoca regresiones; #52 ensaya rastrear el lugar conocido en vez de
+  perseguir el animal desconocido. Ambas siguen en borrador.
+- **Refugios y economía:** #49 corrige una incoherencia de entrada física bajo
+  techo, pero causa regresiones nuevas en las cuatro matrices y no resuelve
+  todavía el frío de `orchard`. No fusionar ni modificar la baseline para
+  ocultarlo. La choza 3×3 de #7 también requiere reconciliación y pruebas.
+- **Planificación:** [#25](https://github.com/Jonamarti/dynasty_game/issues/25)
+  sigue abierta para reconciliar tarjetas, dependencias, dudas y flujo de
+  agentes remotos; esta actualización solo corrige la portada del estado.
+
+Los cambios funcionales requieren pruebas de capacidad, E2E, matriz emparejada
+y análisis de nuevos PASS→FAIL/NA; los rojos heredados no se convierten en
+verdes ni se re-pinnean automáticamente. La política de guardados en
+[AGENTS.md](../AGENTS.md) exige continuidad dentro de la **misma versión
+actual**; la compatibilidad de partidas alfa antiguas queda aplazada hasta beta.
+
+---
+
+## Historial — estado declarado el 2026-10-16 (M15)
+
+En aquel corte, M15 seguía siendo el único plan activo y **permanecía abierto**.
+El estado autoritativo de sus fases era [m15_plan.md](m15_plan.md); esta página
+conserva el diario de decisiones y entregas históricas debajo de ese resumen.
 
 - **Respuesta a ataques (2026-10-16):** arreglado el ataque autónomo repetido
   contra un KO, con motivo visible y filtro del scorer. La orden explícita

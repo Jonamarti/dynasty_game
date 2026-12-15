@@ -212,6 +212,7 @@ export const ES_ACTIONS: Record<string, string> = {
   "they no longer had it to store": "ya no lo tenía para guardarlo",
   "they had nothing to give": "no tenía nada que dar",
   "one of them had no food to swap": "uno de los dos no tenía comida que cambiar",
+  "this action belongs to a disabled simulation module": "esta acción pertenece a un módulo de simulación desactivado",
   "there was nothing to take": "no había nada que llevarse",
   "there was nothing worth demanding": "no había nada que valiera la pena exigir",
   "they refused to hand it over": "se negó a entregarlo",

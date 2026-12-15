@@ -1,3 +1,102 @@
+## 2026-12-15 — M16 #167/#136 — recipient-side direct feeding
+
+The four-arm #201 diagnostic 49017482782 recorded two recognised toxic meals in generations at tick 24597 during give by actor 23 (without plant lore) targeting actor 26. #174's carried hydration selection repair did not alter this route. Reconcile the independent #136 recipient-side acceptance repair, preserving actual donor/recipient knowledge, explicit consumption and physical gifts. Its existing tests cover child/spouse, safe substitute, knowledge learned after commitment, ignorant pair, unchanged safe score, physical gift and legacy donor refusal. This is not a full contextual emergency or mortality policy and should not be combined with #174 without independent evidence. The actual historical poison failure stays strict. No reference change.
+
+## 2026-12-10 — M16 #187: caducidad de obra NPC y reanudación del trabajo del jugador
+
+En #193 se verificaron nueve casos focales (CI 48410382513): obra NPC activa conservada, seis días sin actividad válida, recuperación íntegra en el lugar y reutilización, persistencia actual. En #194 se verificaron seis casos (CI 48412021295): al detenerse por sed durante la recogida bajo una orden build, se conserva la orden raíz y se vuelve al proyecto nombrado, no a otra obra; se comprueban entrega, progreso, checkpoint, recogida independiente y cancelación/nueva orden. Ambos CI fueron verdes sobre a0d8466. Se reconcilian sin extender su alcance sobre e37ace0; validación del nuevo head pendiente. No se reprodujo la partida original. El comportamiento autónomo general sigue en #200. Mantener los fallos preexistentes de #184 visibles y no modificar la referencia.
+
+## M16 #184 — random island founding on disconnected coastal ground (2026-12-09; candidate)
+
+Owner report at step 77 on 54a34ec: founding members appeared in separate coastal patches. Static inspection shows that the original family spiral accepted any walkable region and could return the requested invalid position; starter sites had no camp connectivity constraint. The candidate confines classic founding to dry components while preserving the general wading/pathfinding rules. The exact screenshot seed is unknown. Exact runs 48401542489 (baseline) and 48400159575 (first candidate) reproduced 46/100 initial combined failures and 100/100 passes respectively; see the changelog for the distinction between physical failures and the overly strict water-distance assertion. The original seed '1' was dry-connected but needlessly moved in the first candidate; the second candidate retains physically adequate camps and checks dry water access independently of the shorter replacement preference. The amended physical contract reproduced 18/100 original failures, and exact b137a11 passed all three pinned historical fingerprints and the physical/geometry cohort (including 20 actual UI configurations). Matrix shard 1 remains blocked on downstream changes in millers and generations, both of which originally have invalid initial placements (diagnostics 48408517365 and 48408539153). A third candidate preserves layout proposals for an adjacent one-tile camp correction to avoid gratuitously rerolling founders; The third revision passed its targeted tests, 2,847 unit tests (1 skipped), all E2E shards and three matrices, plus exact historical checkpoint fingerprints and cross-runtime parity; diagnostic 516623c passed 417/417 tests. The owner explicitly authorized source integration with the ten remaining matrix 1/4 blockers (48409452268): millers shelter/cold and nine generations checks, including six N/A coverage losses. No CI or historical reference was changed; do not treat the full verdict as passed. The best-available fallback on unusually small or fragmented maps is not a guarantee of viable local food/space, and maps without any dry land still cannot found a band. A visible reject/retry flow for impossible player configurations, actual forage access/capacity measurement, and repeat browser confirmation on the final revision remain open in #184; the actual menu rebuild test passed on the second revision in #191. Keep #184 open until exceptional-map handling, outstanding integration evidence and remaining blockers are addressed; no claim of public deployment.
+
+## 2026-12-03 — M16 #138: sleep and stall observations gated by jobs
+
+Refs #138/#136/#137. In the previous scenario harness the `if (!jobsExist) continue` inside the living-person loop suppressed sleep and ordered-stall measurements until the first occupation. The paired millers candidate recorded 1,923 adult sleeping samples and 654 child sleep samples but zero sleep starts from that observer. Extract the read-only per-tick observer and scope the occupation latch only to job counters; sleep and stall use the same original transitions, thresholds and resets from tick one. The zero-start diagnostic no longer claims no roofs. Five focused fixtures exercise no-job sleep/restoration, exact stall boundary, moving/working/timed/cancelled controls, first-job sampling and latch, and existing-job observations. No game state, RNG, baseline, thresholds, version, or CI policy changes. Exact full CI and pinned runtime required; new adverse observations must be investigated, not waived. #136 remains blocked until independently revalidated.
+
+## 2026-12-03 — M16 #58: discovery counter double counting in the scenario harness
+
+M16 #58/#136: tryConceive emits one conceived_<tech> and one primary spark_<tech>_<index> per idea, then a second spark_wanting_<tech>_<index> when the same route has a wanting ingredient. The previous prefix-only harness summed both as independent ideas and included the secondary counter in route diversity. Thus it can fail a correct conception even while its detail claims every idea had a named route. Separate the primary and subset counts, keep equality with conceptions, require every wanting count to be covered by its primary counter, fail conceptions with no route rather than skipping, report all counts accurately. Seven tests including an actual need-triggered tryConceive with real telemetry. This is a verifier fix, not a change to any gameplay, telemetry producer, threshold, RNG, reference file, historical ledger, or version. #136 millers still requires raw counter confirmation and rerun after independent checker validation; do not waive its two lost opportunities. Full CI and pinned runtime required.
+
+## 2026-12-01 — M16 #67: NPC con manos llenas ante su única despensa
+
+Confirmado en master 7589aa9f: [prueba de capacidad](https://github.com/Jonamarti/dynasty_game/actions/runs/46623729624/job/142559879865), take al almacén #4, carrying=10, rechazo hands_full. El filtro de hambre no admite el depósito preparatorio. Candidata 0.16.51-alpha aislada, conserva la puntuación del viaje y limita el depósito dirigido a una despensa propia viable; sin ajustes de balance ni mezcla con #88/#87. Quedan la selección/reevaluación de alimentos y otros casos de capacidad/depósito sin solucionar. No cerrar #67/#58 hasta la validación correspondiente.
+
+## 2026-12-01 — M16 #75: indivisible physical items in stow
+
+Isolation C (#85) passed full CI 46607382589 on 472991f3. Reapply only this runtime change on validated master b035465d; reject fractional garments/containers, cap whole units and undo speculative fitting if none accepted. Keep divisible stacks and shelf withdrawals untouched: A/B still regress. Six focused tests (three original, three expanded), red/green and exact full CI required; no baseline or RNG changes. Do not close #75 with this partial fix.
+
+## 2026-11-30 — M16 #80: doble descuento al recoger pilas mixtas
+
+`Person.carrying` lee `inventory.total`; `Inventory.transferTo` añade las unidades al destino antes de retornar. La rama de recogida completa restaba además `moved`, dejando capacidad real sin utilizar. Ejemplo: adulto con diez plazas, seis palos y seis bayas; antes recoge seis palos y ninguna baya, candidata recoge seis y cuatro. La corrección no cambia el modelo de capacidad legacy/gestación ni la política de objetos físicos fraccionarios. El SHA original 92c5cb61 tiene CI completo y determinismo verdes; reconciliación sobre 472991f3 pendiente de validación exacta.
+
+## 2026-11-30 — M16 QA: menú del lecho en CI
+
+Master 472991f3: [E2E shard 2](https://github.com/Jonamarti/dynasty_game/actions/runs/46527544551/job/142232492491) falla en la ausencia de «Dormir aquí»; mismo síntoma histórico en #59. El catálogo sí ofrece la opción al seleccionar el mueble; la prueba no acotaba la cámara antes de calcular el punto y omitía silenciosamente el selector si no aparecía. Hipótesis de coordenadas/fixture, no causa demostrada. Candidata QA fija configuración, cámara y verifica el hit real antes del clic; conserva todas las exigencias de gameplay. No bajar assertions, no introducir retries ni modificar baseline. Pendiente reproducción y CI de nuevo SHA.
+
+2026-12-01: isolated control and candidate both 5/5, without retries ([control](https://github.com/Jonamarti/dynasty_game/actions/runs/46608215405/job/142506351929), [candidate](https://github.com/Jonamarti/dynasty_game/actions/runs/46608215405/job/142506351270)); historical failure not reproduced. Reconciled on `81b3dbb6`. Repeat complete shard 2 on both exact SHAs; robustness improvement is not demonstrated causal repair. No production change, version bump or baseline change.
+
+## 2026-11-30 — M16 #76: nutrición por débito real
+
+Separado de #75/#77. `eatFoodUnit` ahora usa la cantidad retirada, con origen explícito de hasta una unidad; no inventar comida en el cuerpo. `doHarvest`, `doPickFruit`, `doGive` y `doFeast` propagan sus cantidades. Las cuotas compactas ya son alivio continuo y no se vuelven a escalar. Telemetría de eventos y riesgo por evento conservados; `eatenToday` representa unidades. La dosis-riesgo queda fuera y exige decisión separada; no compensar mediante ajustes globales de necesidades. Pruebas y matrices pendientes.
+
+## 2026-11-30 — #73: pila de caza fuera del mapa
+
+Confirmado mediante [experimento](https://github.com/Jonamarti/dynasty_game/actions/runs/46389215264/job/141747159097), no hipótesis: en 82274a9 el punto de caza válido (127.57148823472305,64.39308578685905) cae en el borde de un mapa 128×128; dropAt crea pila 14 en (128,64) al redondear. Contiene 1 piel y 2 grasa; t11190 hasta t16000. Control 95f4c6e9 no recorre esta rama de comportamiento, por lo que su fixture sigue válido; el código defectuoso de colocación ya está en master. Corregir en el origen, mantener validación estricta, no retirar recursos. La reparación es independiente de las restantes regresiones de #67.
+
+## 2026-11-28 — M16: regresiones confirmadas en master tras integraciones sin CI (#58)
+
+Control [#69](https://github.com/Jonamarti/dynasty_game/pull/69), CI [46152157844](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157844), determinismo [46152157864](https://github.com/Jonamarti/dynasty_game/actions/runs/46152157864). Master `4ee0b3e1` sin #65: fallan `m16-work-on-fetches-materials` (obra con cuatro palos, progreso cero), `start-place` (una muerte de sed), `switches-off` (3/3 fingerprints); matriz 1 aborta (`village_with_crafts`, 7 vivos frente a mínimo 12), matrices 2/3/4: 12/6/14 transiciones regresivas. Las cuatro E2E pasan. #65 reproduce exactamente estos fallos y suma siete pruebas que pasan.
+
+Hipótesis principal: cambios de comportamiento de #63, no atribuidos todavía de forma causal. Se prepara reversión temporal aislada preservando #42 y #51, incluidos sus tests y sin alterar ninguna referencia. Si el CI pasa, reintroducir cambios de sueño/refugio individualmente con las pruebas originales; no confundir recuperación con resolución de natalidad.
+
+## 2026-11-27 — M16: techo nocturno y hogar en la simulación compacta (#58)
+
+Inspección estática, sin ejecución de cohortes. La PR #63 propone corregir el descanso privado sobre muebles y la validación del hogar en `CompactBody`. Quedan por medir o resolver por separado:
+
+- `world/ComarcaOffmapRuntime.ts` pasa `roofTonight: new Map()` a `advanceCompactBandLife` en cada medianoche. En ese camino ninguna concepción puede superar la puerta de techo aunque existan viviendas. Hace falta definir/medir una asignación compacta de plazas reales por familia, sin conceder más plazas de las disponibles ni confundir viajeros sin refugio con residentes.
+- El fallback por hogar de `CompactAdvance` valida la estructura pero no coordina plazas entre hogares distintos; no equivale a admisión detallada (relacionado con #13).
+- `Simulation.shareTheHearth` cambia `household.homeBuildingId` por cada miembro dormido; si una familia se reparte, el último en el recorrido decide el hogar, incluidas sus pertenencias. La política histórica está documentada en `Household`; no se cambia a mayoría u otro criterio sin definir el contrato de propiedad y medir sus consecuencias.
+- El muestreo sigue siendo a medianoche. No se altera la regla de compartir refugio ni se atribuye todavía la caída histórica de natalidad a un solo defecto.
+
+## 2026-11-04 — M16: casi nadie concibe porque casi nadie duerme bajo techo
+
+Abierto en [#58](https://github.com/Jonamarti/dynasty_game/issues/58) y relacionado con #55 y #28. **Sin arreglo todavía:** las variantes medidas se descartaron.
+
+**Medido en `herders` y `orchard`:**
+
+- Casi todas las concepciones que superan la tirada se pierden en `conception_no_roof`: 323 frente a 4 logradas en `herders`, con 8 semillas y el código de `master`.
+- Solo el 7,6 % de las noches de adulto en `herders` y el 1,1 % en `orchard` se pasan durmiendo bajo techo.
+- En `orchard`, semilla por defecto, las dos chozas de `placeCampSites` ocupan los dos `MAX_SITES` durante unos 30 días. Reciben material sin llegar a empezarse y se abandonan en invierno con 33/38 y 35/38 materiales. El primer refugio se termina hacia el día 44.
+- `capacity-denied roofs=0` no descarta la capacidad: `Brain` filtra los techos llenos con `hasRoomFor` antes de elegir, así que `roof_full` casi nunca cuenta esos casos.
+- `midnight interior sleepers` no cuenta el lean-to, que tiene `roofed` y no `interior`: un 0/167 no significa que nadie use un techo.
+
+**Descartado por medición (8 semillas por escenario):**
+
+| Variante | `herders` vivos | `orchard` vivos | `orchard` muertos de hambre | Concepciones en `herders` |
+|---|---|---|---|---|
+| `master` | 15,0 | 9,9 | 11 | 4 |
+| Sin obras prefijadas (#56) | 13,4 | 6,8 | 30 | 7 |
+| #56 y preferencia de pareja por el mismo techo | 16,1 | 6,8 | 31 | 2 |
+
+- **#56** aumenta el uso de techo y baja un 35-40 % el daño por frío, pero en `orchard` casi triplica las muertes por hambre. No se conoce la causa. Con #56 fallan además 22 tests en Windows, sin comparar con `master`; varios de los revisados dependen de que existan esas obras.
+- **La preferencia de pareja** no aumenta ni las noches bajo el mismo techo ni las concepciones: se revirtió.
+- **Sumar el cansancio al `go_home` del anochecer** empeoró `orchard` con la semilla por defecto (una sola semilla): se revirtió.
+
+Diferencias de menos de unos diez puntos no se resuelven con estas semillas. Falta explicar por qué cerca del 60 % de los adultos sigue despierto y fuera de `sleep` y `rest` a medianoche en `herders`; hay muchos `woke_hungry` y `woke_thirsty`.
+
+## 2026-11-04 — M16 CI: 21 checks aceptados como rojos conocidos al corregir la referencia
+
+Abierto en [#58](https://github.com/Jonamarti/dynasty_game/issues/58). Corregir la referencia no los resuelve; solo dejan de bloquear el CI. Cambiaron en algún punto entre `50b5c90e` y `8a7648b4`, sin bisecar, y son anteriores a `ba7cb0d8`.
+
+- `herders`: `generations-turn-over`, `health-holds-up`, `moods-move-choices`, `needs-not-pinned`, `population-persists`, `techs-are-refined`, `bands-take-sides`
+- `generations`: `bands-dont-overbuild`, `moods-move-choices`, `shelter-answers-cold`, `crafting-is-interruptible` (na), `the-hurt-are-tended` (na)
+- `orchard`: `gossip-is-aimed`, `needs-not-pinned`, `shelter-answers-cold`
+- `lean`: `research-is-social`, `techs-are-refined`
+- `conquest`: `pictures-are-painted`, `techs-are-refined`
+- `labour-from`: `jobs-bias-work`
+- `culture`: `people-act-on-what-they-know`
+
 ## 2026-10-25 — M16: deudas confirmadas por la auditoría de GitHub
 
 Índice y orden de ejecución:

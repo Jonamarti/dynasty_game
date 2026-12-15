@@ -1,5 +1,6 @@
 /** Spanish for sim. Keys are the English templates; see `i18n.ts`. */
 export const ES_SIM: Record<string, string> = {
+  'This action belongs to a disabled simulation module': 'Esta acción pertenece a un módulo de simulación desactivado',
   'The {item} they wore wore out': 'Se le rompió la prenda {item}',
   "slept comfortably": "durmió a gusto",
   "slept through a cold night": "pasó una noche fría",

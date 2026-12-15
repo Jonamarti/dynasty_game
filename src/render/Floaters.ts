@@ -430,6 +430,7 @@ export const STOP_REASONS: Record<string, string> = {
   // M11 phase 13f: the one reason `abandon` used that had no words, so a
   // trade that fell through said "nothing to trade" in the code's own voice.
   nothing_to_trade: 'one of them had no food to swap',
+  module_disabled: 'this action belongs to a disabled simulation module',
   nothing_to_steal: 'there was nothing to take',
   nothing_to_demand: 'there was nothing worth demanding',
   refused_demand: 'they refused to hand it over',
