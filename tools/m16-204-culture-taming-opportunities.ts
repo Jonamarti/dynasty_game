@@ -93,7 +93,7 @@ Brain.prototype.score=function(p,ctx,onResearch){
   if(raw||p.action==='tame'||recentFeeder.has(p.id)){
    const roof=result.found.shelter;
    const food=result.found.foodToEat;
-   frame!.details={before:actor(p),pressures:drivePressures(p,ctx),temperature:ctx.time.temperature,
+   frame!.details={before:actor(p),pressures:drivePressures(p,{world:ctx.world,peopleById:ctx.peopleById??new Map(),buildingsById:ctx.buildingsById,householdsById:ctx.householdsById,homes:ctx.homes??new Map(),motivation:ctx.motivation,time:ctx.time,needs:ctx.needs}),temperature:ctx.time.temperature,
     nutrition,spareNutrition:nutrition-p.needs.hunger-90,rawTame:raw?.score??null,
     target:result.found.strayAnimal?.id??null,
     targetAlreadyFed:result.found.strayAnimal?.fedBy.has(p.id)??false,

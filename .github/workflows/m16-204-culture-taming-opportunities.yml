@@ -1,4 +1,4 @@
-name: M16 204 culture taming opportunities (branch only)
+name: M16 49 91 shelter same-state ablation (branch only)
 on:
   push:
     branches:
@@ -24,18 +24,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: game/.nvmrc
-      - name: Observe commitment breaks and competing shelter decisions
+      - name: Capture the exact historical pre-loop state
         shell: bash
         run: |
           set -euo pipefail
           test "$(git -C game rev-parse HEAD)" = '650d87f149533f7476165167c1e5a45b6fdfb2a9'
           mkdir -p "$GITHUB_WORKSPACE/results"
-          cp lab/tools/m16-204-culture-taming-opportunities.ts game/tools/
-          (cd game && (npm ci || npm ci --legacy-peer-deps))
-          (cd game && npx --no-install vite-node tools/m16-204-culture-taming-opportunities.ts -- combined "$GITHUB_WORKSPACE/results/culture.json")
+          cp lab/tools/m16-shelter-replay.ts lab/tools/m16-shelter-replay-overlay.mjs game/tools/
+          cd game
+          npm ci || npm ci --legacy-peer-deps
+          npm run typecheck
+          npx --no-install vite-node tools/m16-shelter-replay.ts -- capture "$GITHUB_WORKSPACE/results/pre-loop.json"
+      - name: Compare entry and intake repairs separately and together
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd game
+          for arm in control entry intake both; do
+            node tools/m16-shelter-replay-overlay.mjs "$arm"
+            npm run typecheck
+            npx --no-install vite-node tools/m16-shelter-replay.ts -- "$arm" "$GITHUB_WORKSPACE/results/pre-loop.json" "$GITHUB_WORKSPACE/results/$arm.json"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: culture-taming-commitment
+          name: shelter-same-state-ablation
           path: results/
           if-no-files-found: warn
