@@ -42,7 +42,7 @@ import type { Sightings } from '../social/Fear.ts';
 import type { JourneyPoint } from '../world/Transport.ts';
 import { TERRITORY_RADIUS, markBandTerritory } from './BandTerritory.ts';
 import type { ResourceNode } from '../entities/ResourceNode.ts';
-import type { MotivationConfig } from '../core/Config.ts';
+import type { MotivationConfig, CarryConfig } from '../core/Config.ts';
 import type { ComarcaMigrationContext } from '../world/ComarcaMigration.ts';
 
 
@@ -132,6 +132,8 @@ export interface BandContext {
    * *that* it is there, the hash says which bush.
    */
   nodeHash: SpatialHash<ResourceNode>;
+  /** Physical lookup for targeted NPC site gathering; small policy fixtures may omit it. */
+  constructionSupply?: { nodeById: (id: number) => ResourceNode | undefined; carry: CarryConfig };
   /** Geographic migration policy supplied only by the active frontier coordinator. */
   migration?: ComarcaMigrationContext;
 }

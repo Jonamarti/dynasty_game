@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../core/Simulation.ts';
 import { RNG } from '../core/RNG.ts';
+import { canTake, itemCapacityFor } from '../core/Carry.ts';
 import type { Building } from '../entities/Building.ts';
 import type { Person } from '../entities/Person.ts';
 import { planBuildings } from '../systems/BandConstructionPlanner.ts';
 import { toCheckpointRecord } from '../persistence/CheckpointRecords.ts';
 
-function fixture() {
+function fixture(kind = 'windbreak') {
   const sim = new Simulation({
     seed: 'm16-player-sites-not-dropped',
     world: { width: 48, height: 48, berryBushes: 40, flintOutcrops: 10, deadwood: 20,
@@ -26,7 +27,7 @@ function fixture() {
         const y = Math.round(player.y) + dy;
         if (x < 2 || y < 2 || x >= 44 || y >= 44) continue;
         if (!sim.world.sameRegion(player.x, player.y, x + 1, y + 1)) continue;
-        site = sim.place('windbreak', x, y, player.bandId, sponsor.id);
+        site = sim.place(kind, x, y, player.bandId, sponsor.id);
       }
     }
   }
@@ -48,6 +49,7 @@ function observe(sim: Simulation, site: Building, offset: number) {
     day: sim.time.day,
     tick: sim.time.tick,
     abandonSite: (b: Building) => sim['abandonSite'](b),
+    constructionSupply: { nodeById: (id: number) => sim.nodesById.get(id), carry: sim.config.carry },
   };
   planBuildings(band, sim.livingPeople().filter(p => p.bandId === band.id), ctx,
     sim.bandSystem.chiefByBand, sim.bandSystem['siteProgress']);
@@ -61,6 +63,14 @@ function stop(person: Person) {
   person.clearTarget();
   person.forgetPlans();
   person.action = 'idle';
+}
+
+function emptyPack(person: Person) {
+  for (const [id, count] of person.inventory.entries()) person.inventory.remove(id, count);
+  person.equipment = {};
+  person.carryContainerCapacity = 0;
+  person.armsTaken = 0;
+  person.pregnant = false;
 }
 
 function partial(site: Building) {
@@ -177,17 +187,215 @@ describe('M16 #187: the player can work on an NPC-origin construction without it
     expect(exists(sim, site)).toBe(false);
   });
 
-  it('preserves the current NPC-only retirement policy in this limited slice', () => {
+  // #200 supersedes only the former NPC-policy placeholder. The player
+  // regressions above and below are unchanged. These cases isolate the real
+  // planner at its normal cadence; no need to fake progress to keep a site.
+  it('keeps an NPC-origin site while an unordered NPC builds, then retires it after real inactivity', () => {
     const { sim, player, sponsor, site } = fixture();
-    player.isPlayer = false;
+    stop(player);
+    stop(sponsor);
+    sponsor.age = 25 * sponsor.daysPerYear;
+    expect(sponsor.isPlayer).toBe(false);
+    expect(sponsor.order).toBeNull();
+    partial(site);
     observe(sim, site, 0);
     observe(sim, site, 3);
     sponsor.action = 'build';
     sponsor.targetBuildingId = site.id;
+    sponsor.targetX = site.centerX;
+    sponsor.targetY = site.centerY;
     observe(sim, site, 6);
-    // Not the desired final NPC policy; the independent #190 investigation
-    // must resolve it. Prevent this player-specific repair changing that case.
+    expect(exists(sim, site)).toBe(true);
+    expect(site.completion).toBe(0.5);
+    stop(sponsor);
+    const previousIds = new Set(sim.piles.map(p => p.id));
+    observe(sim, site, 9);
+    expect(exists(sim, site)).toBe(true);
+    observe(sim, site, 12);
+    recovered(sim, site, previousIds);
+  });
+
+  it('protects the exact named gather trip and a second NPC hauling to that site', () => {
+    const { sim, player, sponsor, site } = fixture();
+    const source = sim.nodes.find(n => n.itemId === 'sticks' && !n.depleted)!;
+    expect(source).toBeDefined();
+    const worker = sim.livingPeople().find(p => p !== player && p !== sponsor && p.bandId === site.ownerBandId)!;
+    expect(worker).toBeDefined();
+    for (const p of [player, sponsor, worker]) stop(p);
+    for (const p of [sponsor, worker]) {
+      p.age = 25 * p.daysPerYear;
+      emptyPack(p);
+      expect(p.isPlayer).toBe(false);
+      expect(p.order).toBeNull();
+    }
+    observe(sim, site, 0);
+    observe(sim, site, 3);
+    sponsor.action = 'gather';
+    sponsor.targetBuildingId = site.id;
+    sponsor.targetNodeId = source.id;
+    sponsor.targetX = source.x;
+    sponsor.targetY = source.y;
+    observe(sim, site, 6);
+    expect(exists(sim, site)).toBe(true);
+    stop(sponsor);
+    worker.action = 'haul';
+    expect(canTake(worker, sim.config.carry, 'sticks', 1)).toBe(true);
+    worker.inventory.add('sticks', 1);
+    expect(site.wants(worker.inventory)).toBe(true);
+    worker.targetBuildingId = site.id;
+    worker.targetX = site.centerX;
+    worker.targetY = site.centerY;
+    observe(sim, site, 9);
+    expect(exists(sim, site)).toBe(true);
+    stop(worker);
+    observe(sim, site, 12);
+    expect(exists(sim, site)).toBe(true);
+    observe(sim, site, 15);
     expect(exists(sim, site)).toBe(false);
+  });
+
+  it.each(['historical', 'unrelated', 'carried'] as const)('does not renew for an NPC without live site work (%s)', mode => {
+    const { sim, player, sponsor, site } = fixture();
+    stop(player);
+    stop(sponsor);
+    sponsor.age = 25 * sponsor.daysPerYear;
+    site.backers.push(sponsor.id);
+    observe(sim, site, 0);
+    observe(sim, site, 3);
+    if (mode === 'historical') {
+      sponsor.action = 'rest';
+      sponsor.targetBuildingId = site.id;
+    } else if (mode === 'unrelated') {
+      sponsor.action = 'gather';
+      const source = sim.nodes.find(n => n.itemId === 'sticks' && !n.depleted)!;
+      expect(source).toBeDefined();
+      sponsor.targetNodeId = source.id;
+      sponsor.targetX = source.x;
+      sponsor.targetY = source.y;
+      expect(sponsor.targetBuildingId).toBeNull();
+    } else {
+      sponsor.action = 'build';
+      sponsor.targetBuildingId = site.id;
+      sponsor.carriedBy = player.id;
+    }
+    observe(sim, site, 6);
+    expect(exists(sim, site)).toBe(false);
+  });
+
+  it.each(['haul-empty', 'haul-unneeded', 'build-empty', 'gather-missing',
+    'gather-depleted', 'gather-unneeded', 'gather-item-full', 'gather-pack-full',
+    'dig-no-earth', 'pile-no-earth'] as const)('does not renew an impossible NPC site task (%s)', mode => {
+    const { sim, player, sponsor, site } = fixture();
+    stop(player);
+    stop(sponsor);
+    sponsor.age = 25 * sponsor.daysPerYear;
+    emptyPack(sponsor);
+    const source = sim.nodes.find(n => n.itemId === 'sticks' && !n.depleted)!;
+    expect(source).toBeDefined();
+    expect(site.stillNeeds('sticks')).toBeGreaterThan(0);
+    sponsor.targetBuildingId = site.id;
+    sponsor.targetX = site.centerX;
+    sponsor.targetY = site.centerY;
+    if (mode === 'haul-empty' || mode === 'haul-unneeded') {
+      sponsor.action = 'haul';
+      if (mode === 'haul-unneeded') {
+        site.delivered.add('sticks', site.def.materials.sticks!);
+        sponsor.inventory.add('sticks', 1);
+      }
+      expect(site.wants(sponsor.inventory)).toBe(false);
+    } else if (mode === 'build-empty') {
+      sponsor.action = 'build';
+      expect(site.materialsReady || site.wants(sponsor.inventory)).toBe(false);
+    } else if (mode.startsWith('gather-')) {
+      sponsor.action = 'gather';
+      sponsor.targetNodeId = mode === 'gather-missing' ? -1 : source.id;
+      sponsor.targetX = source.x;
+      sponsor.targetY = source.y;
+      if (mode === 'gather-depleted') source.amount = 0;
+      if (mode === 'gather-unneeded') site.delivered.add('sticks', site.def.materials.sticks!);
+      if (mode === 'gather-item-full') {
+        const cap = itemCapacityFor(sponsor, sim.config.carry, 'sticks');
+        expect(cap).toBeGreaterThan(0);
+        expect(cap).toBeLessThan(sponsor.carryCapacity);
+        expect(canTake(sponsor, sim.config.carry, 'sticks', cap)).toBe(true);
+        sponsor.inventory.add('sticks', cap);
+      }
+      if (mode === 'gather-pack-full') {
+        let room = sponsor.carryCapacity;
+        for (const id of ['thatch', 'mud', 'flint', 'earth', 'berries']) {
+          const count = Math.min(room, itemCapacityFor(sponsor, sim.config.carry, id));
+          expect(canTake(sponsor, sim.config.carry, id, count)).toBe(true);
+          sponsor.inventory.add(id, count);
+          room -= count;
+        }
+        expect(room).toBe(0);
+        expect(sponsor.isLaden).toBe(true);
+        expect(sponsor.inventory.count('sticks')).toBe(0);
+      }
+    } else {
+      sponsor.action = mode === 'dig-no-earth' ? 'dig' : 'pile';
+      sponsor.inventory.add('sticks', 1);
+      expect(site.earth).toBeNull();
+    }
+    expect(sponsor.order).toBeNull();
+    observe(sim, site, 0);
+    observe(sim, site, 3);
+    const previousIds = new Set(sim.piles.map(p => p.id));
+    const delivered = Object.fromEntries(site.delivered.entries());
+    observe(sim, site, 6);
+    // Exact six-day boundary, authoritative registry and actual refunds.
+    expect(exists(sim, site), 'impossible named work must not renew expiry').toBe(false);
+    expect(sim.bandSystem['siteProgress'].has(site.id)).toBe(false);
+    const returned: Record<string, number> = {};
+    for (const pile of sim.piles.filter(p => !previousIds.has(p.id))) {
+      expect(sim.pilesById.get(pile.id)).toBe(pile);
+      for (const [id, count] of pile.contents.entries()) returned[id] = (returned[id] ?? 0) + count;
+    }
+    expect(returned).toEqual(delivered);
+  });
+
+  it('renews a viable named gather with positive fractional item room', () => {
+    const { sim, player, sponsor, site } = fixture();
+    stop(player);
+    stop(sponsor);
+    sponsor.age = 25 * sponsor.daysPerYear;
+    emptyPack(sponsor);
+    const source = sim.nodes.find(n => n.itemId === 'sticks' && !n.depleted)!;
+    expect(source).toBeDefined();
+    const cap = itemCapacityFor(sponsor, sim.config.carry, 'sticks');
+    expect(cap).toBeGreaterThanOrEqual(1);
+    expect(cap).toBeLessThanOrEqual(sponsor.carryCapacity);
+    sponsor.inventory.add('sticks', cap - 0.5);
+    expect(canTake(sponsor, sim.config.carry, 'sticks', 0.5)).toBe(true);
+    sponsor.action = 'gather';
+    sponsor.targetBuildingId = site.id;
+    sponsor.targetNodeId = source.id;
+    sponsor.targetX = source.x;
+    sponsor.targetY = source.y;
+    observe(sim, site, 0);
+    observe(sim, site, 3);
+    observe(sim, site, 6);
+    expect(exists(sim, site)).toBe(true);
+  });
+
+  it.each([true, false])('requires real excavation tool (%s)', hasTool => {
+    const { sim, player, sponsor, site } = fixture('storage_pit');
+    stop(player);
+    stop(sponsor);
+    sponsor.age = 25 * sponsor.daysPerYear;
+    emptyPack(sponsor);
+    expect(site.earth).not.toBeNull();
+    expect(site.earthDone).toBe(false);
+    if (hasTool) sponsor.inventory.add('sticks', 1);
+    sponsor.action = 'dig';
+    sponsor.targetBuildingId = site.id;
+    sponsor.targetX = site.centerX;
+    sponsor.targetY = site.centerY;
+    observe(sim, site, 0);
+    observe(sim, site, 3);
+    observe(sim, site, 6);
+    expect(exists(sim, site), 'real excavation tool is required for protection').toBe(hasTool);
+    expect(sim.bandSystem['siteProgress'].has(site.id)).toBe(hasTool);
   });
 
   it.each(['automatic', 'manual'] as const)('returns all delivered material after half the work (%s)', mode => {

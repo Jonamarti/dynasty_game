@@ -17,6 +17,8 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **15-12-2026 (#200):** reconciliar #201 sobre 0.16.65-alpha (#136), conservar los cuatro blobs funcionales/de pruebas ya validados. Comprobar si persiste consumo de veneno en scribes y cualquier otro bloqueo; no asumir que la aceptación de comidas directas resuelve la hidratación autónoma. Conservar protección del jugador y recuperación física de materiales.
+
 - **15-12-2026 (#167/#136):** recuperar la reparación independiente de aceptación del destinatario en comidas directas. Las dos ingestas conocidas de generations en el diagnóstico 49017482782 ocurren durante give, no hidratación autónoma; conservar ignorancia, entrega física y consumo explícito. Validar la candidata exacta y la ruta real antes de integrar; mantener separado el riesgo propio de último recurso.
 
 - **11-12-2026 (#204):** separar la corrección física de capacidad de hueso/tendón de #206. Validación independiente 48891249081: 18/18, R13 intacto, ningún bloqueo ni aplazamiento nuevo frente a 040a8f68. Completar CI exacto antes de integrar; reconciliar #206 sin duplicar la prueba ni el cambio físico. Las regresiones de autonomía de #206 y las de #199/#205 siguen abiertas.
