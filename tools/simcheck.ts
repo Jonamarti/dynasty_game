@@ -3510,7 +3510,14 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
   // hides and two lengths of sinew are in the same pack, and only then is there
   // a coat. `techs-have-effects` would call all three nodes wired and be right
   // about the code and wrong about the world.
-  const boneTaken = (tel.harvest_bone ?? 0) + (tel.harvest_sinew ?? 0);
+  // Acquisition events, not unique units: what hunters carried directly at
+  // the kill (`harvest_*`) plus what was later picked up from the ground
+  // remainder a full pack left at the quarry (`picked_up_*`, counted by
+  // `takeFromPile`). Counting only the first read the #206 hunters run as
+  // "0 of bone and sinew, worked into 1 tools" — the needle was made from
+  // picked-up bone the check refused to see.
+  const boneTaken = (tel.harvest_bone ?? 0) + (tel.harvest_sinew ?? 0) +
+    (tel.picked_up_bone ?? 0) + (tel.picked_up_sinew ?? 0);
   const boneTools = (tel.crafted_bone_point ?? 0) + (tel.crafted_needle ?? 0);
   const coats = tel.crafted_fur_coat ?? 0;
   // Gated on the scenario's *starting* knowledge rather than on the world's,
