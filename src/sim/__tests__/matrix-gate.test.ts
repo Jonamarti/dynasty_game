@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {evaluateMatrixGate,renderMatrixGate} from '../../../tools/matrix-gate-lib.ts';
 import {LAYERS} from '../../../tools/matrix-classification-lib.ts';
@@ -62,5 +63,45 @@ describe('M16 #182 temporary capability-first acceptance',()=>{
   const inherited=[{name:'another',passed:[],failed:['integrity'],na:[]}];
   const r=evaluateMatrixGate(b,inherited,details(inherited),catalog,{part:2,total:2});
   expect(r.totals.find(x=>x.layer==='integrity')?.inheritedFailures).toBe(1);
+ });
+});
+
+describe('M16 #214 verified outcome reclassification',()=>{
+ const catalog=JSON.parse(readFileSync('fixtures/matrix-check-classification.json','utf8')) as {schema:number;mode:string;reference:string;checks:{id:string;layer:string;domain:string;rationale:string;note?:string}[]};
+ const outcomeFixtures={
+  'the-watched-intervene':'m16-isolated-intervene.test.ts',
+  'the-hurt-are-tended':'m16-isolated-tend.test.ts',
+  'jobs-bias-work':'m16-isolated-jobs.test.ts',
+  'people-eat-meat':'m16-isolated-eat-meat.test.ts',
+ };
+ const fast=readFileSync('vitest.fast.config.ts','utf8');
+ it('keeps the registered replacement capabilities in the fast suite',()=>{
+  for(const [id,file] of Object.entries(outcomeFixtures)){
+   const path='src/sim/__tests__/'+file;
+   expect(catalog.checks.find(x=>x.id===id)?.layer).toBe('emergence');
+   expect(fast).toContain("'"+path+"'");
+   expect(readFileSync(path,'utf8')).toContain('describe(');
+  }
+ });
+ it('accepts observed world-frequency changes without hiding the raw status',()=>{
+  const ids=Object.keys(outcomeFixtures);
+  const fixtureCatalog={...catalog,checks:catalog.checks.filter(x=>ids.includes(x.id))};
+  const b=[{name:'world',passed:ids,failed:[],na:[]}];
+  const a=[{name:'world',passed:[],failed:ids.slice(0,2),na:ids.slice(2)}];
+  const result=evaluateMatrixGate(b,a,details(a),fixtureCatalog);
+  expect(result.status).toBe('accepted-under-policy');
+  expect(result.paused).toHaveLength(4);
+  expect(result.blocking).toHaveLength(0);
+  expect(result.paused.map(x=>x.to).sort()).toEqual(['failed','failed','na','na']);
+  expect(evaluateMatrixGate(b,a,details(a),fixtureCatalog,undefined,'historical-strict').blocking).toHaveLength(4);
+ });
+ it('does not relax mixed predicates, physical integrity or performance',()=>{
+  const strict=['the-wise-avoid-baneberries','people-act-on-what-they-know','hands-limit-loads','no-nan','perf-budget','trials-accumulate','animals-are-tamed'];
+  for(const id of strict)expect(catalog.checks.find(x=>x.id===id)?.layer).not.toBe('emergence');
+  const b=[{name:'world',passed:strict,failed:[],na:[]}];
+  const a=[{name:'world',passed:[],failed:strict,na:[]}];
+  const result=evaluateMatrixGate(b,a,details(a),{...catalog,checks:catalog.checks.filter(x=>strict.includes(x.id))});
+  expect(result.blocking).toHaveLength(strict.length);
+  expect(result.paused).toHaveLength(0);
  });
 });
