@@ -1503,6 +1503,35 @@ export interface PregnancyWatch {
   /** Of those, how many were striking back at her assailant (allowed, not counted in `heavy`). */
   defended: number;
 }
+/** An observed violation is a failure even if the run produced too few events
+ * to establish that the conditional capability was exercised adequately. */
+export function conceptionRoofCheck(watch: ConceptionWatch): Check {
+  const id = 'conception-needs-a-roof';
+  if (watch.roofless === 0 && watch.total < 5) {
+    return { id, ok: true, skipped: true, detail: watch.total + ' conceptions (need 5)' };
+  }
+  return { id, ok: watch.roofless === 0,
+    detail: watch.roofless + ' of ' + watch.total + ' conceptions began without an admitted shared roof during sleep or private rest (need 0)' };
+}
+
+/** Keep the existing observation and allowance for one interrupted task at
+ * each crossing into the last third. Lack of samples cannot mask a violation. */
+export function pregnancySparedCheck(watch: PregnancyWatch, stopped: number): Check {
+  const id = 'the-pregnant-are-spared';
+  const seen = Object.values(watch.heavy).reduce((sum, n) => sum + n, 0);
+  const surplus = Math.max(0, stopped - watch.entered);
+  if (seen + surplus === 0 && watch.starts < 10) {
+    return { id, ok: true, skipped: true,
+      detail: watch.starts + ' tasks begun by women in their last third (need 10)' };
+  }
+  return { id, ok: seen + surplus === 0,
+    detail: seen + ' heavy tasks seen under way and ' + surplus + ' stopped at once (' + stopped + ' stops, ' +
+      watch.entered + ' crossings into the last third) among ' + watch.starts +
+      ' tasks begun there, ' + watch.defended + ' blows answered in self-defence' +
+      (seen > 0 ? ' (' + Object.entries(watch.heavy).map(([k, n]) => k + ' ' + n).join(', ') + ')' : '') +
+      ' (need 0)' };
+}
+
 export interface HomeWatch { adultNightSamples: number; adultsNear: number; adultsSleeping: number; childSamples: number; childrenNear: number; childrenNearAnyParent: number; childActions: Record<string, number> }
 /** M15 phase 5's pre-behaviour instrument: talk choice against belonging mood. */
 export interface MoodChoiceWatch { belongingTalk: { mood: number; talk: boolean }[] }
@@ -1959,30 +1988,10 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
   if (base.conflict.youngFleeTests < 10) skip('the-young-run-to-their-own', base.conflict.youngFleeTests + ' attacked children fled (need 10)');
   else add('the-young-run-to-their-own', base.conflict.youngFleeCloser / base.conflict.youngFleeTests >= 0.60,
     base.conflict.youngFleeCloser + ' of ' + base.conflict.youngFleeTests + ' reached a closer distance to their carer (need 60%)');
-  if (base.conceptions.total < 5) skip('conception-needs-a-roof', base.conceptions.total + ' conceptions (need 5)');
-  else add('conception-needs-a-roof', base.conceptions.roofless === 0,
-    base.conceptions.roofless + ' of ' + base.conceptions.total + ' conceptions began without an admitted shared roof during sleep or private rest (need 0)');
-  // M15 phase 19. In the last third of a pregnancy nobody begins a vetoed task.
-  // Two ways to fail it. A task seen under way that was not there the step
-  // before (the veto missing everywhere), and a task the scorer began and
-  // `ActionSystem.execute` stopped on the same tick, which leaves nothing to
-  // see afterwards and is counted as `abandoned_too_heavy_with_child`: each
-  // woman may have one such stop as she crosses into the third (the work of
-  // the second third), so only the surplus is a start. Needs enough tasks to
-  // have been begun at all: women in that third who only ever sat still would
-  // pass without the veto being tried.
-  if (base.pregnancy.starts < 10) skip('the-pregnant-are-spared', base.pregnancy.starts + ' tasks begun by women in their last third (need 10)');
-  else {
-    const seen = Object.values(base.pregnancy.heavy).reduce((sum, n) => sum + n, 0);
-    const stopped = tel.abandoned_too_heavy_with_child ?? 0;
-    const surplus = Math.max(0, stopped - base.pregnancy.entered);
-    add('the-pregnant-are-spared', seen + surplus === 0,
-      seen + ' heavy tasks seen under way and ' + surplus + ' stopped at once (' + stopped + ' stops, ' +
-      base.pregnancy.entered + ' crossings into the last third) among ' + base.pregnancy.starts +
-      ' tasks begun there, ' + base.pregnancy.defended + ' blows answered in self-defence' +
-      (seen > 0 ? ' (' + Object.entries(base.pregnancy.heavy).map(([k, n]) => k + ' ' + n).join(', ') + ')' : '') +
-      ' (need 0)');
-  }
+  checks.push(conceptionRoofCheck(base.conceptions));
+  // M15 phase 19: report real observed heavy starts (including tasks stopped
+  // on the same tick) before assessing whether the scenario had enough starts.
+  checks.push(pregnancySparedCheck(base.pregnancy, tel.abandoned_too_heavy_with_child ?? 0));
   const proteinOpportunities = tel.craving_protein_reachable ?? 0;
   const proteinSelected = tel.craving_protein_reachable_selected ?? 0;
   const cravingMeals = tel.eat_craving_protein ?? 0;
