@@ -85,7 +85,7 @@ function trial(seed: string, variant: Variant, observed: boolean) {
   assert(spot,'a real connected dry tile at the specified distance');
   const far=tiles.find(t=>t.distance>12)??tiles.at(-1)!;
   bystander.x=far.x; bystander.y=far.y;
-  const animal = new Animal('deer',spot.x,spot.y,9876,new RNG(seed+'/animal'),sim.ids);
+  const animal = new Animal('deer',spot.x,spot.y,sim.ids.claimGroupId('herd',9876),new RNG(seed+'/animal'),sim.ids);
   animal.temperament = 0;
   if (variant === 'already-fed') {
     animal.fedBy.add(person.id);
