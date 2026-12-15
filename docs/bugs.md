@@ -1,3 +1,7 @@
+## 2026-12-15 — M16 #167/#200: self-hydration still distinct from recipient acceptance
+
+Master 06325488 integrates #136 and removes the known-poison generation blocker. #201 on that exact base (9f8e3e9a, CI 49632683905) still adds scribes/the-wise-avoid-baneberries in shard 4. Earlier four-arm trace 49017482782 implicated the hydration selector and eliminated the observed two toxic meals with #174, but downstream outcomes differed. Reconcile #174 independently on current master; reuse its exact existing hydration logic and tests, preserve #136 recipient-aware feeding. No claim that current #201 poison has the same route until verified; no merge or reference change.
+
 ## 2026-12-15 — M16 #167/#136 — recipient-side direct feeding
 
 The four-arm #201 diagnostic 49017482782 recorded two recognised toxic meals in generations at tick 24597 during give by actor 23 (without plant lore) targeting actor 26. #174's carried hydration selection repair did not alter this route. Reconcile the independent #136 recipient-side acceptance repair, preserving actual donor/recipient knowledge, explicit consumption and physical gifts. Its existing tests cover child/spouse, safe substitute, knowledge learned after commitment, ignorant pair, unchanged safe score, physical gift and legacy donor refusal. This is not a full contextual emergency or mortality policy and should not be combined with #174 without independent evidence. The actual historical poison failure stays strict. No reference change.

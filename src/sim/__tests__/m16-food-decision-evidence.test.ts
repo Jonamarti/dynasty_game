@@ -102,7 +102,7 @@ describe('M16 #167: actual food decision alternatives (shadow)', () => {
     expect(telemetry.get(prefix + 'other_action')).toBe(0);
   });
 
-  it('observes actual restricted think, without changing the historical risky target', () => {
+  it('observes actual restricted think with a safer carried hydration target', () => {
     const sim = new Simulation({ seed: 'larder-food-contract',
       world: { width: 48, height: 48, predators: 0, gameHerds: 0 },
       population: { bands: 1, peoplePerBand: 4 } });
@@ -128,11 +128,10 @@ describe('M16 #167: actual food decision alternatives (shadow)', () => {
     person.inventory.add('berries', 1);
     telemetry.reset();
     expect(brain.think(person, ctx, new Set(['eat']))).toBe('eat');
-    expect(person.targetItemId).toBe('toxic_berries');
+    expect(person.targetItemId).toBe('berries');
     const prefix = 'food_decision_toxic_berries_recognised_poison_';
-    expect(telemetry.get(prefix + 'chose_eat')).toBe(1);
-    expect(telemetry.get(prefix + 'chose_eat_pack_thirst_no_modelled_risk')).toBe(1);
-    expect(telemetry.get(prefix + 'restricted')).toBe(1);
+    expect(telemetry.get(prefix + 'chose_eat')).toBe(0);
+    expect(telemetry.get(prefix + 'opportunities')).toBe(0);
     expect(person.inventory.count('toxic_berries')).toBe(1);
   });
 });
