@@ -47,7 +47,7 @@ function run(start:'doorway'|'outside'){
  if(start==='doorway')assert(site.contains(x,y));
  owner.needs.hunger=owner.needs.thirst=0;owner.needs.cold=60;owner.needs.fatigue=30;
  owner.health=100;
- for(const slot of Object.keys(owner.equipment) as (keyof typeof owner.equipment)[])owner.equipment[slot]=null;
+ owner.equipment = {};
  assert(sim.time.temperature<-.75);
  const initial={tick:sim.time.tick,x,y,cold:owner.needs.cold,temperature:sim.time.temperature,door,roof:site.id};
  telemetry.reset();telemetry.enable();
