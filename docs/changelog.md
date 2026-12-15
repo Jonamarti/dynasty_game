@@ -1,3 +1,7 @@
+## 2026-12-15 — 0.16.65-alpha — M16 #182/#216 — feed animals from a laden pack (candidate)
+
+- Isolate the exact prior `doTame` interruption change and four prepared taming cases from #216 after #220 integrated the independent sight and teaching tests. Feeding consumes carried food and does not require unused pack capacity; ignore only the laden interruption for this action. Prior red 49180152749 and fast green 49181591310; original full CI 49181947770 remained blocked by additional matrix transitions. The prepared animal has already accepted one meal; first approach is not established by this fixture. Actual food debit is asserted in the unladen case; the laden case observes meals and ownership, not final pack conservation because shedding may also occur. Exact reconciled full CI required. No gate, historical reference, RNG or other behavior changes.
+
 ## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
 
 - Isolate the verified physical bone/sinew extraction correction from the autonomous hunting and retrieval changes in #206. Exact red 48887603827, green 48888513647, standalone 48891249081 on 040a8f68: 18/18, unchanged three R13 pins and identical ten inherited blocking/five paused rows. Preserve exact code and test blobs; no experimental workflow, yields, decision weights, gate or reference changes. Full PR validation pending; see docs/qa/m16-204-butcher-capacity-evidence.md. Reconcile #206 after integration.
