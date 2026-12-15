@@ -120,7 +120,7 @@ assert(check);
 const fed=observed.telemetry.animal_fed??0,tamed=observed.telemetry.animal_tamed??0;
 assert.equal(check.ok,arm==='control','reproduce exact CI outcome');
 if(arm==='recovery')assert.equal(fed,0,'reproduce actual zero-meal row');
-assert.equal(transfers.reduce((sum,row)=>sum+(row as {mealDelta:number}).mealDelta,0),fed);
+assert.equal(transfers.reduce<number>((sum,row)=>sum+(row as {mealDelta:number}).mealDelta,0),fed);
 const result={arm,scenario:'culture',parity:true,check,fed,tamed,counts,competing,selected,reasons,sample,transfers,
  limitation:'Opportunity counts are nested scorer observations, not distinct people or proof of reachable routes; first trajectory divergence does not establish causality.'};
 writeFileSync(path,JSON.stringify(result,null,2)+'\n');
