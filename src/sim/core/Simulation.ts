@@ -102,6 +102,7 @@ import { wearWornGarments } from '../systems/GarmentSystem.ts';
 import { linkFamily } from '../social/SocialSystem.ts';
 import { BandSystem, TERRITORY_RADIUS } from '../systems/BandSystem.ts';
 import { foundBand, type FoundingContext } from '../systems/Founding.ts';
+import { IslandFoundingGround } from '../world/IslandFoundingGround.ts';
 import { KnowledgeSystem, countHolders } from '../systems/KnowledgeSystem.ts';
 import { ORDER_REFUSED, type Notice } from '../knowledge/Synthesis.ts';
 import {
@@ -1662,6 +1663,13 @@ export class Simulation {
 
   private spawnPeople(rng: RNG): void {
     const { bands, peoplePerBand } = this.config.population;
+    // The random-island start must not distribute founding families over water.
+    // Geographic starts retain their existing policy (including deliberate dry starts).
+    const islandGround = !this.geographicStart && bands > 0 ? new IslandFoundingGround(this.world) : null;
+    const localRoom = peoplePerBand + ['mud_hut', 'mud_hut', 'storage_pit'].reduce((sum, id) => {
+      const def = BUILDINGS[id]!;
+      return sum + def.width * def.height;
+    }, 0);
 
     for (let b = 0; b < bands; b++) {
       // Camps want fresh water within reach; a band placed in the middle of a rock
@@ -1690,7 +1698,20 @@ export class Simulation {
         }
       }
       home = home ?? this.world.randomWalkable(rng, 200);
+      const proposedHome = home;
+      if (islandGround) home = islandGround.selectCamp(home, minLand, localRoom, waterRadius);
       if (!home) continue;
+
+      // If the original camp merely needs to move off a shore tile to an
+      // adjacent dry tile, the intended settlement has not moved to a new
+      // place. Keep its original layout proposals so a valid starter site
+      // does not acquire a different random retry count (and thereby change
+      // the entire founding family roster). All actual placements are still
+      // checked against the corrected dry anchor. A more distant replacement
+      // needs a genuinely new local layout.
+      const layout = islandGround && proposedHome &&
+        Math.max(Math.abs(proposedHome.x - home.x), Math.abs(proposedHome.y - home.y)) <= 1
+        ? proposedHome : home;
 
       const norms: Norms = { ...DEFAULT_NORMS };
       for (const variable of VARIABLE_NORMS) {
@@ -1718,12 +1739,14 @@ export class Simulation {
       // storage pit marked out at the camp centre, waiting for someone to
       // fetch the wood. This is what makes construction observable in a
       // headless run without the player having to place anything.
-      this.placeCampSites(band, rng);
+      this.placeCampSites(band, rng, islandGround, layout);
 
       // The band is filled with families rather than with unrelated adults.
       // See `systems/Founding.ts` — every part of it goes through the same code
       // an in-game marriage, birth or adoption would.
-      const founded = foundBand(band, peoplePerBand, this.foundingContext(rng));
+      const founded = foundBand({ id: band.id, homeX: layout.x, homeY: layout.y }, peoplePerBand, this.foundingContext(rng, islandGround
+        ? (x, y) => islandGround.near({ x: band.homeX, y: band.homeY }, x, y)
+        : undefined));
       let adultFounderIndex = 0;
       for (const person of founded.people) {
         person.placeMemory.configure(this.world.width, this.world.height, this.config.knowledge.placeMemoryPerKind);
@@ -1783,7 +1806,7 @@ export class Simulation {
    * The handles `Founding` needs. Exposed as a method so character creation can
    * build a tribe through exactly the same path world generation does.
    */
-  foundingContext(rng: RNG): FoundingContext {
+  foundingContext(rng: RNG, foundingPlacement?: FoundingContext['placeNear']): FoundingContext {
     this.assertExecutionAuthority();
     return {
       world: this.world,
@@ -1801,20 +1824,25 @@ export class Simulation {
       },
       placeNear: (x, y) => {
         this.assertExecutionAuthority();
-        return this.world.findWalkableNear(x, y) ?? { x, y };
+        return foundingPlacement ? foundingPlacement(x, y) : (this.world.findWalkableNear(x, y) ?? { x, y });
       },
     };
   }
 
   /** Marks out a band's first two structures somewhere near their camp. */
-  private placeCampSites(band: Band, rng: RNG): void {
+  private placeCampSites(
+    band: Band, rng: RNG, islandGround: IslandFoundingGround | null = null,
+    layout = { x: band.homeX, y: band.homeY }
+  ): void {
     // Two huts, because one three-by-three shelter cannot hold a band of
     // fifteen through a winter, and nobody but the player can order a new one
     // built until bands plan for themselves in M3.
     for (const defId of ['mud_hut', 'mud_hut', 'storage_pit']) {
       for (let attempt = 0; attempt < 40; attempt++) {
-        const x = Math.round(band.homeX + rng.range(-6, 6));
-        const y = Math.round(band.homeY + rng.range(-6, 6));
+        const x = Math.round(layout.x + rng.range(-6, 6));
+        const y = Math.round(layout.y + rng.range(-6, 6));
+        const def = BUILDINGS[defId]!;
+        if (islandGround && !islandGround.footprintOnCamp({ x: band.homeX, y: band.homeY }, x, y, def.width, def.height)) continue;
         if (this.place(defId, x, y, band.id)) break;
       }
     }
@@ -3150,6 +3178,12 @@ export class Simulation {
         // A carried container counts only after it is fitted into its named
         // slot; the pile is also how the player can reclaim one dropped later.
         equipContainer(person, itemId);
+        // Bone/sinew pickups are counted by item beside the generic total:
+        // the butcher chain's ground remainder reaches a needle this way,
+        // and `harvest_*` alone (direct carry at the kill) cannot see it.
+        if (moved > 0 && (itemId === 'bone' || itemId === 'sinew')) {
+          telemetry.count('picked_up_' + itemId, moved);
+        }
       }
     } else {
       for (const [id, stackCount] of pile.contents.entries()) {
@@ -3160,6 +3194,9 @@ export class Simulation {
         if (room <= 0) continue;
         const taken = pile.contents.transferTo(person.inventory, id, Math.min(stackCount, room));
         equipContainer(person, id);
+        if (taken > 0 && (id === 'bone' || id === 'sinew')) {
+          telemetry.count('picked_up_' + id, taken);
+        }
         moved += taken;
       }
     }
@@ -3673,24 +3710,32 @@ export class Simulation {
     // still fully described. Reasons that are not needs — the tree is gone, the
     // bush is empty — are not worth coming back to.
     if (!RESUMABLE_STOPS.has(reason)) return;
+    // The controlled builder temporarily executes gather/haul/earthwork under
+    // the original build order. Resuming the sub-action as an independent order
+    // loses that intent (and a gather's node when order() handles buildingId
+    // first). Return to the exact project, rechecking the remaining materials
+    // and ground work. Keep the actual stopped verb in the notice above.
+    const buildStep = person.isPlayer && person.order === 'build' &&
+      person.targetBuildingId !== null &&
+      (action === 'gather' || action === 'haul' || action === 'dig' || action === 'pile');
     person.resume = {
-      action,
+      action: buildStep ? 'build' : action,
       expiresAt: this.time.tick + RESUME_WINDOW,
-      nodeId: person.targetNodeId,
-      treeId: person.targetTreeId,
+      nodeId: buildStep ? null : person.targetNodeId,
+      treeId: buildStep ? null : person.targetTreeId,
       buildingId: person.targetBuildingId,
-      personId: person.targetPersonId,
-      animalId: person.targetAnimalId,
-      recipe: person.targetRecipe,
-      inscriptionId: person.targetInscriptionId,
-      pileId: person.targetPileId,
-      tech: person.targetTech,
-      itemId: person.targetItemId,
-      count: person.targetItemCount,
-      garmentUnitId: person.targetGarmentUnitId,
-      garmentMendingMethod: person.targetGarmentMendingMethod,
-      x: person.targetX,
-      y: person.targetY,
+      personId: buildStep ? null : person.targetPersonId,
+      animalId: buildStep ? null : person.targetAnimalId,
+      recipe: buildStep ? null : person.targetRecipe,
+      inscriptionId: buildStep ? null : person.targetInscriptionId,
+      pileId: buildStep ? null : person.targetPileId,
+      tech: buildStep ? null : person.targetTech,
+      itemId: buildStep ? null : person.targetItemId,
+      count: buildStep ? null : person.targetItemCount,
+      garmentUnitId: buildStep ? null : person.targetGarmentUnitId,
+      garmentMendingMethod: buildStep ? null : person.targetGarmentMendingMethod,
+      x: buildStep ? null : person.targetX,
+      y: buildStep ? null : person.targetY,
       ...(person.saltDrinkTarget === true ? { saltDrinkTarget: true } : {}),
     };
   }
@@ -6217,10 +6262,12 @@ export class Simulation {
       placeFurniture: (person: Person, host: Building, itemId: string) =>
         this.placeFurniture(person, host, itemId),
       takeFurniture: (person: Person, furniture: Building) => this.takeFurniture(person, furniture),
-      onBuildNeedsMaterials: (person: Person) => {
+      onBuildNeedsMaterials: (person: Person, site: Building) => {
         if (!person.isPlayer) return null;
-        return this.brain.think(person, brainCtx, new Set(['gather_for_site'])) === 'gather_for_site'
-          ? 'started' : 'unavailable';
+        // An explicit work order is not permission to choose a different site
+        // just because the character once backed it or it lies slightly nearer.
+        return this.brain.think(person, { ...brainCtx, orderedConstructionSiteId: site.id },
+          new Set(['gather_for_site'])) === 'gather_for_site' ? 'started' : 'unavailable';
       },
       onEarthworkCutOff: (person: Person, site: Building, reason: string) => {
         this.removeBuilding(site);

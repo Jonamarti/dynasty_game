@@ -1,6 +1,75 @@
-## 2026-12-07 — 0.16.59-alpha — M16 #167/#87 — contextual known-poison hydration
+## 2026-12-15 — 0.16.65-alpha — M16 #167 — contextual carried hydration (reconciled candidate)
 
-Recognised toxic berries no longer win ordinary hydration ties or suppress searching for water. Only at the existing criticalThreshold, no found water, no other hydrating pack portion, and no existing poisoning, offer a last-resort hydration gamble; retain water questions/exploration on continental worlds. Recognition uses actor plant lore, not physical odds. Preserve explicit meals, ordinary unknown food, hunger appeal, physical rates and RNG. Eight controlled tests (water availability stub only in boundary cases), plus updated actual-think integration regression; historical telemetry and matrix references unchanged. This is a narrow carried hydration scorer slice, not a complete emergency policy: a found source is not proof of timely arrival, stale executor targets, hunger and care routes remain open, and historical known-poison checks may flag legitimate emergency events. Do not waive gates; exact full CI and causal analysis required. No local execution.
+- Reconcile the exact three Brain hunks and two test blobs of #174 (41b9c08a) onto master 25802b5d after #221/#222. Prefer non-recognised hydrating portions; retain the recognised-poison option only at the existing physiological damage threshold, no found water, no other hydrating portion and no current poisoning. Keep water exploration/questions available for a risky bridge. Eight focused controls and the actual decision-observer test; no hunger, recipient-care, manual consumption, physical poisoning, RNG or historical reference changes. The independent #201 diagnostics found two recognised toxic meals in scribes at non-critical needs despite available safe berries and a found water target. Prior combined experiment 49017482782 eliminated both using the #174 patch but changed other outcomes; do not infer general survival or integration success. Exact full CI and strict actual poison checks remain mandatory.
+
+## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
+
+- Isolate the verified physical bone/sinew extraction correction from the autonomous hunting and retrieval changes in #206. Exact red 48887603827, green 48888513647, standalone 48891249081 on 040a8f68: 18/18, unchanged three R13 pins and identical ten inherited blocking/five paused rows. Preserve exact code and test blobs; no experimental workflow, yields, decision weights, gate or reference changes. Full PR validation pending; see docs/qa/m16-204-butcher-capacity-evidence.md. Reconcile #206 after integration.
+
+## 2026-12-10 — M16 #182 — permanent tool-chain regressions
+
+- Promote 21 verified cases/42 runs for autonomous axe crafting, ground pickup, tool fitting, felling and material conservation, including craft-use chain and controls. Pilot 48496934095. Exact current-master CI pending; no gameplay, reference or version changes.
+
+## 2026-12-10 — M16 #187 — reconcile the isolated construction planner context
+
+- Exact combined candidate a8f0528: all four E2E shards, deterministic runtime and matrix shards 2/3/4 passed; shard 1 reproduced precisely the 10 blocking and 4 paused transitions of master e37ace0 (48502602696). Typecheck failed TS2741 in the newly integrated #195 construction fixture (CI 48509913460): the direct planner call did not supply the required tick. Supply the synthetic tick corresponding to its existing synthetic day and configured day length; no game code, test assertions, version, gate or reference changes. Re-run exact combined head; inherited matrix blockers remain visible, not passed.
+
+## 2026-12-10 — 0.16.63-alpha — M16 #187 — keep the named construction order after interruption
+
+- Reconcile exact #194 (6c824ed) onto the previous player-site repair. Original CI 48412021295: 6/6 focused tests, 2,763 unit tests passed (1 skipped), build, all four matrices and E2E shards, determinism and all five workflows passed. Apply only the two validated Simulation hunks and exact Brain/test files; preserve unrelated current-master constructor changes. Save the root build order and project identity rather than its temporary gather/haul/earthwork target; scope its material-fetch handoff to the ordered site. Need relief staged in the regression, not an autonomous drinking test. Real haul/earthwork interruption, depleted-resource follow-up coverage and autonomous crew behavior are not asserted by these six tests. Combined-head CI and exact comparison to current master required, no baseline or policy changes. Do not claim original player session reproduced or public deployment.
+
+## 2026-12-10 — 0.16.62-alpha — M16 #187 — protect the player's work on NPC-origin sites
+
+- Reconcile the already validated #193 (521a46b) onto master e37ace0. Original CI 48410382513: 9/9 focused tests, 2,766 unit tests passed (1 skipped), build, all four matrices and E2E shards, determinism and all five workflows passed. Copy the exact validated planner and test file; renew the existing six-day retirement observation for the controlled character's targeted work or valid paused order without changing NPC-only retirement, permanent playerPlaced policy, resource drops, schema or RNG. Preserve the island founding repair and #195/#196 isolated capability suites. Combined-head validation still required; current master CI 48502602696 has 10 existing blocking and 4 paused transitions in shard 1 (millers/generations, #184), not a green reference. No new gates or reference changes. Autonomous crew work separated into #200 (#190/#192 remain unmerged).
+
+## 2026-12-10 — M16 #182 — permanent construction supply regressions
+
+- Promote 12 isolated tests/24 replays for autonomous source harvesting, ground pickup, delivery and completion, scarce and absent material controls. Successful diagnostic 48420765894. Exact current-master CI pending; no gameplay, reference or version changes.
+
+## 2026-12-09 — M16 #182 — second batch of isolated capability regressions
+
+- Promote previously observed harvest, nursing, adult defence and construction/cancellation to 57 ordinary tests, 114 paired replays; add explicit reproducible longer five-couple cohort command. Retain all original predeclared seeds, real outcome checks and negative controls. Exact current-master CI pending; no gameplay, version, reference, CI-policy or RNG changes. See docs/qa/m16-isolated-capability-evidence.md.
+
+## 2026-12-09 — M16 #184 — owner-authorized integration of 0.16.61-alpha with recorded matrix blockers
+
+- The owner explicitly requested integration of the tested random-island physical repair despite the remaining long-run matrix differences. Exact source revision 0b9ec8c: full unit 2,847 passed, 1 skipped; 104 targeted founding tests, 291 fast tests, all four browser shards, matrices 2/4–4/4, R13 historical fingerprints and cross-runtime comparison passed. Diagnostic revision 516623c: 417/417, including 100 fixed seeds and 20 UI population/size profiles (104 bands, zero disconnected founders); the original physical defect was reproduced in 18/100. Millers' one-tile anchor repair retains its original people and sites; generations moves only six originally disconnected founders.
+- Exact full verification 48409452268 remains FAILED: ten blocking transitions and four paused emergence transitions in matrix 1/4 (millers shelter/cold; generations map growth, known-poison meals, intervention, six lost opportunities). These are not declared passed, reclassified, or waived in CI; the owner authorized this particular source integration, not a general policy change. Keep #184 open and the outstanding evidence linked in #167 and #182. Master adds the independent #186 tests/documentation; this merge preserves them. Exact merged-revision CI remains required, and the unchanged Pages authorization gate may withhold public deployment. #191 additional browser and population tests remain separate pending reconciliation. No version bump for this documentation/merge-only commit.
+
+## 2026-12-09 — 0.16.61-alpha — M16 #184 — preserve adjacent camp layout proposals (draft)
+
+- Exact b137a11 retained all three pinned checkpoint fingerprints, passed 291 fast tests, all four E2E shards, and the 20-case diagnostic cohort (104 tribes, no disconnected founders), but matrix shard 1 blocked on 12 non-emergent/mixed transitions in millers and generations. Original 54a34ec diagnostic 48408517365 versus candidate diagnostic 48408539153: millers' second camp was not dry; moving its anchor from (45,107) to (45,106) also changed all eight names/ages or sexes and three starter sites through the shared proposal RNG. generations had a sound anchor (78,118), six disconnected founders and sound starter sites; the second candidate changed only those six positions, preserving identities, all other founders and sites. Keep the original proposal origin for a repair of at most one tile, while checking every actual member/site against the corrected dry anchor. Add specific physical and identity/layout assertions for both reported scenarios. No CI-policy or reference changes. This is a hypothesis for narrowing avoidable perturbation, not a guarantee of matching downstream outcomes; exact tests and matrix review required. Cases without viable ground and actual resource capacity remain separate.
+
+## 2026-12-09 — M16 #182 — permanent isolated capability regressions
+
+- Promote verified autonomous sowing and weaned-child feeding pilots to 18 ordinary Vitest cases, 36 bounded engine executions, with same-build canonical and telemetry parity and matched prerequisite controls. Exact original head f4578cac passed 18/18 new tests in 2.149 s and all five workflows. Preserve normal gameplay, historical reference and default rates. Integrate with the temporary emergence policy #183; combined-head CI required.
+
+## 2026-12-09 — M16 #182 — temporary isolated-capability CI policy
+
+- Owner direction: temporarily make only emergence-layer adverse historical transitions non-blocking, retain all actual statuses and raw reports, validate complete matrix and measurement inventory before acceptance. New separate gate and seven focused policy tests; no gameplay, version, reference, RNG, R13, E2E or global proof change. Mixed interaction predicates and fixture aborts remain blocking. Document phased isolated capability, autonomy, probabilistic and integration plan; #94 long-term reference review deferred. No local execution; exact CI required.
+
+## 2026-12-09 — 0.16.60-alpha — M16 #184 — keep sound camps, separate dry access from water distance (draft)
+
+- Exact first candidate 1d17258 passed 100/100 cohort seeds and current-build 77-step replay, all four E2E shards and 283 fast tests. The baseline diagnostic 33725ce on unchanged 54a34ec failed 46/100 under the initial combined contract (including the new 20-step shore cap); at least 17 seeds first failed a dry camp/member invariant. Node's pinned string seed '1' differed (334d8a13 vs beabf6f9; '2'/'3' matched); the full unit suite had 2835 passed, 1 skipped, 1 failed, and three matrix shards regressed. Baseline evidence: original '1' camps (88,46), (92,57), (99,105) were all dry-connected with 225 nearby dry tiles, zero disconnected members/sites and shore distances 11/23/14. The first candidate unnecessarily moved the second camp. Retain adequate camps with a dry route to water; keep the 20-step preference for repair selection, not as a new global water/pathing policy. Keep all physical connectivity assertions, add an inland-retention/repair-preference test and an actual pinned-seed founding guard; the same revised contract must also run against the original build. No reference changes. Exact CI required again; unresolved exceptional-map UI and resource viability work remains in #184.
+ 
+## 2026-12-09 — 0.16.59-alpha — M16 #184 — founding families on connected dry island ground (draft)
+
+- Separate temporary dry-land founding components from wadeable movement regions. Preserve adequate classic camp choices, otherwise prefer a sufficiently large dry component with a reachable shore and local room; snap all founding family positions onto that component, and restrict starter footprints to it. Geographic starts and runtime movement unchanged; no new random draws or persistent state. Add three controlled terrain tests (fast) and a 100-seed classic constructor suite plus a WorldState/checkpoint 77-step replay. No local execution: exact baseline reproduction, full CI, UI confirmation and review of impossible configurations are required. No change to emergence policy, historical references or starter-site count. See #184.
+
+## 2026-12-09 — M16 #170 — bounded survival watches in the developer lab
+
+- Add time.until.need (inclusive at-least/at-most) and time.until.action for registered survival verbs. Check the initial and completed tick boundaries, stop at match/death/unavailable or explicit limit, return actual ticks and target. Extend detached actor inspection with real target IDs, timers and carrying capacity. Six tests in the existing fast toolkit suite. No normal gameplay, save schema, RNG, baseline or public build changes. No local execution; exact CI required.
+
+## 2026-12-08 — M16 #170 — controlled pantry preparation in the developer lab
+
+- Add storage.list/inspect and atomic food-only storage.add/remove on completed sound ordinary stores. Keep pens and traps read-only; no capacity or reservation bypass, no fabricated NPC transfer or production. Four tests in the existing fast toolkit suite, docs and headless replay. Isolated QA only; no gameplay version, RNG, baseline or public build changes. Full exact CI required, no local execution.
+
+## 2026-12-07 — M16 #170 — developer knowledge and real meal commands
+
+- Add registered skill adjustment, prerequisite-checked technology grant, synthetic told food belief observations, and real Simulation.eatItem command with normal health RNG, effects and learning. Inspect skills, refinement and ideas via detached deep copy. Four new focused tests in the existing fast suite. No discovery event for grants, no forced illness, no gameplay/version or baseline change. Exact CI required, no local execution.
+
+## 2026-12-07 — M16 #170 — isolated browser developer laboratory
+
+- DEV-only ?debug=1 entry, F2 and optional ?debugTools=1 touch launcher in normal development tabs, separate manually stepped simulation and bilingual console/inspector; window.DynastyDebug API shares the session, reports export detached checkpoints and bounded history. No normal save reads/writes, no live-world mutation or production toolkit; Vite build guard checks emitted markers. Three browser tests registered in the existing E2E command. No gameplay/version or baseline change. Exact CI required; no local run.
 
 ## 2026-12-07 — M16 #167 — contextual food decision evidence (shadow, no gameplay change)
 
