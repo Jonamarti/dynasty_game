@@ -73,6 +73,7 @@ describe('M16 #214 verified outcome reclassification',()=>{
   'the-hurt-are-tended':'m16-isolated-tend.test.ts',
   'jobs-bias-work':'m16-isolated-jobs.test.ts',
   'people-eat-meat':'m16-isolated-eat-meat.test.ts',
+  'children-are-taught':'m16-isolated-teach.test.ts',
  };
  const fast=readFileSync('vitest.fast.config.ts','utf8');
  it('keeps the registered replacement capabilities in the fast suite',()=>{
@@ -87,16 +88,21 @@ describe('M16 #214 verified outcome reclassification',()=>{
   const ids=Object.keys(outcomeFixtures);
   const fixtureCatalog={...catalog,checks:catalog.checks.filter(x=>ids.includes(x.id))};
   const b=[{name:'world',passed:ids,failed:[],na:[]}];
-  const a=[{name:'world',passed:[],failed:ids.slice(0,2),na:ids.slice(2)}];
-  const result=evaluateMatrixGate(b,a,details(a),fixtureCatalog);
-  expect(result.status).toBe('accepted-under-policy');
-  expect(result.paused).toHaveLength(4);
-  expect(result.blocking).toHaveLength(0);
-  expect(result.paused.map(x=>x.to).sort()).toEqual(['failed','failed','na','na']);
-  expect(evaluateMatrixGate(b,a,details(a),fixtureCatalog,undefined,'historical-strict').blocking).toHaveLength(4);
+  for(const to of ['failed','na'] as const){
+   const a=[{name:'world',passed:[],failed:to==='failed'?ids:[],na:to==='na'?ids:[]}];
+   const result=evaluateMatrixGate(b,a,details(a),fixtureCatalog);
+   expect(result.status).toBe('accepted-under-policy');
+   expect(result.paused).toHaveLength(ids.length);
+   expect(result.blocking).toHaveLength(0);
+   expect(result.paused.map(x=>x.id).sort()).toEqual([...ids].sort());
+   expect(result.paused.every(x=>x.to===to)).toBe(true);
+   const historical=evaluateMatrixGate(b,a,details(a),fixtureCatalog,undefined,'historical-strict');
+   expect(historical.blocking).toHaveLength(ids.length);
+   expect(historical.paused).toHaveLength(0);
+  }
  });
  it('does not relax mixed predicates, physical integrity or performance',()=>{
-  const strict=['the-wise-avoid-baneberries','people-act-on-what-they-know','hands-limit-loads','no-nan','perf-budget','trials-accumulate','animals-are-tamed'];
+  const strict=['the-wise-avoid-baneberries','people-act-on-what-they-know','hands-limit-loads','no-nan','perf-budget','trials-accumulate','animals-are-tamed','knowledge-is-passed-on','spatial-hash-spreads'];
   for(const id of strict)expect(catalog.checks.find(x=>x.id===id)?.layer).not.toBe('emergence');
   const b=[{name:'world',passed:strict,failed:[],na:[]}];
   const a=[{name:'world',passed:[],failed:strict,na:[]}];
