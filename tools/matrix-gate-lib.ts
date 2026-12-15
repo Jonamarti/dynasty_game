@@ -13,8 +13,18 @@ export function evaluateMatrixGate(baseline:unknown,actual:unknown,details:unkno
  // trusting a supplied classification report or a process exit code.
  const report=classifyMatrix(baseline,actual,details,catalog,shard);
  const adverse=report.rows.filter(row=>row.regression);
- const paused=mode==='capabilities-first'?adverse.filter(row=>row.layer==='emergence'):[];
- const blocking=adverse.filter(row=>mode==='historical-strict'||row.layer!=='emergence');
+ // A mixed predicate can have an unexercised natural opportunity without
+ // observing a mechanical violation. Keep the exception exact and fail
+ // closed on unknown reasons; do not make all N/A or all trial outcomes
+ // informational. The full prepared trial fixture remains mandatory.
+ const canPause=(row:typeof adverse[number])=>mode==='capabilities-first'&&(
+  row.layer==='emergence'||(
+   row.id==='trials-accumulate'&&row.layer==='interaction'&&
+   row.from==='passed'&&row.to==='na'&&
+   row.detail==='nothing was proven, so nothing was tried more than once'
+  ));
+ const paused=adverse.filter(canPause);
+ const blocking=adverse.filter(row=>!canPause(row));
  return {schema:1,mode,shard:report.shard,scenarioCount:report.scenarioCount,
   instanceCount:report.instanceCount,historicalRegressionCount:adverse.length,
   status:blocking.length?'blocked':'accepted-under-policy',

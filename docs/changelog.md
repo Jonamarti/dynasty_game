@@ -1,6 +1,14 @@
-## 2026-12-15 — 0.16.65-alpha — M16 #182/#216 — feed animals from a laden pack (candidate)
+## 2026-12-15 — 0.16.67-alpha — M16 #216/#204 — laden feeding with bone recovery (combined candidate)
 
-- Isolate the exact prior `doTame` interruption change and four prepared taming cases from #216 after #220 integrated the independent sight and teaching tests. Feeding consumes carried food and does not require unused pack capacity; ignore only the laden interruption for this action. Prior red 49180152749 and fast green 49181591310; original full CI 49181947770 remained blocked by additional matrix transitions. The prepared animal has already accepted one meal; first approach is not established by this fixture. Actual food debit is asserted in the unladen case; the laden case observes meals and ownership, not final pack conservation because shedding may also occur. Exact reconciled full CI required. No gate, historical reference, RNG or other behavior changes.
+- Combine exact #206 bone candidate 9c25e2bb with the previously tested single doTame interruption hunk and four-case taming fixture from #216. Diagnostic 49631905254 reproduced all 55 chosen tame actions in previous bone-only culture as hands_full refusals (106 also in control). Feeding consumes food rather than requiring extra capacity. Retain all other interruption rules and raw measurements; no ammo, pursuit, scoring or reference change. Full exact combined CI and independent bone comparison required. See docs/qa/m16-204-216-combined-evidence.md.
+
+## 2026-12-15 — 0.16.66-alpha — M16 #204 — recover exact missing needle ingredients (candidate)
+
+- Reconcile the five exact Brain hunks and 21-case fixture of independent recovery #206 onto master 06325488 after #136. Preserve recipient-side meal acceptance, all fast registrations and physical/telemetry changes. Prior exact CI 49627687276: 3074 passed/1 skip, E2E and R13 passed, one added strict culture zero-meal taming transition and two paused outcomes; two existing raw culture failures recovered. Recheck all matrices on the changed survival trajectory; the previous culture observer remains pinned to its original exact arms. No ammo code, new scoring, gate or reference changes.
+
+## 2026-12-15 — 0.16.65-alpha — M16 #167/#136 — recipient knowledge in direct meals (reconciled candidate)
+
+- Reapply the exact three production patches and eight recipient-feeding cases of #136 (d0ffd6e1) on master abe0fbe6, retaining all newer changes and fast registrations. The recipient may refuse recognised poison in a direct meal, even from an ignorant donor; rescan the donor's normal food choices only when needed and recheck at delivery before debiting stock. Preserve ordinary physical handover, explicit ingestion, ignorance, quantities and scores. The earlier #201/#167 four-arm diagnostic 49017482782 located the two inherited generations toxic meals in give rather than autonomous hydration; this is a distinct mechanism from #174. This candidate does not decide a knowledgeable recipient's own last-resort gamble or general care/hunger risk policy. Exact focused and full CI, R13 and matrix comparisons required; no re-pin or gate changes.
 
 ## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
 

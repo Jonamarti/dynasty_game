@@ -107,7 +107,7 @@ import {
 import { drivePressures, urgencyCurve, type DrivePressures } from './Drives.ts';
 import { actionsForDrive, carriesEdibleFood, chooseCommitmentDrive, commitmentGoal, COMMITMENT_DRIVES, type CommitmentDrive } from './Commitment.ts';
 import { purposeAppetite, sensitivity } from './Temperament.ts';
-import { appealOf, bestFoodFor, cravings, hydrationOf, VARIETY_WEIGHT } from '../core/Macros.ts';
+import { appealOf, bestFoodFor, bestFoodToFeed, cravings, hydrationOf, knowsPoisonous, VARIETY_WEIGHT } from '../core/Macros.ts';
 import type { ChildhoodConfig, MotivationConfig } from '../core/Config.ts';
 import { anchorOf, childRadius, reachOf, withinReach, type Anchor } from './Anchor.ts';
 import { cryOf, infantNeedingNursing } from './Nursing.ts';
@@ -285,6 +285,7 @@ interface FoundTargets {
   foodNode: ResourceNode | null;
   pickupPile: ItemPile | null;
   pickupItem: string | null;
+  pickupItemCount?: number | null;
   quarry: Animal | null;
   matNode: ResourceNode | null;
   /** Tall grass to cut for a site that wants thatch, M15 phase 23b. */
@@ -1115,6 +1116,7 @@ export class Brain {
     let chopOpportunity = 0;
     let pickupPile: ItemPile | null = null;
     let pickupItem: string | null = null;
+    let pickupItemCount: number | null = null;
     // The score the current `pickupPile` earned, so a second reason to pick
     // something up (a site's missing material) only replaces the target when it
     // is genuinely the better errand rather than whichever was scored last.
@@ -2001,16 +2003,26 @@ export class Brain {
       const carriedNut = this.carriedNutrition(person);
       const roleOf = (other: Person) => other.needs.hunger >= CHILD_FEED_AT
         ? feederRole(person, other, ctx.childhood, ctx.peopleById, ctx.sightRadius) : null;
-      const ownChildren = carriedNut > 0 ? neighbours.filter(other => roleOf(other) === 'parent') : [];
+      // Scope this new gate to a refusal by the eater. A null carriedFood
+      // already meant an impossible offer before this fix; do not change
+      // those unrelated legacy decision opportunities here. The executor
+      // still refuses them. Reuse the donor's normal selection above, and
+      // rescan only if the recipient recognizes that food as poisonous.
+      const canFeed = (other: Person) => carriedFood === null ||
+        !knowsPoisonous(other, carriedFood) ||
+        bestFoodToFeed(person, other, ctx.motivation.cravings, ctx.motivation.beliefChoice) !== null;
+      const ownChildren = carriedNut > 0
+        ? neighbours.filter(other => roleOf(other) === 'parent' && canFeed(other)) : [];
       const bandChildren = ownChildren.length === 0 &&
         carriedNut - person.needs.hunger - DEPENDANT_RESERVE > 0
-        ? neighbours.filter(other => roleOf(other) === 'band') : [];
+        ? neighbours.filter(other => roleOf(other) === 'band' && canFeed(other)) : [];
       const spareFood = carriedNut - person.needs.hunger - GIVING_RESERVE;
       // M15 phase 20 (owner, 2026-09-30): somebody they care for, seen dying
       // of hunger, is fed from what they carry, reserve or none. After their
       // own children and before anybody else's.
       const starvingLoved = ownChildren.length === 0 && carriedNut > 0
-        ? neighbours.filter(other => starvingInCare(person, other, ctx.relationships, ctx.childhood)) : [];
+        ? neighbours.filter(other => starvingInCare(person, other, ctx.relationships, ctx.childhood) &&
+          canFeed(other)) : [];
 
       if (ownChildren.length > 0) {
         beneficiary = this.pickBest(ownChildren,
@@ -2042,7 +2054,12 @@ export class Brain {
         // And only ever to someone hungrier than you. Generosity that flows
         // uphill is just an infinite loop with good manners.
         const hungrier = neighbours.filter(other =>
-          !isNursling(other, ctx.childhood) && other.needs.hunger > person.needs.hunger + 15
+          !isNursling(other, ctx.childhood) && other.needs.hunger > person.needs.hunger + 15 &&
+          // Unnamed give uses the same direct-meal route for a child or
+          // starving loved one. Do not retry a refused meal as a gift.
+          (!(starvingInCare(person, other, ctx.relationships, ctx.childhood) ||
+            feederRole(person, other, ctx.childhood, ctx.peopleById, ctx.sightRadius) !== null) ||
+            canFeed(other))
         );
         beneficiary = this.pickBest(hungrier, other => {
           const regard = ctx.relationships.opinion(person.id, other.id);
@@ -3547,6 +3564,33 @@ export class Brain {
         }
       }
     }
+    // A known needle recipe is a concrete use for an otherwise abandoned
+    // bone pile. Only fetch the missing load when it fits in one trip, and
+    // only while ordinary crafting is possible. No general stockpiling urge.
+    if (!person.isPlayer && !person.isChild && person.order === null &&
+        ctx.pileHash && ctx.pilesById?.size && ctx.carry &&
+        !pressedByNeed(person, ctx.needs.workLimits)) {
+      const recipe = RECIPES.needle!;
+      const missing = (recipe.ingredients.bone ?? 0) - person.inventory.count('bone');
+      if (missing > 0 && recipeTechPower(person, recipe) > 0 &&
+          person.inventory.count('needle') < recipe.keep &&
+          canTake(person, ctx.carry, 'bone', missing)) {
+        const craftValue = 0.55 * (0.4 + person.skillFactor(recipe.skill));
+        for (const pile of ctx.pileHash.queryRadius(person.x, person.y, ctx.sightRadius, this.nearbyPiles)) {
+          if (pile.contents.count('bone') < missing ||
+              !ctx.world.sameRegion(person.x, person.y, pile.x, pile.y) ||
+              !mayTakeFromPile(person, pile, ctx.peopleById, ctx)) continue;
+          const score = craftValue * this.proximityBonus(person, pile, ctx.sightRadius);
+          if (score > pickupBest) {
+            pickupBest = score;
+            pickupPile = pile;
+            pickupItem = 'bone';
+            pickupItemCount = missing;
+          }
+        }
+      }
+    }
+
     // All pickup motives share one action row and the target with the best
     // matching score. Adding one row per motive inflated its choice weight and
     // could pair a high food score with a lower-scoring building/tool target.
@@ -4323,7 +4367,7 @@ export class Brain {
     return {
       scores,
       found: {
-        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
+        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, pickupItemCount, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
         site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
@@ -5028,6 +5072,7 @@ export class Brain {
         if (found.pickupPile && found.pickupItem) {
           person.targetPileId = found.pickupPile.id;
           person.targetItemId = found.pickupItem;
+          person.targetItemCount = found.pickupItemCount ?? null;
           person.targetX = found.pickupPile.x;
           person.targetY = found.pickupPile.y;
         }
