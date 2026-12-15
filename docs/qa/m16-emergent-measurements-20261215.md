@@ -25,9 +25,16 @@ Four historical interaction measurements are reclassified as emergence, because 
 
 The catalogue still contains all 169 checks. This slice changes four classifications (35 to 39 emergence, 94 to 90 interaction), not the status or execution of the historical measurements. Tests assert the replacement files exist and remain registered in the fast suite, and both observed failures and natural lost opportunities are reported without blocking for these four only. Existing strict-mode and coverage tests remain. This is not a proof of carcass conservation or all care/social interactions.
 
+## Second slice: child teaching occurrence (candidate)
+
+- #220 has merged the prepared parent-to-child capability: a real autonomous teaching choice transfers cordage, with no-knowledge, already-known and missing-prerequisite controls. The full `transmission.test.ts` suite independently checks actual teaching, prerequisites, age restrictions and retention into adulthood.
+- `children-are-taught` in `tools/simcheck.ts` asks only whether at least one of five or more naturally occurring lessons went to a child; below five or with no known technology it reports N/A. No reachable eligible pupil or actual opportunity is established. Keep the exact check, threshold, raw status and measurement. In #206's reconciled `hunters` run, all four lessons went to children but the world sample was N/A; this is not evidence that teaching is broken.
+- Reclassify just this one outcome (39→40 emergence, 90→89 interaction; still 169 checks). Extend the mandatory replacement registration test and exercise both FAIL and N/A for every reclassified ID, with historical-strict mode remaining blocking. General knowledge transmission, animal taming, trials, physical integrity and spatial/performance checks remain strict; the present taming fixture starts after a first meal and is not sufficient coverage for the whole taming chain.
+- Do not interpret the change as approval of #206 or any other gameplay PR. Exact head CI and before/after matrix comparison required; no simulation code, thresholds, reference, R13, required jobs or other classifications changed.
+
 ## Subsequent work (not implemented here)
 
-- Integrate #219/#218/#220 in their validated order; inspect each additional predicate before moving it. In particular trials-accumulate has a real positive-world invariant as well as a lost-opportunity case: split it rather than move it wholesale.
+- #219/#218/#220 are integrated; inspect each additional predicate before moving it. In particular trials-accumulate has a real positive-world invariant as well as a lost-opportunity case: split it rather than move it wholesale.
 - Treat spontaneous war/peace timing as informational once a prepared real declaration/termination contract with appropriate controls is verified. Record absent coverage as a gap, not a pass.
 - Split mixed conditional rules (poison knowledge, hidden targets, pregnancy, movement, etc.). Do not waive observed violations.
 - Separate a completed low-population scenario from an actual execution/fixture failure; keep population warning and all checks/coverage, investigate missing supplied prerequisites. No lowering thresholds to green a run.

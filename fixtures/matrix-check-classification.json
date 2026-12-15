@@ -114,9 +114,10 @@
     },
     {
       "id": "children-are-taught",
-      "layer": "interaction",
+      "layer": "emergence",
       "domain": "Learning and social response mechanisms",
-      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+      "rationale": "Counts world-sampled lessons after a minimum of five deliberate lessons, requiring at least one recipient to be a child. It does not supply a knowledgeable teacher or eligible child, and the count can be absent or low even when teaching works. Preserve this frequency observation; #220 tests actual autonomous parent-to-child teaching and three negative controls.",
+      "note": "T1 evidence: src/sim/__tests__/m16-isolated-teach.test.ts (#220); direct child teaching, prerequisite, adult-only transmission and retained learning are also covered by transmission.test.ts in the full unit suite. General transmission, actual invalid lessons, and spatial/performance contracts remain strict."
     },
     {
       "id": "children-keep-close",
