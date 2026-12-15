@@ -10,7 +10,7 @@ import {SCENARIOS,runScenario,markMatrixRun,type Report} from './simcheck.ts';
 import {stableJson} from './checkpoint-fingerprint.ts';
 
 const [arm,path]=process.argv.slice(2).filter(x=>x!=='--');
-assert(arm==='control'||arm==='recovery');
+assert(arm==='control'||arm==='recovery'||arm==='combined');
 assert(path);
 const scenario=SCENARIOS.culture!;
 assert.equal(scenario.steps,9000);
@@ -30,6 +30,8 @@ const competing:Record<string,number>={};
 const reasons:Record<string,number>={};
 const sample:unknown[]=[];
 const transfers:unknown[]=[];
+const animalRoutes:Record<string,{chosen:number;execute:number;approach:number;alarmed:number;laden:number;meals:number;stops:Record<string,number>;minDistance:number|null;lastOwner:number|null;needed:number|null}>={};
+function route(id:number){return animalRoutes[String(id)]??(animalRoutes[String(id)]={chosen:0,execute:0,approach:0,alarmed:0,laden:0,meals:0,stops:{},minDistance:null,lastOwner:null,needed:null});}
 const think=Brain.prototype.think,score=Brain.prototype.score,execute=ActionSystem.prototype.execute;
 let frame:{actor:number;tick:number;offered:boolean;feasible:boolean;best:string|null}|null=null;
 Brain.prototype.score=function(p,ctx,onResearch){
@@ -85,6 +87,7 @@ Brain.prototype.think=function(p,ctx,allowed){
   if(chosen==='tame'){
    inc('selected_tame');
    selected[String(p.id)]=(selected[String(p.id)]??0)+1;
+   if(p.targetAnimalId!==null)route(p.targetAnimalId).chosen++;
   }
   return chosen;
  }finally{frame=previous;}
@@ -97,19 +100,27 @@ ActionSystem.prototype.execute=function(p,ctx){
  const food=p.inventory.bestFood();
  const stock=food===null?0:p.inventory.count(food);
  const distance=animal?p.distanceTo(animal):null;
+ const target=animal?route(animal.id):null;
+ if(target&&animal){
+  target.execute++; if(distance!==null){target.minDistance=target.minDistance===null?distance:Math.min(target.minDistance,distance);if(distance>1.6)target.approach++;}
+  if(animal.isAlarmed(ctx.tick))target.alarmed++;
+  if(p.isLaden)target.laden++;
+  const power=techPower(p,'taming');if(power>0)target.needed=Math.max(1,Math.round((4+animal.temperament*6)/power));
+ }
  if(distance!==null&&distance>1.6)inc('approach_ticks');
  if(animal?.isAlarmed(ctx.tick))inc('alarmed_ticks');
  const prev=ctx.onStopped;
  // Forward the original callback exactly once, recording actual reasons.
  ctx.onStopped=(person,action,reason)=>{
-  if(person===p&&action==='tame')reasons[reason]=(reasons[reason]??0)+1;
+  if(person===p&&action==='tame'){reasons[reason]=(reasons[reason]??0)+1;if(target)target.stops[reason]=(target.stops[reason]??0)+1;}
   prev(person,action,reason);
  };
  try{execute.call(this,p,ctx);}
  finally{ctx.onStopped=prev;}
+ if(animal&&target){target.meals+=animal.meals-old;target.lastOwner=animal.tamedBy;}
  if(animal&&animal.meals!==old)transfers.push({tick:ctx.tick,actor:p.id,animal:animal.id,
   mealDelta:animal.meals-old,food,debit:food===null?0:stock-p.inventory.count(food),
-  distance,owner:animal.tamedBy});
+  distance,owner:animal.tamedBy,needed:target?.needed??null,mealsAfter:animal.meals});
 };
 let observed:ReturnType<typeof canonical>;
 try{observed=canonical(runScenario(scenario));}
@@ -118,10 +129,9 @@ assert.equal(stableJson(observed),stableJson(clean),'observer must preserve cano
 const check=observed.checks.find(c=>c.id==='animals-are-tamed');
 assert(check);
 const fed=observed.telemetry.animal_fed??0,tamed=observed.telemetry.animal_tamed??0;
-assert.equal(check.ok,arm==='control','reproduce exact CI outcome');
-if(arm==='recovery')assert.equal(fed,0,'reproduce actual zero-meal row');
+// Do not fit expected world outcomes; report each actual arm and preserve all checks.
 assert.equal(transfers.reduce<number>((sum,row)=>sum+(row as {mealDelta:number}).mealDelta,0),fed);
-const result={arm,scenario:'culture',parity:true,check,fed,tamed,counts,competing,selected,reasons,sample,transfers,
+const result={arm,scenario:'culture',parity:true,check,fed,tamed,counts,competing,selected,reasons,animalRoutes,sample,transfers,
  limitation:'Opportunity counts are nested scorer observations, not distinct people or proof of reachable routes; first trajectory divergence does not establish causality.'};
 writeFileSync(path,JSON.stringify(result,null,2)+'\n');
 console.log(JSON.stringify({...result,sample:sample.slice(0,6),transfers:transfers.slice(0,8)}));
