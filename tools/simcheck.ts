@@ -58,6 +58,7 @@ import { applyHouseWalls, houseDoor, houseInteriorTiles } from '../src/sim/world
 import { MAP_CELL } from '../src/sim/social/BandMaps.ts';
 import { discoveryRouteEvidence } from './discovery-evidence.ts';
 import { PersonActionObserver } from './person-action-observer.ts';
+import { stepWithConceptionObservation } from './conception-night-observer.ts';
 
 /**
  * The outer band of a fire's circle that `fire-keeps-wolves-off` does not count.
@@ -1473,10 +1474,9 @@ export interface ConflictWatch {
 }
 
 /**
- * M15 phase 18: conceptions, and under what roof the pair lay when each began.
- * Measured from the people themselves (action and target the step before the
- * midnight block), not from the roof table `LifeSystem` reads, so a gate that
- * silently stopped working would still be seen here.
+ * M15 phase 18: actual detailed conception events and independently observed
+ * physical roofs at the midnight sample (sleep or admitted private rest).
+ * The observer does not read the roof table LifeSystem uses as its gate.
  */
 export interface ConceptionWatch { total: number; roofless: number }
 /**
@@ -1961,7 +1961,7 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
     base.conflict.youngFleeCloser + ' of ' + base.conflict.youngFleeTests + ' reached a closer distance to their carer (need 60%)');
   if (base.conceptions.total < 5) skip('conception-needs-a-roof', base.conceptions.total + ' conceptions (need 5)');
   else add('conception-needs-a-roof', base.conceptions.roofless === 0,
-    base.conceptions.roofless + ' of ' + base.conceptions.total + ' conceptions began without both parents asleep under one roof (need 0)');
+    base.conceptions.roofless + ' of ' + base.conceptions.total + ' conceptions began without an admitted shared roof during sleep or private rest (need 0)');
   // M15 phase 19. In the last third of a pregnancy nobody begins a vetoed task.
   // Two ways to fail it. A task seen under way that was not there the step
   // before (the veto missing everywhere), and a task the scorer began and
@@ -4729,10 +4729,8 @@ export function runScenario(scenario: Scenario, stepsOverride?: number): Report 
   const home: HomeWatch = { adultNightSamples: 0, adultsNear: 0, adultsSleeping: 0, childSamples: 0, childrenNear: 0, childrenNearAnyParent: 0, childActions: {} };
   const moodChoice: MoodChoiceWatch = { belongingTalk: [] };
   const conceptions: ConceptionWatch = { total: 0, roofless: 0 };
-  const wasPregnant = new Set<number>();
   const pregnancy: PregnancyWatch = { thirdSteps: 0, entered: 0, starts: 0, heavy: {}, defended: 0 };
   const lastAction = new Map<number, string>();
-  let bedtime: Map<number, { action: string; roof: number | null }> | null = null;
   let lastEventId = 0;
 
   const started = Date.now();
@@ -4745,19 +4743,11 @@ export function runScenario(scenario: Scenario, stepsOverride?: number): Report 
       ? new Map(sim.people.filter(person => person.alive)
         .map(person => [person.id, person.mood.belonging] as const))
       : null;
-    // The midnight block runs at the start of the step that lands on a day
-    // boundary, so the state it saw is the state before that step.
-    bedtime = null;
-    if ((sim.time.tick + 1) % dayLength === 0) {
-      bedtime = new Map();
-      for (const person of sim.people) {
-        if (!person.alive) continue;
-        const roof = person.targetBuildingId === null ? undefined : sim.buildingsById.get(person.targetBuildingId);
-        const sheltered = !!roof && roof.complete && roof.def.shelter > 0 && roof.contains(person.x, person.y, 1);
-        bedtime.set(person.id, { action: person.action, roof: sheltered ? roof!.id : null });
-      }
-    }
-    sim.step();
+    // The actual midnight sample follows occupancy rebuild, needs and wounds.
+    // Instrument only that step; inspect physical eligibility independently
+    // of the roof table, and observe actual conception events in LifeSystem.
+    if ((sim.time.tick + 1) % dayLength === 0) stepWithConceptionObservation(sim, conceptions);
+    else sim.step();
     if (scenario.name === 'homes') for (const person of sim.people) {
       if (person.alive && sim.world.isHouseWallBlocked(Math.floor(person.x), Math.floor(person.y))) {
         telemetry.count('homes_person_on_wall');
@@ -4768,17 +4758,6 @@ export function runScenario(scenario: Scenario, stepsOverride?: number): Report 
     if (scenario.name === 'salters') observeSalters(sim);
     if (scenario.name === 'tailors') observeTailors(sim);
     if (scenario.name === 'nights') observeNights(sim);
-    for (const person of sim.people) {
-      if (!person.alive || !person.pregnant) { wasPregnant.delete(person.id); continue; }
-      if (wasPregnant.has(person.id)) continue;
-      wasPregnant.add(person.id);
-      if (!bedtime) continue; // pregnant on arrival (founders), not a conception we saw
-      conceptions.total++;
-      const mine = bedtime.get(person.id);
-      const his = person.pregnantBy === null ? undefined : bedtime.get(person.pregnantBy);
-      if (!mine || !his || mine.action !== 'sleep' || his.action !== 'sleep' ||
-          mine.roof === null || mine.roof !== his.roof) conceptions.roofless++;
-    }
     for (const person of sim.people) {
       if (!person.alive || trimesterOf(person) !== 3) { lastAction.delete(person.id); continue; }
       pregnancy.thirdSteps++;
