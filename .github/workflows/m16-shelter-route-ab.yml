@@ -1,0 +1,55 @@
+name: M16 shelter entry A-B (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-shelter-route-ab-20261215'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/experiment/m16-shelter-route-ab-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: control
+            ref: '06325488d1a7c399a3cac14ae643cd159f95723c'
+          - arm: candidate
+            ref: '60366cacf45d418a3e296f3020a812f19c54e0e1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: game
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: game/.nvmrc
+      - name: Prepared real doorway and thermal route
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C game rev-parse HEAD)" = '${{ matrix.ref }}'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          cp lab/tools/m16-shelter-route-control.ts lab/tools/m16-shelter-thermal-ab.ts game/tools/
+          (cd game && (npm ci || npm ci --legacy-peer-deps))
+          (cd game && npx --no-install vite-node tools/m16-shelter-route-control.ts -- '${{ matrix.arm }}' "$GITHUB_WORKSPACE/results/route.json")
+      - name: Exact millers with same-arm observation parity
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd game && npx --no-install vite-node tools/m16-shelter-thermal-ab.ts -- millers "$GITHUB_WORKSPACE/results/millers.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shelter-${{ matrix.arm }}
+          path: results/
+          if-no-files-found: warn
