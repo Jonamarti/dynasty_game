@@ -41,6 +41,7 @@ export default defineConfig({
       'src/sim/__tests__/matrix-diagnostics.test.ts',
       'src/sim/__tests__/matrix-classification.test.ts',
       'src/sim/__tests__/matrix-gate.test.ts',
+      'src/sim/__tests__/simcheck-measurement.test.ts',
       'src/sim/__tests__/simulation-modules.test.ts',
       'src/sim/__tests__/political-dues-modules.test.ts',
       'src/sim/__tests__/royal-leadership-modules.test.ts',
