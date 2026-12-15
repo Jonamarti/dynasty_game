@@ -10,3 +10,7 @@
 ## Necessary physical work conditions (2026-12-12)
 
 - Reconciled full CI 48951197165: 3025 passed, one skipped, E2E4/4, R13 green; same three additional blocking and three paused rows versus current master 48945454404. Current guard accepts any matching verb regardless of materials, actual node, room or tool. Reuse existing executor predicates, preserve player and bounded manual resumes. Add 10 impossible task negatives, one fractional-gather positive and two excavation-tool controls. Real planner/abandonment callback, authoritative map membership and actual refund ledger. Existing positive named gather/haul fixture now clears stock and supplies the actual needed unit to the hauler. No claim these feasibility defects explain the historical late outcomes. Exact red/green and global results pending.
+
+## Reconciliation after #136 (2026-12-15)
+
+Exact previous candidate 76c77ac4 CI 49608876527 passed 3063 tests (one skipped), E2E and R13, but added three blocking and three paused rows. Current master 06325488 contains #221/#222/#224 policy and recipient feeding correction #136. Verified base/master SHA equality for all four production/test paths before copying exact candidate blobs, preserving all other master changes. Candidate version 0.16.66-alpha. Actual scribes toxic hydration violation still requires validation; no automatic waiver, no reference change, no broad construction change. Full exact CI required.
