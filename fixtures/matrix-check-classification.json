@@ -960,7 +960,8 @@
       "id": "trials-accumulate",
       "layer": "interaction",
       "domain": "Learning and social response mechanisms",
-      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+      "rationale": "Mixed predicate: when designs are proven, successful prototype trials must strictly exceed proofs (observed violation remains strict). With zero proofs the exact natural no-proof N/A is an unexercised opportunity; prepared prototype construction and repeated-trial controls are mandatory.",
+      "note": "T1 evidence: src/sim/__tests__/m16-isolated-trials.test.ts (#219). Only the exact zero-proof N/A reason can be paused in capability-first mode; failed observations, other N/A reasons and historical-strict mode remain blocking. No check, threshold or reference change."
     },
     {
       "id": "upbringing-follows-culture",

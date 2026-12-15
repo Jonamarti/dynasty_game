@@ -111,3 +111,61 @@ describe('M16 #214 verified outcome reclassification',()=>{
   expect(result.paused).toHaveLength(0);
  });
 });
+
+describe('M16 #219 trial opportunity versus observed proof invariant',()=>{
+ const fullCatalog=JSON.parse(readFileSync('fixtures/matrix-check-classification.json','utf8')) as {schema:number;mode:string;reference:string;checks:{id:string;layer:string;domain:string;rationale:string;note?:string}[]};
+ const id='trials-accumulate';
+ const strictId='spatial-hash-spreads';
+ const fixtureCatalog={...fullCatalog,checks:fullCatalog.checks.filter(x=>x.id===id||x.id===strictId)};
+ const b=[{name:'world',passed:[id,strictId],failed:[],na:[]}];
+ const noProof='nothing was proven, so nothing was tried more than once';
+ const observe=(rows:Row[],reason:string)=>{
+  const d=details(rows);
+  for(const scenario of d.scenarios)for(const check of scenario.checks)
+   if(check.id===id)check.detail=reason;
+  return d;
+ };
+ it('requires the prepared prototype fixture and preserves the strict interaction classification',()=>{
+  const path='src/sim/__tests__/m16-isolated-trials.test.ts';
+  expect(fullCatalog.checks.find(x=>x.id===id)?.layer).toBe('interaction');
+  expect(readFileSync('vitest.fast.config.ts','utf8')).toContain("'"+path+"'");
+  expect(readFileSync(path,'utf8')).toContain('describe(');
+ });
+ it('reports the exact zero-proof N/A without calling it a pass',()=>{
+  const a=[{name:'world',passed:[strictId],failed:[],na:[id]}];
+  const r=evaluateMatrixGate(b,a,observe(a,noProof),fixtureCatalog);
+  expect(r.status).toBe('accepted-under-policy');
+  expect(r.historicalRegressionCount).toBe(1);
+  expect(r.paused).toMatchObject([{id,layer:'interaction',from:'passed',to:'na',disposition:'coverage-lost',detail:noProof}]);
+  expect(r.blocking).toHaveLength(0);
+  expect(renderMatrixGate(r)).toContain('paused (not passed)');
+  const historical=evaluateMatrixGate(b,a,observe(a,noProof),fixtureCatalog,undefined,'historical-strict');
+  expect(historical.paused).toHaveLength(0);
+  expect(historical.blocking).toMatchObject([{id,to:'na'}]);
+ });
+ it('keeps actual failed trials and an unknown N/A reason strict',()=>{
+  const failed=[{name:'world',passed:[strictId],failed:[id],na:[]}];
+  const r=evaluateMatrixGate(b,failed,observe(failed,'1 trials went well across 1 designs proven, 0 went badly'),fixtureCatalog);
+  expect(r.status).toBe('blocked');
+  expect(r.blocking).toMatchObject([{id,to:'failed'}]);
+  expect(r.paused).toHaveLength(0);
+  // Even the exact opportunity text must not hide an observed failure.
+  expect(evaluateMatrixGate(b,failed,observe(failed,noProof),fixtureCatalog).blocking).toHaveLength(1);
+  const a=[{name:'world',passed:[strictId],failed:[],na:[id]}];
+  const unknown=evaluateMatrixGate(b,a,observe(a,'unexpected missing measurement'),fixtureCatalog);
+  expect(unknown.blocking).toMatchObject([{id,to:'na'}]);
+  expect(unknown.paused).toHaveLength(0);
+ });
+ it('never pauses an unrelated failure or missing coverage alongside no proof',()=>{
+  const a=[{name:'world',passed:[],failed:[strictId],na:[id]}];
+  const r=evaluateMatrixGate(b,a,observe(a,noProof),fixtureCatalog);
+  expect(r.status).toBe('blocked');
+  expect(r.blocking.map(x=>x.id)).toEqual([strictId]);
+  expect(r.paused.map(x=>x.id)).toEqual([id]);
+  const missing=[{name:'world',passed:[],failed:[],na:[id]}];
+  expect(()=>evaluateMatrixGate(b,missing,observe(missing,noProof),fixtureCatalog)).toThrow(/coverage/);
+  const mismatch=observe(a,noProof);
+  mismatch.scenarios[0]!.checks.find(x=>x.id===id)!.status='passed';
+  expect(()=>evaluateMatrixGate(b,a,mismatch,fixtureCatalog)).toThrow(/status mismatch/);
+ });
+});
