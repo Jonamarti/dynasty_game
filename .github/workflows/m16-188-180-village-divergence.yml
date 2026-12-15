@@ -1,0 +1,63 @@
+name: M16 188 and 180 exact village divergence (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-188-180-village-paired-20261215'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-188-180-village-paired-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '3f1ac97f495c97ba5d8c5531fbe7006490553d4f'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'c1ba11fd4962b7b878a65302e9a4b9ed8f27ff79'
+          path: pantry
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '4524b4fee5ff4d7770de0e0b6f60d53c23b0be0c'
+          path: rest
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Replay exact fixture and validate same-build observer parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '3f1ac97f495c97ba5d8c5531fbe7006490553d4f'
+          test "$(git -C pantry rev-parse HEAD)" = 'c1ba11fd4962b7b878a65302e9a4b9ed8f27ff79'
+          test "$(git -C rest rev-parse HEAD)" = '4524b4fee5ff4d7770de0e0b6f60d53c23b0be0c'
+          test "$(node --version)" = v22.23.3
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          for arm in control pantry rest; do
+            cp lab/tools/m16-188-180-village-divergence.ts "$arm/tools/"
+            (
+              cd "$arm"
+              npm ci || npm ci --legacy-peer-deps
+              npm run typecheck
+              for mode in clean observed; do
+                npx --no-install vite-node tools/m16-188-180-village-divergence.ts -- "$arm" "$mode" "$GITHUB_WORKSPACE/results/$arm-$mode.json"
+              done
+            )
+          done
+          node lab/tools/m16-188-180-village-compare.mjs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: village-divergence-188-180
+          path: results/
+          if-no-files-found: warn
