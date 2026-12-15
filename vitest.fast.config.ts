@@ -26,6 +26,7 @@ export default defineConfig({
       'src/sim/__tests__/m16-isolated-eat-meat.test.ts',
       'src/sim/__tests__/m16-isolated-trials.test.ts',
       'src/sim/__tests__/m16-bone-pickup-telemetry.test.ts',
+      'src/sim/__tests__/m16-bone-recovery.test.ts',
       'src/sim/__tests__/m16-isolated-hills-sight.test.ts',
       'src/sim/__tests__/m16-isolated-teach.test.ts',
       'src/sim/ai/__tests__/FoodChoice.test.ts',

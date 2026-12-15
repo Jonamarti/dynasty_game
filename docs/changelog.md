@@ -1,6 +1,6 @@
-## 2026-12-12 — 0.16.65-alpha — M16 #204 — autonomous hunting fallback and bone recovery (candidate)
+## 2026-12-15 — 0.16.65-alpha — M16 #204 — recover exact missing needle ingredients (candidate)
 
-- Reconcile #206 with merged #208 (3f1ac97f, 0.16.64-alpha). Keep the 18 physical butcher-capacity regressions once in master; preserve all exact tested autonomous fallback and needle-recovery code/test blobs (24 + 21 cases). No additional gameplay changes. Prior combined CI 48888905468: 3066 passed, 1 skipped, R13 and E2E green, five additional blocking rows and one paused relative to master. Full exact-head CI still required; no gate or reference change. See docs/qa/m16-204-hunting-evidence.md.
+- Isolate the original autonomous bone-recovery Brain blob and 21 prepared cases from combined #206 head 891e983d after #208/#218 and #221/#222/#224. Register the fixture in fast. An unordered autonomous adult with known needle recipe, missing bone and no already sufficient output may seek an indexed permitted same-region pile with the complete missing quantity that fits, subject to existing work limits; reuse pickup choice and exact requested load. No new scores or capacity rules beyond the tested hunk, no ammo fallback, no changes to tool fitting, strike, yield, RNG, baseline or reference. Combined candidate recorded real bone transfer/craft but additional spatial clustering and taming changes; standalone exact CI required before attempting #223 on this dependency.
 
 ## 2026-12-11 — 0.16.64-alpha — M16 #204 — standalone butcher capacity repair (candidate)
 
