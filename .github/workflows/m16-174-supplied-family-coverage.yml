@@ -1,0 +1,49 @@
+name: M16 174 supplied family coverage (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-174-supplied-family-coverage-20261215'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/experiment/m16-174-supplied-family-coverage-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: master
+            ref: '516c5084d59418c443ec95ebd2548f103a407a66'
+          - arm: hydration
+            ref: 'acc2c30ab210b690756f7ca8466d0fcf0b4bf27c'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: game
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: game/.nvmrc
+      - name: Real gestation transition and body discovery controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C game rev-parse HEAD)" = '${{ matrix.ref }}'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          cp lab/tools/m16-174-supplied-family-coverage.ts game/tools/
+          (cd game && (npm ci || npm ci --legacy-peer-deps))
+          (cd game && npx --no-install vite-node tools/m16-174-supplied-family-coverage.ts -- '${{ matrix.arm }}' "$GITHUB_WORKSPACE/results/family.json")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: family-coverage-${{ matrix.arm }}
+          path: results/
+          if-no-files-found: warn
