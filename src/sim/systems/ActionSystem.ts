@@ -4082,8 +4082,11 @@ export class ActionSystem {
 
     // A wild animal will not stand still to be approached, so this is a chase
     // with a different ending. The interruption check comes first for the same
-    // reason it does in `doHunt`.
-    const stop = this.interruption(person, ctx);
+    // reason it does in `doHunt`. `ignoreLaden`: feeding takes food *out of*
+    // the pack and needs no pack room, so a laden person the scorer sends to
+    // tame was stopped `hands_full` on the first tick, every tick — the same
+    // ping-pong felling had before it passed the option (see `interruption`).
+    const stop = this.interruption(person, ctx, {ignoreLaden: true});
     if (stop) {
       this.stop(person, stop, ctx);
       return;

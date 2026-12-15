@@ -17,6 +17,10 @@ de una cohorte.**
 
 Prioridades actuales y dependencias:
 
+- **15-12-2026 (#204/#216):** diagnóstico de culture reproduce 55/55 intentos de domesticación abortados por hands_full con recuperación de huesos. Validar juntos los dos parches ya delimitados en #216 sobre la candidata independiente #206, conservando ambas evidencias. No relajar domesticación ni confundir una primera comida con propiedad. Comparar matrices completas antes de decidir integración.
+
+- **15-12-2026 (#204):** actualizar recuperación de huesos sobre 0.16.65-alpha (#136) sin perder aceptación de comidas directas. Repetir CI y comparación de las cuatro matrices; mantener #223 separada mientras no se verifique esta dependencia. El único bloqueo adicional anterior era culture/domesticación sin comidas.
+
 - **15-12-2026 (#167/#136):** recuperar la reparación independiente de aceptación del destinatario en comidas directas. Las dos ingestas conocidas de generations en el diagnóstico 49017482782 ocurren durante give, no hidratación autónoma; conservar ignorancia, entrega física y consumo explícito. Validar la candidata exacta y la ruta real antes de integrar; mantener separado el riesgo propio de último recurso.
 
 - **11-12-2026 (#204):** separar la corrección física de capacidad de hueso/tendón de #206. Validación independiente 48891249081: 18/18, R13 intacto, ningún bloqueo ni aplazamiento nuevo frente a 040a8f68. Completar CI exacto antes de integrar; reconciliar #206 sin duplicar la prueba ni el cambio físico. Las regresiones de autonomía de #206 y las de #199/#205 siguen abiertas.
