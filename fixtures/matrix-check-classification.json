@@ -114,9 +114,10 @@
     },
     {
       "id": "children-are-taught",
-      "layer": "interaction",
+      "layer": "emergence",
       "domain": "Learning and social response mechanisms",
-      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+      "rationale": "Counts world-sampled lessons after a minimum of five deliberate lessons, requiring at least one recipient to be a child. It does not supply a knowledgeable teacher or eligible child, and the count can be absent or low even when teaching works. Preserve this frequency observation; #220 tests actual autonomous parent-to-child teaching and three negative controls.",
+      "note": "T1 evidence: src/sim/__tests__/m16-isolated-teach.test.ts (#220); direct child teaching, prerequisite, adult-only transmission and retained learning are also covered by transmission.test.ts in the full unit suite. General transmission, actual invalid lessons, and spatial/performance contracts remain strict."
     },
     {
       "id": "children-keep-close",
@@ -424,9 +425,10 @@
     },
     {
       "id": "jobs-bias-work",
-      "layer": "interaction",
+      "layer": "emergence",
       "domain": "Learning and social response mechanisms",
-      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+      "rationale": "Compares the share of world-run time spent on a job's verbs by holders and other people; available work, needs and opportunity change that share. Keep it as an emergent outcome. Prepared fixtures exercise the actual scoring ratio and autonomous guard patrol versus a jobless control.",
+      "note": "T1 evidence: src/sim/__tests__/m16-isolated-jobs.test.ts (#217). This does not relax real job eligibility, scoring, orders or physical contracts."
     },
     {
       "id": "kills-are-butchered-for-bone",
@@ -613,10 +615,10 @@
     },
     {
       "id": "people-eat-meat",
-      "layer": "interaction",
+      "layer": "emergence",
       "domain": "Food and water intake",
-      "rationale": "Counts and timing depend on actual hunger, stocks, access, capacity and alternative actions. Prove intake and resource transfer independently, then compare actual opportunity and relief.",
-      "note": "Current predicate uses generic tel.eat > 0 after meat harvest, not meat-specific consumption. Replace/supplement with item-specific actual food receipts."
+      "rationale": "World-sampled occurrence of generic eating after any meat harvest; neither ensures a supplied hungry hunter nor measures consumption of the harvested item. Keep this aggregate observation as an emergent outcome. Prepared hunt-to-meat fixtures exercise actual kill, carry and eating, inventory debit, hunger relief and no-prey control.",
+      "note": "T1 evidence: src/sim/__tests__/m16-isolated-eat-meat.test.ts (#217). This is not a carcass-conservation test (#203/#210), and does not relax physical resource accounting."
     },
     {
       "id": "people-harvest",
@@ -875,9 +877,10 @@
     },
     {
       "id": "the-hurt-are-tended",
-      "layer": "interaction",
+      "layer": "emergence",
       "domain": "Warmth, sleep, treatment",
-      "rationale": "Measured outcomes combine physiology, equipment, choices, shelter capacity and environmental conditions. Separate the physical mechanism from opportunity and selection."
+      "rationale": "World-sampled occurrence of tending, gated by herbalism and person-days of hurt; neither supplies a reachable available healer. Keep the occurrence as an emergent outcome. Prepared tending fixtures exercise autonomous response, wound/fever effect, exact herb debit and negative controls.",
+      "note": "T1 evidence: src/sim/__tests__/m16-isolated-tend.test.ts (#215). Actual injury, recovery, inventory and care contracts remain strict."
     },
     {
       "id": "the-law-is-the-same-for-all",
@@ -923,9 +926,10 @@
     },
     {
       "id": "the-watched-intervene",
-      "layer": "interaction",
+      "layer": "emergence",
       "domain": "Learning and social response mechanisms",
-      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+      "rationale": "World-sampled intervention frequency (5% of witnessed deeds, minimum sample); it does not supply a free, capable witness and a valid target. Keep the measured rate as an emergent outcome. The mandatory prepared intervention fixtures exercise real witnessed deeds, autonomous warn/restrain, actual effects and negative controls.",
+      "note": "T1 evidence: src/sim/__tests__/m16-isolated-intervene.test.ts (#215). This reclassifies the aggregate measurement only; actual permission, witnessing, defence and execution contracts remain strict."
     },
     {
       "id": "the-wise-avoid-baneberries",
@@ -956,7 +960,8 @@
       "id": "trials-accumulate",
       "layer": "interaction",
       "domain": "Learning and social response mechanisms",
-      "rationale": "Existing checks ask for events or proportions, not an isolated operation. Supply opportunity, then trace response and compare rates."
+      "rationale": "Mixed predicate: when designs are proven, successful prototype trials must strictly exceed proofs (observed violation remains strict). With zero proofs the exact natural no-proof N/A is an unexercised opportunity; prepared prototype construction and repeated-trial controls are mandatory.",
+      "note": "T1 evidence: src/sim/__tests__/m16-isolated-trials.test.ts (#219). Only the exact zero-proof N/A reason can be paused in capability-first mode; failed observations, other N/A reasons and historical-strict mode remain blocking. No check, threshold or reference change."
     },
     {
       "id": "upbringing-follows-culture",

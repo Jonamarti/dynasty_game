@@ -23,6 +23,20 @@ function shortCommit(): string {
 
 export default defineConfig({
   base: './',
+  // Release builds must never carry the development command API or launcher.
+  // Inspect emitted JS, not the source tree (which intentionally has QA tools).
+  plugins: [{
+    name: 'dynasty-release-no-debug-toolkit',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const asset of Object.values(bundle)) {
+        if (asset.type === 'chunk' && ['DynastyDebug', 'npc.need.set', 'dynasty-debug-launch']
+          .some(marker => asset.code.includes(marker))) {
+          this.error('Developer toolkit leaked into production output: ' + asset.fileName);
+        }
+      }
+    },
+  }],
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
     __APP_COMMIT__: JSON.stringify(shortCommit()),

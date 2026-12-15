@@ -13,6 +13,12 @@ fixtures, or acceptance thresholds in this tooling phase. The existing R13/R21/R
 full verification verdict and matrix comparator remain operative. The report below
 is a **shadow diagnostic**, not permission to merge a red PR.
 
+Owner update 2026-12-09 (#182): the new separate CI gate temporarily pauses
+historical adverse transitions in the emergence layer only. All raw comparisons,
+classification and measurements remain. Other layers and coverage stay strict;
+R13 and reference advancement are unchanged. See [isolated capabilities](m16-isolated-capabilities.md).
+The proposed long-term review policy below is deferred, not approved by this pause.
+
 ## Audit of the current registered matrix
 
 Reference master: `d2425799484ccd7fd79c5ff9317bdd89ad569736`. `fixtures/matrix-baseline.json` contains 49 scenarios,

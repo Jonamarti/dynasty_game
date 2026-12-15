@@ -13,6 +13,7 @@ import { telemetry } from '../core/Telemetry.ts';
 import { t, genderOf } from '../../i18n/i18n.ts';
 import { curiosityNeed } from '../ai/Temperament.ts';
 import { techWord, unlockedBy } from './KnowledgeText.ts';
+import { activeDiscoveryAudit } from './DiscoveryAudit.ts';
 
 interface ResearchContext {
   rng: RNG;
@@ -211,7 +212,13 @@ export function tryConceive(person: Person, ctx: ResearchContext, routesFor: () 
   const chance =
     (ctx.knowledge.conceptionBase / difficultyOf(chosen.tech, ctx.knowledge)) *
     chosen.spark.weight * curiosity * wit * competence * reflection;
-  if (!ctx.rng.chance(chance)) return;
+  const conceived = ctx.rng.chance(chance);
+  if (activeDiscoveryAudit) {
+    activeDiscoveryAudit.observeSelection(routes, chosen, {
+      chance, curiosity, wit, competence, reflection,
+    }, conceived);
+  }
+  if (!conceived) return;
 
   const idea: Idea = {
     tech: chosen.tech,

@@ -34,8 +34,12 @@ Then follow the **phase protocol** (section 4) to the letter.
 Owner clarification (2026-12-01): prioritize correct basic mechanics and preserve
 seeded deterministic replay; defer added decision randomness and demographic
 balancing. See [mechanism-first verification](../qa/m16-mechanism-first-verification.md)
-for the shadow classification of matrix evidence and proposed acceptance policy.
-This tooling does not supersede R13, R21, R22 or existing CI gates.
+for the classification of matrix evidence and proposed acceptance policy.
+Owner update 2026-12-09 (#182): temporarily pause emergence-layer historical
+regression blocking in CI only; keep raw measurements and all other gates.
+Prioritize unit and controlled autonomous capability tests, then incremental
+integration and only later emergence. See [isolated capability plan](../qa/m16-isolated-capabilities.md).
+R13/R22 and the non-emergent part of R21 remain operative; no automatic re-pin.
 
 All features working, with algorithms still to be tuned. **Still alpha**
 (`0.16.x-alpha`). Never write "beta" anywhere; if you think the game is ready

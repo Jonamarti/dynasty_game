@@ -84,6 +84,7 @@ import {
   workableIdea as chooseWorkableIdea, weaponOf, weaponItemOf, weaponAmmoItem, armourOf, protectionOf, type Tech,
 } from '../knowledge/Tech.ts';
 import { MAX_IDEAS, PROTOTYPE_AT, type Idea } from '../knowledge/Synthesis.ts';
+import { activeDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 import { hasFellingAxe } from '../knowledge/Felling.ts';
 import { mayUse, type PropertyUse } from '../social/Property.ts';
 import {
@@ -118,6 +119,7 @@ export { worstGrievance } from './JusticeActions.ts';
 import type { EventType } from '../social/Events.ts';
 import { t, aNoun, genderOfNoun } from '../../i18n/i18n.ts';
 import { noteWorkOutcome } from '../core/Mood.ts';
+import { activeWorkEvidenceAudit } from '../knowledge/WorkEvidenceAudit.ts';
 import { support } from '../social/Persuasion.ts';
 import { swimRefusal, swimRouteRefusal } from '../core/Swimming.ts';
 import { canWork } from '../knowledge/Ore.ts';
@@ -968,6 +970,11 @@ export class ActionSystem {
     if (WORK_ACTIONS.has(person.action)) {
       noteWorkOutcome(person, outcome, person.lastActionTick);
     }
+    if (activeWorkEvidenceAudit && person.yieldKey !== null) {
+      activeWorkEvidenceAudit.recordAttempt({ actor: person.id, key: person.yieldKey,
+        ticks: person.actionTicks, workTicks: person.workedTicks,
+        carriedNutrition: person.yieldNutrition, outcome });
+    }
     if (person.yieldKey !== null && person.actionTicks >= 20) {
       const alpha = 0.3 * (1.5 - person.traits.tradition);
       const observed = person.yieldNutrition / person.actionTicks * 100;
@@ -1024,6 +1031,7 @@ export class ActionSystem {
    * the reason is only meaningful attached to what was being attempted.
    */
   private abandon(person: Person, reason: string, ctx: ActionContext): void {
+    activeDiscoveryAudit?.researchAttention.recordEnd(person.action, 'refusal', reason);
     telemetry.count('abandoned_' + reason);
     ctx.onStopped(person, person.action, reason);
     // Recorded on the person as well as reported to the player. Being stopped
@@ -1138,6 +1146,8 @@ export class ActionSystem {
     if (reason === 'under_attack') {
       telemetry.count('answered_interrupted_under_attack_action_' + person.action);
     }
+    activeDiscoveryAudit?.researchAttention.recordEnd(person.action,
+      reason === 'nothing_came_of_it' ? 'no_insight' : 'interruption', reason);
     telemetry.count(prefix + reason);
     ctx.onStopped(person, person.action, reason);
     person.noteSaw(reason);
@@ -1187,7 +1197,7 @@ export class ActionSystem {
     // A changed shore must not silently change the source the player chose.
     // Check the requested salt source first; if it disappeared, refuse visibly.
     const freshWithinReach = !orderedToSalt && this.waterWithinReach(person.x, person.y, ctx);
-    if ((!freshWithinReach || orderedToSalt) && this.saltWaterWithinReach(person.x, person.y, ctx)) {
+    if (orderedToSalt && this.saltWaterWithinReach(person.x, person.y, ctx)) {
         // Salt water is available to a person the player explicitly sends to
         // it, but it worsens thirst and harms them. The action ends after one
         // attempt so a standing order cannot turn that warning into repeated
@@ -2036,6 +2046,13 @@ export class ActionSystem {
       itemCapacityFor(person, ctx.carry, node.itemId) - person.inventory.count(node.itemId),
     ));
     const taken = node.take(Math.min(pullUnits - eatenAtSource, room));
+    if (activeWorkEvidenceAudit && feeds) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id,
+        key: node.kind === 'fish' ? 'yield:fish' : 'yield:forage',
+        resource: node.kind + ':' + node.itemId, tool: harpoon ? 'spear' : 'no-harpoon',
+        offeredUnits: pullUnits, carriedUnits: taken, sourceEatenUnits: eatenAtSource,
+        room, remaining: node.amount });
+    }
     if (room === 0 && !node.depleted) telemetry.count('hand_capacity_blocked');
     if (taken > 0 || eatenAtSource > 0) {
       telemetry.count('compact_food_nutrition_' + (node.kind === 'fish' ? 'fish' : 'gather'), (ITEMS[node.itemId]?.nutrition ?? 0) * (taken + eatenAtSource));
@@ -2720,6 +2737,12 @@ export class ActionSystem {
       }
     }
     const picked = tree.pick(Math.min(Math.max(0, yieldUnits - eatenAtSource), room));
+    if (activeWorkEvidenceAudit && fruitId) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id, key: 'yield:pick',
+        resource: 'fruit:' + fruitId, tool: 'not-recorded',
+        offeredUnits: yieldUnits, carriedUnits: picked, sourceEatenUnits: eatenAtSource,
+        room, remaining: tree.fruit });
+    }
     if (room === 0 && tree.fruit > 0) telemetry.count('hand_capacity_blocked');
     if ((picked > 0 || eatenAtSource > 0) && tree.def.fruitItem) {
       telemetry.count('compact_food_nutrition_gather', (ITEMS[tree.def.fruitItem]?.nutrition ?? 0) * (picked + eatenAtSource));
@@ -2761,7 +2784,6 @@ export class ActionSystem {
       return;
     }
 
-    if (person.yieldKey === null) person.yieldKey = 'yield:pick';
     person.targetX = tree.x;
     person.targetY = tree.y;
     if (!this.travel(person, ctx)) return;
@@ -3575,6 +3597,13 @@ export class ActionSystem {
     const room = person.carryCapacity - person.carrying;
     const meatTaken = Math.max(0, Math.min(yielded, room,
       itemCapacityFor(person, ctx.carry, 'meat') - person.inventory.count('meat')));
+    if (activeWorkEvidenceAudit) {
+      activeWorkEvidenceAudit.recordExtraction({ actor: person.id, key: 'yield:hunt',
+        resource: 'animal:' + animal.species, tool: weaponItem ?? 'unarmed',
+        offeredUnits: yielded, carriedUnits: meatTaken, sourceEatenUnits: 0,
+        room: Math.max(0, Math.min(room, itemCapacityFor(person, ctx.carry, 'meat') - person.inventory.count('meat'))),
+        remaining: null });
+    }
     if (meatTaken < yielded) telemetry.count('hand_capacity_blocked');
     person.inventory.add('meat', meatTaken);
     person.yieldNutrition += ITEMS.meat.nutrition * meatTaken;
@@ -3618,12 +3647,17 @@ export class ActionSystem {
     // `isLaden` moves everything.
     if (techPower(person, 'bone_working') > 0) {
       for (const [itemId, count] of [['bone', 3], ['sinew', 2]] as const) {
-        if (person.carryCapacity - person.carrying > 0) {
-          person.inventory.add(itemId, count);
-          telemetry.count('harvest_' + itemId, count);
-        } else {
-          ctx.dropAt(animal.x, animal.y, itemId, count);
+        // As with fat, respect both total room and the item's own limit.
+        // Leave the exact uncarried remainder beside the quarry, not in an
+        // overfilled pack awaiting a later reconciliation at another place.
+        const room = Math.max(0, Math.min(person.carryCapacity - person.carrying,
+          itemCapacityFor(person, ctx.carry, itemId) - person.inventory.count(itemId)));
+        const taken = Math.min(count, room);
+        if (taken > 0) {
+          person.inventory.add(itemId, taken);
+          telemetry.count('harvest_' + itemId, taken);
         }
+        if (taken < count) ctx.dropAt(animal.x, animal.y, itemId, count - taken);
       }
     }
 
@@ -5637,6 +5671,7 @@ export class ActionSystem {
     person.actionTimer--;
     person.workedTicks++;
     idea.effort++;
+    activeDiscoveryAudit?.researchAttention.recordEffort(idea, 'ponder');
     if (person.actionTimer > 0) {
       // Thinking needs a head, not hands, so a full pack is no reason to stop —
       // but hunger and cold still reach them, which is the whole point of this
@@ -5659,6 +5694,7 @@ export class ActionSystem {
       (0.18 + person.traits.intelligence * 0.3 + person.traits.curiosity * 0.15
         + person.skillFactor(def.skill) * 0.2) * (shelvesNear ? LIBRARY_INSIGHT : 1));
     if (!ctx.rng.chance(chance)) {
+      activeDiscoveryAudit?.researchAttention.recordRoll(idea, false);
       telemetry.count('ponder_nothing');
       // Nothing came of it, and the player is told so. An hour of a character's
       // day disappearing without explanation is the exact complaint this
@@ -5761,6 +5797,7 @@ export class ActionSystem {
     }
     person.actionTimer--;
     idea.effort++;
+    activeDiscoveryAudit?.researchAttention.recordEffort(idea, 'discuss');
     if (person.actionTimer > 0) {
       this.interruptSocialWork(person, ctx, 'interrupted_discuss_',
         answersColdTech(idea.tech) ? 'cold' : undefined);
@@ -5788,6 +5825,7 @@ export class ActionSystem {
     this.settleOverWork(person, partner, ctx, DISCUSS_WARMTH, DISCUSS_RELIEF);
 
     if (!ctx.rng.chance(chance)) {
+      activeDiscoveryAudit?.researchAttention.recordRoll(idea, false);
       telemetry.count('discuss_nothing');
       this.stop(person, 'nothing_came_of_it', ctx, 'talked_');
       person.socialCooldownUntil = ctx.tick + SOCIAL_COOLDOWN;
@@ -5811,6 +5849,7 @@ export class ActionSystem {
     route: string
   ): void {
     const def = TECH[idea.tech];
+    activeDiscoveryAudit?.researchAttention.recordRoll(idea, true);
     telemetry.count('breakthrough_' + route);
     const refined = ctx.knowledge.advance(person, idea, amount, ctx.tick);
     if (refined) {

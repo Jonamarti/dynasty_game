@@ -46,10 +46,12 @@ import {
   MAX_IDEAS, sparkFires, type Idea, type Notice, type Spark,
 } from '../knowledge/Synthesis.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { activeWorkEvidenceAudit } from '../knowledge/WorkEvidenceAudit.ts';
 import { t } from '../../i18n/i18n.ts';
 import { GARMENT_WARMTH_PRIOR, techAppeal } from '../ai/Beliefs.ts';
 import { techWord } from '../knowledge/KnowledgeText.ts';
 import { settleIntoPractice, abandonStaleIdeas, tryConceive, testPrototypes, advanceResearch } from '../knowledge/ResearchLifecycle.ts';
+import { activeDiscoveryAudit } from '../knowledge/DiscoveryAudit.ts';
 
 // `CONCEPTION_BASE`, `TEST_CHANCE`, the number of trials a design needs and what
 // a failed one is worth all live in `Config.knowledge` now rather than here.
@@ -157,7 +159,16 @@ export class KnowledgeSystem {
       }
       settleIntoPractice(person, ctx);
       abandonStaleIdeas(person, ctx);
-      tryConceive(person, ctx, () => this.conceivable(person, this.notice(person, ctx)));
+      if (activeDiscoveryAudit) {
+        // Counterfactual availability is also useful when both idea slots
+        // are occupied. Notice and conceivable only read the present state.
+        const notice = this.notice(person, ctx);
+        const routes = this.conceivable(person, notice);
+        activeDiscoveryAudit.observeDay(person, notice, routes, ctx.tick);
+        tryConceive(person, ctx, () => routes);
+      } else {
+        tryConceive(person, ctx, () => this.conceivable(person, this.notice(person, ctx)));
+      }
       testPrototypes(person, ctx);
       this.tryObserve(person, ctx);
     }
@@ -298,12 +309,18 @@ export class KnowledgeSystem {
       if (demonstrated !== null) {
         const key = demonstrated;
         const lesson = other.beliefs.get(key);
+        let copied = false;
         if (lesson) {
           const own = person.beliefs.get(key);
           if (!own || own.confidence < lesson.confidence) {
             person.beliefs.learn(key, lesson.value, 0.1 * lesson.confidence, 'seen', ctx.tick);
             telemetry.count('belief_seen_' + key.replace(':', '_'));
+            copied = true;
           }
+        }
+        if (activeWorkEvidenceAudit && key.startsWith('yield:')) {
+          activeWorkEvidenceAudit.recordExposure({ observer: person.id, actor: other.id,
+            key, beliefSource: lesson?.source ?? null, copied });
         }
       }
       // A visibly worn layer in winter is public evidence that people use it
