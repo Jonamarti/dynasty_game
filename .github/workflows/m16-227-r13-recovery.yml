@@ -1,0 +1,63 @@
+name: M16 227 exact R13 and recovery event replay (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-227-r13-sleep-paired-20261216'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-227-r13-sleep-paired-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ['1','2','3']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '516c5084d59418c443ec95ebd2548f103a407a66'
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '891bab2afeebdf6524d459b5ccb1ff06a03a20ad'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Replay exact pins and observe actual recovery
+        shell: bash
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = '516c5084d59418c443ec95ebd2548f103a407a66'
+          test "$(git -C candidate rev-parse HEAD)" = '891bab2afeebdf6524d459b5ccb1ff06a03a20ad'
+          mkdir -p "$PWD/out"
+          OUT="$PWD/out"
+          for arm in control candidate; do
+            cp lab/tools/m16-227-r13-recovery.ts "$arm/tools/"
+            (
+              cd "$arm"
+              npm ci --legacy-peer-deps
+              npm run typecheck
+              for mode in clean observed; do
+                ./node_modules/.bin/vite-node tools/m16-227-r13-recovery.ts -- "$arm" "$mode" "$SEED" "$OUT/$arm-$mode.json"
+              done
+            )
+          done
+          node lab/tools/m16-227-r13-compare.mjs "$OUT" "$SEED"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r13-recovery-seed-${{ matrix.seed }}
+          path: out/
+          if-no-files-found: warn
