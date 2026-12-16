@@ -193,6 +193,10 @@ describe('M16 #227: sleep and rest share intake feasibility before commitment', 
 
   it('does not silently remove sleep when no relevant answer is allowed or when only dry food is available for thirst', () => {
     const empty = fixture({ hunger: 57, camp: true });
+    // Isolate the existing sleep offer from the separate urgent-food exploration
+    // policy (which otherwise removes sleep before the new feasibility filter).
+    empty.ctx.needs = { ...empty.ctx.needs, workLimits: { ...empty.ctx.needs.workLimits, hunger: 60 } };
+    expect(empty.brain.score(empty.person, empty.ctx).scores.some(r => r.id === 'sleep')).toBe(true);
     expect(empty.brain.think(empty.person, empty.ctx, new Set(['sleep', 'eat']))).toBe('sleep');
     const forbidden = fixture({ hunger: 57, pack: 'berries', camp: true });
     expect(forbidden.brain.think(forbidden.person, forbidden.ctx, new Set(['sleep']))).toBe('sleep');
