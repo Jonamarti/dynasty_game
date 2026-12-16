@@ -1,0 +1,55 @@
+name: M16 49 91 current-master shelter cohort ablation (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-49-91-shelter-cohorts-20261216'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/m16-49-91-shelter-cohorts-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [millers, culture, farmers]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '516c5084d59418c443ec95ebd2548f103a407a66'
+          path: game
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: game/.nvmrc
+      - name: Replay unchanged scenario in four arms
+        shell: bash
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -euo pipefail
+          test "$(git -C game rev-parse HEAD)" = '516c5084d59418c443ec95ebd2548f103a407a66'
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          cp lab/tools/m16-shelter-cohort.ts lab/tools/m16-shelter-cohort-overlay.mjs lab/tools/m16-shelter-cohort-compare.mjs game/tools/
+          cd game
+          npm ci
+          for arm in control entry intake both; do
+            node tools/m16-shelter-cohort-overlay.mjs "$arm"
+            npm run typecheck
+            for mode in clean observed; do
+              npx --no-install vite-node tools/m16-shelter-cohort.ts -- "$SCENARIO" "$arm" "$mode" "$GITHUB_WORKSPACE/results/$arm-$mode.json"
+            done
+          done
+          node tools/m16-shelter-cohort-compare.mjs "$GITHUB_WORKSPACE/results" "$SCENARIO"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shelter-cohort-${{ matrix.scenario }}
+          path: results/
+          if-no-files-found: warn
