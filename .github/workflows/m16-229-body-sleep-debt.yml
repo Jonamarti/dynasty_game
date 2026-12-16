@@ -24,4 +24,39 @@ jobs:
           set -euo pipefail
           test "$(git hash-object tools/m16-body-energy.mjs)" = '1bea88ab675a6889d3d9f3e172a01737b166c128'
           test "$(git hash-object tools/m16-body-energy.test.mjs)" = '8a94146c572ee5984752a86c2974b09c552b52d3'
-          node --experimental-strip-types --test tools/m16-body-energy.test.mjs tools/m16-sleep-debt.test.mjs tools/m16-hydration.test.mjs
+          node --experimental-strip-types --test tools/m16-body-energy.test.mjs tools/m16-sleep-debt.test.mjs tools/m16-hydration.test.mjs tools/m16-229-shadow-ledger.test.mjs
+  shadow:
+    if: github.ref == 'refs/heads/experiment/m16-229-body-sleep-debt-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ['1','2','3']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Exact master clean and temporary observed shadow
+        shell: bash
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code 516c5084d59418c443ec95ebd2548f103a407a66 -- src fixtures package.json package-lock.json
+          npm ci --legacy-peer-deps
+          mkdir -p out
+          ./node_modules/.bin/vite-node tools/m16-229-shadow-probe.mjs -- clean "$SEED" "$PWD/out/clean.json"
+          node tools/m16-229-shadow-overlay.mjs
+          npm run typecheck
+          ./node_modules/.bin/vite-node tools/m16-229-shadow-probe.mjs -- observed "$SEED" "$PWD/out/observed.json"
+          node tools/m16-229-shadow-compare.mjs "$PWD/out" "$SEED"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: physiology-shadow-${{ matrix.seed }}
+          path: out/
+          if-no-files-found: warn
