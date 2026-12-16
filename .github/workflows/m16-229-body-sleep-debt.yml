@@ -1,0 +1,27 @@
+name: M16 229 isolated energy and sleep ledgers (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-229-body-sleep-debt-20261216'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ledger:
+    if: github.ref == 'refs/heads/experiment/m16-229-body-sleep-debt-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Confirm exact prior energy ledger and run isolated capability tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tools/m16-body-energy.mjs)" = '1bea88ab675a6889d3d9f3e172a01737b166c128'
+          test "$(git hash-object tools/m16-body-energy.test.mjs)" = '8a94146c572ee5984752a86c2974b09c552b52d3'
+          node --experimental-strip-types --test tools/m16-body-energy.test.mjs tools/m16-sleep-debt.test.mjs
