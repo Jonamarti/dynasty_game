@@ -42,6 +42,13 @@ const physical=(p:Person)=>({id:p.id,alive:p.alive,band:p.bandId,x:p.x,y:p.y,act
  mother:p.motherId,father:p.fatherId,children:[...p.childIds],cause:p.causeOfDeath});
 const decisions:{tick:number;actor:number;allowed:string[]|null;chosen:string|null;before:ReturnType<typeof physical>;
  after:ReturnType<typeof physical>;dependentHunger:number;scores:unknown;preChoiceRng:unknown;postChoiceRng:unknown;childHunger:{id:number;hunger:number;alive:boolean}[]}[]=[];
+// Observation only: join exact sleep wake-ups to the same-tick real scorer.
+const lastDecision=new Map<number,(typeof decisions)[number]>();
+const sleepWakeCounts:Record<string,number>={};
+const sleepJoinCounts:Record<string,number>={};
+const sleepWakeExamples:unknown[]=[];
+const sleepWakeWindows:unknown[]=[];
+function countSleep(row:Record<string,number>,key:string){row[key]=(row[key]??0)+1;}
 const transfers:{tick:number;actor:number;action:string;target:ReturnType<typeof target>;
  before:ReturnType<typeof physical>;after:ReturnType<typeof physical>;
  stockBefore:ReturnType<Person['inventory']['entries']>|null;
@@ -64,6 +71,32 @@ function sample(){
 }
 if(mode==='observed'){
  stopInternal.stop=function(p,reason,ctx,prefix){
+  if(p.action==='sleep'&&prefix==='woke_'){
+   const before=physical(p),decision=lastDecision.get(p.id);
+   originalStop.call(this,p,reason,ctx,prefix);
+   const after=physical(p);
+   countSleep(sleepWakeCounts,reason);
+   if(decision?.tick===ctx.tick&&decision.chosen==='sleep'&&decision.allowed===null&&
+      decision.before.order===null&&(reason==='hungry'||reason==='thirsty')){
+    countSleep(sleepJoinCounts,'sameTickIntakeStop');
+    const scores=(decision.scores??[]) as {id:string;score:number}[];
+    const pertinent=scores.filter(row=>row.score>0&&(reason==='thirsty'
+      ?row.id==='drink':['eat','forage','pick'].includes(row.id)));
+    const stationary=before.x===after.x&&before.y===after.y&&after.action==='idle'&&
+      after.needs.fatigue===before.needs.fatigue;
+    if(stationary)countSleep(sleepJoinCounts,'stationaryNoRecovery');
+    if(stationary&&pertinent.length>0){
+     countSleep(sleepJoinCounts,'stationaryWithPertinentOffer');
+     countSleep(sleepJoinCounts,'stationaryWithPertinentOffer_'+reason);
+     const witness={tick:ctx.tick,actor:p.id,reason,before,after,pertinent,
+      scores,preChoiceRng:decision.preChoiceRng,postChoiceRng:decision.postChoiceRng};
+     if(sleepWakeExamples.length<64)sleepWakeExamples.push(witness);
+     if((arm==='control'&&p.id===11&&ctx.tick>=6427&&ctx.tick<=6534)||
+        (arm==='rest'&&p.id===7&&ctx.tick>=10478&&ctx.tick<=10642))sleepWakeWindows.push(witness);
+    }
+   }
+   return;
+  }
   if(p.action!=='rest')return originalStop.call(this,p,reason,ctx,prefix);
   const before=physical(p);
   originalStop.call(this,p,reason,ctx,prefix);
@@ -91,6 +124,7 @@ if(mode==='observed'){
    dependentHunger,childHunger:children,preChoiceRng,postChoiceRng:structuredClone(ctx.choiceRng.getState()),
    scores:chosen==='take'||chosen==='rest'||dependentHunger>=30||before.needs.hunger>50||before.needs.thirst>45
     ?structuredClone(lastScores.get(p.id)??[]):null});
+  lastDecision.set(p.id,decisions[decisions.length-1]!);
   return chosen;
  };
  actionSystem.execute=function(p:Person,ctx:ActionContext){
@@ -118,8 +152,15 @@ try{
  const final=canonical(),alive=sim.livingPeople().length;
  const result={arm,mode,runtime:process.version,recipe,initial,final,initialPopulation,alive,
   fixtureEligible:alive>=recipe.minAlive,daily,decisions,transfers,deathLog,births,restStopCounts,restStops,
+  sleepWakeCounts,sleepJoinCounts,sleepWakeExamples,sleepWakeWindows,
   telemetry:telemetry.snapshot(),telemetryMax:telemetry.maxSnapshot()};
  writeFileSync(output,JSON.stringify(result)+'\n');
+ if(mode==='observed'){
+  console.log(JSON.stringify({arm,sleepWakeCounts,sleepJoinCounts,windowCount:sleepWakeWindows.length,
+   firstWindow:sleepWakeWindows[0]??null,lastWindow:sleepWakeWindows.at(-1)??null}));
+  for(const reason of ['hungry','thirsty'])
+   assert.equal(sleepWakeCounts[reason]??0,result.telemetry['woke_'+reason]??0,'sleep wake observation coverage '+reason);
+ }
  console.log(JSON.stringify({arm,mode,initial,final,initialPopulation,alive,
   fixtureEligible:result.fixtureEligible,decisions:decisions.length,transfers:transfers.length,
   deaths:deathLog.length,births:births.length,recipe}));
