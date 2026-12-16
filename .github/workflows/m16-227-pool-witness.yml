@@ -1,0 +1,47 @@
+name: M16 227 exact decision pool witness (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-227-choice-pool-20261216'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  witness:
+    if: github.ref == 'refs/heads/experiment/m16-227-choice-pool-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '891bab2afeebdf6524d459b5ccb1ff06a03a20ad'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Trace exact seed 2 divergence before and after temporary instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = '891bab2afeebdf6524d459b5ccb1ff06a03a20ad'
+          mkdir -p "$PWD/out"
+          OUT="$PWD/out"
+          cp lab/tools/m16-227-pool-*.mjs candidate/tools/
+          cd candidate
+          npm ci --legacy-peer-deps
+          ./node_modules/.bin/vite-node tools/m16-227-pool-probe.mjs -- clean "$OUT/clean.json"
+          node tools/m16-227-pool-overlay.mjs
+          npm run typecheck
+          ./node_modules/.bin/vite-node tools/m16-227-pool-probe.mjs -- observed "$OUT/observed.json"
+          node tools/m16-227-pool-compare.mjs "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seed2-choice-pool
+          path: out/
+          if-no-files-found: warn
