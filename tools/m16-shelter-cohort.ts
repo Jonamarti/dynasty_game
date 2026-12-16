@@ -1,7 +1,8 @@
 /** Observation-only cohort comparison on the exact current master and candidate
  * source blobs. No scenario, seed, duration, gate or game policy changes. */
 import assert from 'node:assert/strict';
-import {writeFileSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+import {dirname,join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {Simulation} from '../src/sim/core/Simulation.ts';
 import {Brain} from '../src/sim/ai/Brain.ts';
@@ -83,7 +84,9 @@ if(mode==='observed'){
   choices.push([ctx.time.tick,p.id,chosen,p.targetBuildingId,p.targetNodeId,p.targetPersonId,
    p.targetItemId,p.targetX,p.targetY,previous,h,t,c,x,y,preRng,p.targetAnimalId]);
   if(chosen==='tame'&&p.targetAnimalId!==null){
-   const animal=ctx.animalsById.get(p.targetAnimalId);
+   // BrainContext has a spatial hash, not the executor's animal lookup.
+   // The observer can read the exact active simulation without changing its scorer.
+   const animal=active?.animalsById.get(p.targetAnimalId);
    if(animal)seenTame(animal,ctx.time.tick).choices++;
    else inc('tameChoiceMissingTarget');
   }
@@ -189,13 +192,37 @@ try{
  }));
  const demographics=Object.fromEntries(Object.entries(raw.telemetry).filter(([key])=>
   key.startsWith('death_')||key.startsWith('conception')||['birth','marriage','animal_fed','animal_tamed'].includes(key)));
+ // Compare the first differing *recorded* shelter execution, not a proof
+ // that it is the first divergent state anywhere in the simulation. The
+ // first 12 fields contain the observed inputs, the rest its outcome.
+ let firstShelterDifference:unknown=null;
+ const controlPath=join(dirname(out),'control-observed.json');
+ if(mode==='observed'&&arm!=='control'&&existsSync(controlPath)){
+  const control=JSON.parse(readFileSync(controlPath,'utf8')) as {initial:string;shelterTrace:unknown[][]};
+  assert.equal(control.initial,initial,'shelter trace common initial state');
+  const left=control.shelterTrace,right=shelterTrace;
+  let i=0;
+  while(i<left.length&&i<right.length&&JSON.stringify(left[i])===JSON.stringify(right[i]))i++;
+  if(i<left.length||i<right.length){
+   const before=left[i]??null,after=right[i]??null;
+   firstShelterDifference={index:i,control:before,candidate:after,
+    recordedInputsEqual:before!==null&&after!==null&&
+      JSON.stringify(before.slice(0,12))===JSON.stringify(after.slice(0,12))};
+  }
+ }
+ const result={name,arm,mode,initial,final,focus:finalSim.headlessFocusBand,report,counts,choices,samples,
+  shelterTrace,firstShelterDifference,deathTrace,tameMeals,tameStops,tameAnimals,demographics};
+ writeFileSync(out,JSON.stringify(result)+'\n');
+ // Keep the diagnostic artifact even if a coverage assertion fails.
  if(mode==='observed'){
+  console.log(JSON.stringify({name,arm,diagnostics:{demographics,deathCalls:deathTrace.length,
+   firstDeaths:deathTrace.slice(0,5),firstShelterDifference,tameStops,tameTargets:tameAnimals.length,
+   tameTargetsWithMeals:tameAnimals.filter(row=>row.maxMeals>0).map(row=>({id:row.id,species:row.species,
+    maxMeals:row.maxMeals,lastNeeded:row.lastNeeded,owner:row.owner,alive:row.alive,present:row.present})),
+   observedAnimalMeals:counts.observedAnimalMeals??0,observedAnimalTamed:counts.observedAnimalTamed??0}}));
   assert.equal(counts.observedAnimalMeals??0,raw.telemetry.animal_fed??0,'actual meal observation coverage');
   assert.equal(counts.observedAnimalTamed??0,raw.telemetry.animal_tamed??0,'actual taming observation coverage');
  }
- const result={name,arm,mode,initial,final,focus:finalSim.headlessFocusBand,report,counts,choices,samples,
-  shelterTrace,deathTrace,tameMeals,tameStops,tameAnimals,demographics};
- writeFileSync(out,JSON.stringify(result)+'\n');
  console.log(JSON.stringify({name,arm,mode,initial,final,focus:result.focus,steps:raw.stepsSimulated,
   alive:raw.samples.at(-1)?.population,meanCold:raw.samples.at(-1)?.avgCold,
   meanThirst:raw.samples.at(-1)?.avgThirst,counts,choices:choices.length}));
