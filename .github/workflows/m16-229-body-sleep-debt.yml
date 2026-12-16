@@ -24,4 +24,4 @@ jobs:
           set -euo pipefail
           test "$(git hash-object tools/m16-body-energy.mjs)" = '1bea88ab675a6889d3d9f3e172a01737b166c128'
           test "$(git hash-object tools/m16-body-energy.test.mjs)" = '8a94146c572ee5984752a86c2974b09c552b52d3'
-          node --experimental-strip-types --test tools/m16-body-energy.test.mjs tools/m16-sleep-debt.test.mjs
+          node --experimental-strip-types --test tools/m16-body-energy.test.mjs tools/m16-sleep-debt.test.mjs tools/m16-hydration.test.mjs
