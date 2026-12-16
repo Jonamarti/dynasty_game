@@ -10,7 +10,9 @@ import {coversShelter} from '../src/sim/ai/Occupancy.ts';
 import {toCheckpointRecord} from '../src/sim/persistence/CheckpointRecords.ts';
 import {SCENARIOS,runScenario,markMatrixRun} from './simcheck.ts';
 import {stableJson} from './checkpoint-fingerprint.ts';
-import type {Person} from '../src/sim/entities/Person.ts';
+import {Person} from '../src/sim/entities/Person.ts';
+import type {Animal} from '../src/sim/entities/Animal.ts';
+import {techPower} from '../src/sim/knowledge/Tech.ts';
 import type {Building} from '../src/sim/entities/Building.ts';
 
 const [name,arm,mode,out]=process.argv.slice(2).filter(s=>s!=='--');
@@ -26,6 +28,19 @@ const inc=(key:string,n=1)=>{counts[key]=(counts[key]??0)+n;};
 const window=240; // diagnostic follow-up only, not a game threshold
 const choices:unknown[][]=[];
 const samples:unknown[]=[];
+// Additional observation-only traces: distinguish population outcomes, actual
+// tame opportunities per animal, and the first physical divergence from the
+// first later scorer divergence. No game state is written by these observers.
+const shelterTrace:unknown[][]=[];
+const deathTrace:unknown[]=[];
+const tameMeals:unknown[]=[];
+const tameStops:Record<string,number>={};
+const tameTargets=new Map<number,{animal:Animal;choices:number;executions:number;firstTick:number;lastTick:number;maxMeals:number;lastNeeded:number|null;stops:Record<string,number>}>();
+function seenTame(a:Animal,tick:number){
+ let row=tameTargets.get(a.id);
+ if(!row){row={animal:a,choices:0,executions:0,firstTick:tick,lastTick:tick,maxMeals:a.meals,lastNeeded:null,stops:{}};tameTargets.set(a.id,row);}
+ row.lastTick=tick;row.maxMeals=Math.max(row.maxMeals,a.meals);return row;
+}
 const lastExit=new Map<number,number>();
 const follow=new Map<number,{tick:number;cold:number}>();
 const intakeBreak=(p:Person)=>p.needs.thirst>45||p.needs.hunger>55;
@@ -34,7 +49,7 @@ const anyCover=(buildings:Iterable<Building>,p:Person)=>{
  for(const b of buildings)if(actualCover(b,p))return true;
  return false;
 };
-const step=Simulation.prototype.step,think=Brain.prototype.think,execute=ActionSystem.prototype.execute;
+const step=Simulation.prototype.step,think=Brain.prototype.think,execute=ActionSystem.prototype.execute,die=Person.prototype.die;
 Simulation.prototype.step=function(){
  if(active===null){active=this;assert.equal(this.time.tick,0);initial=fingerprint(this);}
  assert(active===this,'single scenario owner');
@@ -54,12 +69,24 @@ Simulation.prototype.step=function(){
  }
 };
 if(mode==='observed'){
+ Person.prototype.die=function(cause){
+  const wasAlive=this.alive;
+  const snapshot={tick:active?.time.tick??null,actor:this.id,band:this.bandId,age:this.age,
+   action:this.action,x:this.x,y:this.y,health:this.health,needs:{...this.needs}};
+  die.call(this,cause);
+  if(wasAlive&&!this.alive)deathTrace.push({...snapshot,cause:this.causeOfDeath});
+ };
  Brain.prototype.think=function(p,ctx,allowed){
   const previous=p.action,h=p.needs.hunger,t=p.needs.thirst,c=p.needs.cold;
   const x=p.x,y=p.y,preRng=structuredClone(ctx.choiceRng.getState());
   const chosen=think.call(this,p,ctx,allowed);
   choices.push([ctx.time.tick,p.id,chosen,p.targetBuildingId,p.targetNodeId,p.targetPersonId,
-   p.targetItemId,p.targetX,p.targetY,previous,h,t,c,x,y,preRng]);
+   p.targetItemId,p.targetX,p.targetY,previous,h,t,c,x,y,preRng,p.targetAnimalId]);
+  if(chosen==='tame'&&p.targetAnimalId!==null){
+   const animal=ctx.animalsById.get(p.targetAnimalId);
+   if(animal)seenTame(animal,ctx.time.tick).choices++;
+   else inc('tameChoiceMissingTarget');
+  }
   return chosen;
  };
  ActionSystem.prototype.execute=function(p,ctx){
@@ -69,6 +96,7 @@ if(mode==='observed'){
   if(action==='shelter'){
    const roof=target===null?undefined:ctx.buildingsById.get(target);
    const coveredBefore=!!roof&&actualCover(roof,p);
+   const before=[ctx.tick,p.id,target,x,y,p.targetX,p.targetY,h,t,c,p.needs.fatigue,coveredBefore];
    const stops:string[]=[];
    const onStopped=ctx.onStopped;
    ctx.onStopped=(person,verb,reason)=>{
@@ -77,6 +105,7 @@ if(mode==='observed'){
    };
    try{execute.call(this,p,ctx);}finally{ctx.onStopped=onStopped;}
    const moved=p.x!==x||p.y!==y,coveredAfter=!!roof&&actualCover(roof,p);
+   shelterTrace.push([...before,p.action,p.x,p.y,p.targetX,p.targetY,p.needs.fatigue,coveredAfter,stops]);
    inc('shelterExecutions');
    inc(coveredBefore?'coveredBefore':'uncoveredBefore');
    if(coveredAfter)inc('coveredAfter');
@@ -95,7 +124,34 @@ if(mode==='observed'){
    }
    return;
   }
-  execute.call(this,p,ctx);
+  if(action==='tame'){
+   const animal=p.targetAnimalId===null?undefined:ctx.animalsById.get(p.targetAnimalId);
+   const row=animal?seenTame(animal,ctx.tick):undefined;
+   const beforeMeals=animal?.meals??0,beforeOwner=animal?.tamedBy??null;
+   const power=techPower(p,'taming');
+   const needed=animal&&power>0?Math.max(1,Math.round((4+animal.temperament*6)/power)):null;
+   const distance=animal?p.distanceTo(animal):null;
+   const stops:string[]=[];
+   const onStopped=ctx.onStopped;
+   ctx.onStopped=(person,verb,reason)=>{
+    if(person===p&&verb==='tame')stops.push(reason);
+    onStopped(person,verb,reason);
+   };
+   try{execute.call(this,p,ctx);}finally{ctx.onStopped=onStopped;}
+   inc('tameExecutions');
+   if(row&&animal){row.executions++;row.maxMeals=Math.max(row.maxMeals,animal.meals);row.lastNeeded=needed;}
+   for(const reason of stops){
+    tameStops[reason]=(tameStops[reason]??0)+1;
+    if(row)row.stops[reason]=(row.stops[reason]??0)+1;
+   }
+   if(animal&&animal.meals>beforeMeals){
+    inc('observedAnimalMeals',animal.meals-beforeMeals);
+    tameMeals.push({tick:ctx.tick,actor:p.id,animal:animal.id,species:animal.species,
+     before:beforeMeals,after:animal.meals,needed,power,temperament:animal.temperament,
+     owner:animal.tamedBy,distance,hunger:h,thirst:t,cold:c});
+   }
+   if(animal&&beforeOwner===null&&animal.tamedBy!==null)inc('observedAnimalTamed');
+  }else execute.call(this,p,ctx);
   if(p.needs.thirst<t){
    inc('thirstReliefTicks');
    if(action==='drink')inc('actualDrinkReliefTicks');
@@ -126,9 +182,21 @@ try{
  const {wallClockMs,stepsPerSecond,...rest}=raw;
  const report={...rest,checks:raw.checks.map(c=>c.id==='perf-budget'?{...c,detail:'wall clock omitted'}:c)};
  counts.followCensored=follow.size;
- const result={name,arm,mode,initial,final,focus:finalSim.headlessFocusBand,report,counts,choices,samples};
+ const tameAnimals=Array.from(tameTargets.values(),({animal,...row})=>({
+  ...row,id:animal.id,species:animal.species,temperament:animal.temperament,
+  finalMeals:animal.meals,owner:animal.tamedBy,alive:animal.alive,
+  present:finalSim.animalsById.has(animal.id)
+ }));
+ const demographics=Object.fromEntries(Object.entries(raw.telemetry).filter(([key])=>
+  key.startsWith('death_')||key.startsWith('conception')||['birth','marriage','animal_fed','animal_tamed'].includes(key)));
+ if(mode==='observed'){
+  assert.equal(counts.observedAnimalMeals??0,raw.telemetry.animal_fed??0,'actual meal observation coverage');
+  assert.equal(counts.observedAnimalTamed??0,raw.telemetry.animal_tamed??0,'actual taming observation coverage');
+ }
+ const result={name,arm,mode,initial,final,focus:finalSim.headlessFocusBand,report,counts,choices,samples,
+  shelterTrace,deathTrace,tameMeals,tameStops,tameAnimals,demographics};
  writeFileSync(out,JSON.stringify(result)+'\n');
  console.log(JSON.stringify({name,arm,mode,initial,final,focus:result.focus,steps:raw.stepsSimulated,
   alive:raw.samples.at(-1)?.population,meanCold:raw.samples.at(-1)?.avgCold,
   meanThirst:raw.samples.at(-1)?.avgThirst,counts,choices:choices.length}));
-}finally{Simulation.prototype.step=step;Brain.prototype.think=think;ActionSystem.prototype.execute=execute;}
+}finally{Simulation.prototype.step=step;Brain.prototype.think=think;ActionSystem.prototype.execute=execute;Person.prototype.die=die;}
