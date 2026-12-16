@@ -67,7 +67,7 @@ import {
   RECIPES, hasIngredients, recipeFor, recipeUsing, preservingInputFor, nutritionPerUnit, recipeTechPower,
 } from '../entities/Recipe.ts';
 import { INSCRIPTIONS, type Inscription } from '../entities/Inscription.ts';
-import { pressedByNeed, EARSHOT } from '../systems/ActionSystem.ts';
+import { pressedByNeed, EARSHOT, restIntakeWakeReason } from '../systems/ActionSystem.ts';
 import type { NeedsConfig } from '../core/Config.ts';
 import { DEFAULT_CONFIG } from '../core/Config.ts';
 import { actionEnabled, moduleEnabled, type ModuleId } from '../core/SimulationModules.ts';
@@ -911,18 +911,34 @@ export class Brain {
     //
     // The filter allocates, so it only runs when there is one: an unrestricted
     // think is by far the common case and walks the original array.
-    const pool = allowed ? scores.filter(s => allowed.has(s.id)) : scores;
+    const allowedPool = allowed ? scores.filter(s => allowed.has(s.id)) : scores;
+    // #180/#227: rest and sleep share wakeReason. Do not select either
+    // action when its immediate intake interruption is already true and a
+    // pertinent scored self-intake target survives the allowed-action filter.
+    // Keep care, danger, and all other scores and commitment logic intact.
+    // An offer is not a guarantee of successful execution: the ordinary
+    // executor still rechecks availability, access, and interruption.
+    const intakeWake = !person.isPlayer && !person.isChild && person.order === null
+      ? restIntakeWakeReason(person) : null;
+    const hasIntakeAnswer = intakeWake !== null && allowedPool.some(row => row.score > 0 &&
+      (intakeWake === 'thirsty'
+        ? (row.id === 'drink' || row.id === 'eat') &&
+          actionAnswersDrive('thirst', row.id, found, ctx, person)
+        : (row.id === 'eat' || row.id === 'forage' || row.id === 'pick' || row.id === 'pickup') &&
+          actionAnswersDrive('hunger', row.id, found, ctx, person)));
+    const pool = hasIntakeAnswer && allowedPool.some(row => row.id === 'rest' || row.id === 'sleep')
+      ? allowedPool.filter(row => row.id !== 'rest' && row.id !== 'sleep') : allowedPool;
     const entryPressure = ctx.commitmentEntryPressure ?? DEFAULT_CONFIG.ai.commitmentEntryPressure;
     const tieMargin = ctx.commitmentTieMargin ?? DEFAULT_CONFIG.ai.commitmentTieMargin;
     const pressures = lastDrives.get(person.id);
     let decisionPool = pool;
     const observeDecision = (action: string | null) => {
       if (telemetry.isEnabled()) {
-        observeFoodDecision(person, found, scores, pool, decisionPool, action,
+        observeFoodDecision(person, found, scores, allowedPool, decisionPool, action,
           ctx.world.waterKind !== undefined, allowed !== undefined);
       }
       if (attention && selection) {
-        attention.observeDecision(person, selection, scores, pool, decisionPool, action);
+        attention.observeDecision(person, selection, scores, allowedPool, decisionPool, action);
         // Observe actual choices only, before setup changes targets. A matching
         // material errand is an incidental match, not inferred research intent.
         activeDiscoveryAudit?.researchSupply.observeDecision(person, () => localSupplyProbe(
