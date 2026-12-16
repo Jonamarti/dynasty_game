@@ -10,7 +10,8 @@ function validate(state,p){
  valid(state.water,'water');valid(state.thirst,'thirst');
  if(state.water>p.capacity||state.thirst>100)throw new RangeError('invalid hydration state');
 }
-export function createHydration({water=100,thirst=0}={},p=POLICY){
+export function createHydration(initial={},p=POLICY){
+ const {water=p.capacity,thirst=0}=initial;
  const s={water,thirst};validate(s,p);return s;
 }
 /** Loss and perception rates are inputs: future adapter must derive actual

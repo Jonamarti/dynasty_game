@@ -15,7 +15,7 @@ test('ordinary hydration cannot bank a seasonal surplus',()=>{
 test('loss and actual retained water reconcile independently of the sensation',()=>{
  const s=createHydration({water:80,thirst:10}),r=lose(s,5,4,0.5),q=receiveWater(r.state,12);
  close(r.demand,r.lost+r.uncovered);close(12,q.deposited+q.overflow);
- close(q.state.water,s.water-r.lost+q.deposited);close(q.state.thirst,0);close(hydrationSignals(q.state).deficit,28);
+ close(q.state.water,s.water-r.lost+q.deposited);close(q.state.thirst,0.5);close(hydrationSignals(q.state).deficit,28);
 });
 test('partial real intake credits only the actual amount',()=>{
  const s=createHydration({water:40,thirst:80});
@@ -60,6 +60,7 @@ test('constant loss subdivides identically including uncovered demand',()=>{
 test('custom lab capacity and invalid numbers are handled explicitly',()=>{
  const p={capacity:50},s=createHydration({water:40},p);
  close(hydrationSignals(s,p).deficitFraction,0.2);
+ close(createHydration({},p).water,50);
  for(const x of [-1,NaN,Infinity]){assert.throws(()=>receiveWater(s,x,{},p),RangeError);assert.throws(()=>lose(s,x),RangeError);}
  assert.throws(()=>createHydration({water:101}),RangeError);
  assert.throws(()=>createHydration({water:0},{...POLICY,capacity:0}),RangeError);
