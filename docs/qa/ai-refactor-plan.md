@@ -193,3 +193,38 @@ Cuarta pasada A10/B11/B12; ninguna implementación autorizada. Mantener la separ
 - S1 continúa con instituciones, autoridad, comercio, justicia, defensa y conflicto; después efectos transitivos y reconciliación de catálogo/orden/ejecutor, campos/IDs de persistencia y fronteras compact. Presentar las decisiones y alternativas antes de S2/S3. Sin nuevos tests, partidas, baseline, gates o cambios de comportamiento.
 
 Estado: corte fijo 516c5084d59418c443ec95ebd2548f103a407a66. Cuarta pasada solo documental; no se afirma cobertura exhaustiva de todas las techs ni interacciones, ni CI verde.
+
+## 9. Instituciones y conflicto: contratos de decisión y resultado
+
+A11/B13/B14 sobre el corte fijo. Mantener emergencias y reglas sociales authored; no imponer gobierno omnisciente ni sustituir todos los sistemas colectivos por un nuevo planificador. La política del propietario sobre asamblea/rivalidad sigue pendiente de sus fases propias.
+
+| Contrato a aprobar | Alternativas y riesgo |
+|---|---|
+| Orden y voluntad | Resultado explícito refused/socially_accepted/installed/progressed/completed; preservar draw y rechazo social. Separar consentimiento remoto de despacho. Una validación previa puede cambiar draws si se mueve antes de command; no refactor neutro por defecto. AI-71/72/75. |
+| Snapshot colectivo | Roster estable para una deliberación vs vista actual en ejecución; validar actor miembro al asignar tarea. No iterar colecciones mutadas indiscriminadamente: afecta orden determinista y gobierno. AI-73/90. |
+| Obligación fiscal | Registrar cuota/acreedor/bienes, attempt day, delivery/partial/refusal y crédito; opciones de cancelar/restante/renegociar. ¿Saldo persistente real o ciclo de demanda abstracto? No aumentar extracción para compensar demora. AI-76/77/87. |
+| Interacción/propiedad | Permiso actual de fuente/venue, decisión bilateral, bienes admitidos, cantidad entregada, conservación y gasto útil; distinguir beneficios del anfitrión/invitados y rescate institucional. AI-78/79/89 y AI-35/41/44/55. |
+| Expediente | Case id/causa/fecha y participantes al elegir; separar acusado, agravio, deuda, testimonio, jurisdicción y decisión. Política de pena tras reparación y nuevas noticias; no reabrir por timer ni perder caso por fallo técnico. AI-80..85. |
+| Tratados/defensa | Distinguir incursión por necesidad de ataque, intento de propiedad de daño/retirada, conocimiento del hecho de política colectiva y causalidad de paz rota. Mantener #21 y fases5/7 independientes. AI-74/86/90/91. |
+| Captura/transición | Modelo de estados físicos y afiliación con invariantes de rope/hold, cautividad, serfOf, household y escape. Revuelta puede ser colectiva, pero decidir cómo se llega a liberación física. AI-88/89. |
+
+### 9.1. Verificación focal posterior (sin ejecución actual)
+
+| Hallazgos | Escena y controles mínimos |
+|---|---|
+| AI-71/72/73 | Orden social aceptada pero target inválido; consentimiento remoto sin instalación; cautivo, persona agotada o atada y persona libre; exilio/adopción en mismo bloque diario seguido de levy/raid/strength. Asertar orden, roster y hechos, no solo etiqueta obeyed. |
+| AI-74/75 | Paz con standing negativo y recurso necesario recordado, comparación war/peace/tributary; dispatch remoto que rechaza tras consentimiento, con aceptación y sin miembros que se sumen. Asertar ticket/marker/orden/telemetry de manera separada. No cambiar conducta local del jefe que marcha solo sin decisión expresa. |
+| AI-76/77 (P0 propuesto para ciclo de obligación) | Cuota calculada3, no bearer, rechazo social, fuente 1 disponible y entrega parcial, pack lleno, destino lleno o cambiado de dueño; registrar reloj/ledger/crédito, origen, inventario, entrega y resto. Contrastar módulo off, ruta manual y tributo revocado durante trayecto. Solo tras política aprobada. |
+| AI-78/79 | Anfitrión con venue cambiado y huéspedes de varias bandas, menor, invitado que se marcha; trade con excedente perdido, inventario lleno, moneda de valor vs nutrición. Conservar consumo real y derecho de hospitalidad decidido. |
+| AI-80/81/82/83 | Agravio viejo leve y reciente grave, demanda que cambia, caso_gone tras transporte, reparación mientras veredicto espera, chief que pierde cargo. Asertar case identity, lodged/queue/debt y outcome; consulta repetida no mutante tras diseño de mantenimiento. |
+| AI-84/85 | Una noticia repetida por varios y dos testimonios independientes, sospecha antigua y pista nueva, orden que llega tarde. Conservar incertidumbre y no usar autor real como conocimiento del investigador. |
+| AI-86 (P0 propuesto) | Pacto, propiedad ajena, llegada sin testigos, almacén vacío vs retirada real y dueño testigo; sabotage interrumpido antes del daño; warn en respuesta a caught. Separar intento, hecho, quién lo supo, stance y standing. Aprobar primero qué rompe el tratado. |
+| AI-87/88/89 | Tres bandas, segundo sometimiento y ciclo; revolt con captive bound y con libres, rescate con receptor remoto/no autorizado y receptor válido; conservar bienes, rope, afiliación y cargo sin otorgar liberación gratis. |
+| AI-90/91 | Deed antes de matrimonio/captura/cambio de banda, noticia posterior; ataque con amenaza terminada durante windup, orden manual y defensa inminente. Distinguir reacción legítima de continuación a objetivo inválido; preservar #21 y no calibrar daño. |
+
+### 9.2. Coordinación y siguiente corte
+
+- #170: capturar autoridad/coste/rng de compliance e id de orden, target de expediente, plan/ticket de expedición, cuota y transacción, fuente de evidencia, relación/stance antes/después, estado de hold/bound/escape y motivo de fin. No invocar pendingVerdictFor o score como simple inspección si mutan. Separar consulta de mantenimiento, no inventar segundo motor de política.
+- AI-76/86 P0 propuestos por integridad de obligación/tratado, con D explícita; AI-71..91 no prueban mortalidad, efecto demográfico, ni necesidad de reescribir todo el juego. #21 (#2.14) sigue con R0 para agresor animal. Fases5.4/5.7/7.1/7.3 todo; preservar defaults y separarlas de fallos actuales.
+- S1 siguiente: reconciliar ActionCatalog/Autonomy/Brain/ActionSystem/Simulation.order/superficies manuales y módulos; contabilizar ids y variantes revisados vs no revisados. Inventario de persistencia/checkpoint, root authority, detailed/compact, transferencia de personas y tickets, cadencia de ledgers y consultas con efecto lateral. Consolidar hallazgos transversales y decisiones R0, después presentar plan comparativo final. No programar ni crear experimentos durante #231.
+- Estado: quinta pasada solo documentación, master fijo 516c5084d59418c443ec95ebd2548f103a407a66. No se ejecutó CI, no se afirma cobertura exhaustiva ni verificación funcional.
