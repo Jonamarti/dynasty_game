@@ -155,3 +155,41 @@ Tercera pasada (A9/B9/B10) sobre el mismo master. No autorizado a programar, pro
 - Tras discutir con propietario, los pilotos requerirán criterio mechanism-first, controles positivos/negativos, trazas de rechazo y comparación de gates existentes. No dar por resuelto un fallo heredado ni atribuir mortalidad a estas contradicciones sin evidencia.
 
 Estado: solo documentación de #231 en rama independiente. Master sigue 516c5084d59418c443ec95ebd2548f103a407a66; se conserva el historial de las dos pasadas anteriores. La cobertura económica es sustancial pero no exhaustiva (variantes de recetas/edificios, finos de UI/transport, persistencia y compact pendientes). No hay nuevas partidas ni resultados de CI.
+
+## 8. Conocimiento y sociedad: contratos a discutir y verificaciones futuras
+
+Cuarta pasada A10/B11/B12; ninguna implementación autorizada. Mantener la separación entre hechos, memoria, creencias, saber práctico y efectos sociales. La propuesta no exige NPC omniscientes, tampoco NPC incapaces de inferir: conserva las heurísticas deliberadas y permite identificar su procedencia y coste.
+
+| Contrato | Alternativas a discutir |
+|---|---|
+| Percepción | Una descripción común de estímulo (visual, auditivo, experiencia, rumor, inferencia, exposición próxima), radio/cadencia y fecha por observador; o adaptadores por tipo de estímulo con tests de coherencia. No aplicar el radio visual a una señal auditiva sin decisión. AI-50/51/52/53. |
+| Aprendizaje | Señales separadas de intento, fallo, trabajo real parcial y fin útil; tries y lately eligen la evidencia pertinente. Mantener sparks de dificultad/fracaso donde proceda, no exigir siempre éxito para aprender. AI-63/68/69. |
+| Identidad de investigación | Candidato conserva tech/idea, partner y coste restante; revalidar si desaparece. Seleccionar factibilidad entre ideas sin penalizar siempre la primera ni sustituir meta nombrada. #150/#153 ya ofrecen candidatas; contrastarlas después de revisión, no programar duplicados. |
+| Interacción | Diferenciar acercamiento, voluntad/capacidad de ambos, contacto efectivo, actividad concurrente, fin y beneficio unilateral/bilateral. No congelar todo receptor ni dar por aceptada toda interacción. AI-54/55/70. |
+| Memoria/evento | Separar id de hecho, fecha de hecho/adquisición/contacto, confianza, magnitud, retención y aplicación de consecuencias. Opciones: resultado de admisión con dedup acotado, memoria de eventos aplicados por política o regla explícita de reaprendizaje; medir coste/guardado/compact. AI-56..60. |
+| Cultura | Distinguir instrucción/recordatorio y alcance local/global; preservar canales de enseñanza, conversación, observación y refinamiento con evidencia diferenciada. No cambiar árbol completo por un defecto de lifecycle. AI-61/62/65/66. |
+| Necesidad social | company física, belonging de mood, beneficiario propio/ajeno, oído vs vista y compañía por trabajo. Normalizar solo tras aprobar qué beneficio real ofrece cada actividad. AI-67 y AI-10/32. |
+
+### 8.1. Matriz focal propuesta (no ejecutada)
+
+| IDs | Comprobación y negativos |
+|---|---|
+| AI-50/51 | Día/noche/bono terreno, dentro de base pero fuera de radio efectivo; actor caminando/comprometido, recurso agotado, dos recursos mismo kind y celda, otro que sí es visible. Asertar procedencia/target físico y no solo fog; coordinar #18/#230. |
+| AI-52/53 | Maestro conocido por demostración, extraño, adulto/niño con tech pero idle, experiencia pertinente/no pertinente y rumor de capacidad. Primero acordar qué canal quiere simular el diseño, luego comprobar que no se filtra memoria privada como certeza sin etiqueta. |
+| AI-54/55/70 | Opinión dirigida discordante para spar; target que trabaja/duerme/está ordenado/abandona; distancia intermitente; teach adulto vs hijo bajo presión, sin presión y con interruptSocialNeeds=false. Registrar decisión, avance y efectos de ambos. |
+| AI-56 | Contacto reciente con C, rumor antiguo sobre C; preservar fecha del hecho y verificar lastContact según política, con test de contacto real y recuerdo nuevo. |
+| AI-57 (P0 propuesto) | Receptor con 48 recuerdos más salientes, cuento E transmisible, dos vueltas/acciones; registrar retención, dedup y delta de deed/dread/security. Controles hueco libre, reemplazo de otro evento, id ya conocido, olvido legítimo en días. Definir reaprendizaje y bounded state antes de corregir. |
+| AI-58/59/60 | Magnitude .2 frente a 1, confidence .16 frente a .8, evento conocido y segunda noticia útil; subject archivado/muerto según canal. Asertar si se aprendió, si se habló, qué efecto real y qué telemetría; costo de ranking por actor. Mantener filtro protective news y módulo gossip. |
+| AI-61/62 | Actor con ochre sin writing, piedra e imagen con tech útil; lectura que pierde utilidad en ruta; una tech con reminder remoto/pendiente vs instrucción local. Distinguir política de copias de bug exacto de literacy. |
+| AI-63 (P0 propuesto) | Intentos de forage/pick con target inválido y cero trabajo bajo plant_lore researching .6; seis fallos y daily, comparados con seis trabajos reales y trabajo parcial útil. Verificar tries, lately, noteSaw, reflexión completa/interrumpida y prueba posterior. No cambiar tasa de trial ni conteo de sparks para obtener resultado. |
+| AI-64/65/66 | Dos ideas, cambia chronic o aprende una durante viaje/timer; partner competente solo para A; A ready sin materiales y B factible; idea madura tarde con stock a día90. Reutilizar #143/#150/#153, conservar target explícito, controles sin alternativa y política de expiración antes de parche. |
+| AI-67/68/69 | Soledad company/belonging por separado, oyente fuera de vista pero en oído, play/toast bajo drive dominante; trabajo en ruta vs ejecución y skill demostrada/ajena; valor de 3 insumos frente a 1 output, confidence pequeña vs grande. No reescalar sin contrato de beneficio. |
+
+### 8.2. Observabilidad, alcance y dependencias
+
+- Extender diseño #170 con snapshot de evidencia que justificó candidato (origen, fecha, fuente y confidence), target de idea elegido y realmente trabajado, beneficio medido, señal de práctica y transmisión aplicada/retenida. No volver a llamar score, conceive, teach o emit para obtenerlo. Registrar fuentes RNG sin modificar secuencia.
+- AI-57 y AI-63 se proponen P0 por contaminación de estado persistente/aprendizaje, junto con AI-33/36 y los P0 de supervivencia. Prioridad de auditoría no significa permiso de parche, ni prueba de daño demográfico. Separar registro de resultado de cambios intencionales en el aprendizaje y las reglas de retención.
+- #140 permite reconsiderar sparks y requisitos; esta auditoría no cierra ese trabajo. #143/150/153/156/158 tienen experimentos y candidatas distintos, conservar sus resultados y alcance. No integrar por inercia ni duplicar soluciones. #18 incluye casos históricos de visión/recuerdo aún no atribuidos causalmente.
+- S1 continúa con instituciones, autoridad, comercio, justicia, defensa y conflicto; después efectos transitivos y reconciliación de catálogo/orden/ejecutor, campos/IDs de persistencia y fronteras compact. Presentar las decisiones y alternativas antes de S2/S3. Sin nuevos tests, partidas, baseline, gates o cambios de comportamiento.
+
+Estado: corte fijo 516c5084d59418c443ec95ebd2548f103a407a66. Cuarta pasada solo documental; no se afirma cobertura exhaustiva de todas las techs ni interacciones, ni CI verde.
