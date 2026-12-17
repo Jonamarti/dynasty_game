@@ -1,0 +1,63 @@
+name: M16 227 wander-only intake fallback (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-227-home-intake-fallback-20261217'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.ref == 'refs/heads/experiment/m16-227-home-intake-fallback-20261217'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ['1', '2', '3']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '891bab2afeebdf6524d459b5ccb1ff06a03a20ad'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Replay exact #228 control, isolated witness and natural policy
+        shell: bash
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = '891bab2afeebdf6524d459b5ccb1ff06a03a20ad'
+          mkdir -p "$PWD/out"
+          OUT="$PWD/out"
+          cp lab/tools/m16-227-fallback-*.mjs candidate/tools/
+          cd candidate
+          npm ci --legacy-peer-deps
+          replay() {
+            local variant="$1" observe="$2"
+            git restore --source=HEAD -- src/sim/ai/Brain.ts src/sim/systems/ActionSystem.ts
+            node tools/m16-227-fallback-overlay.mjs "$variant" "$observe"
+            npm run typecheck
+            ./node_modules/.bin/vite-node tools/m16-227-fallback-replay.mjs -- "$SEED" "$variant" "$observe" "$OUT/$variant-$observe.json"
+          }
+          replay control yes
+          if [ "$SEED" = 2 ]; then
+            replay witness no
+            replay witness yes
+          fi
+          replay natural no
+          replay natural yes
+          node tools/m16-227-fallback-compare.mjs "$SEED" "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intake-fallback-seed-${{ matrix.seed }}
+          path: out/
+          if-no-files-found: warn
