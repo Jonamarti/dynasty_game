@@ -228,3 +228,36 @@ A11/B13/B14 sobre el corte fijo. Mantener emergencias y reglas sociales authored
 - AI-76/86 P0 propuestos por integridad de obligación/tratado, con D explícita; AI-71..91 no prueban mortalidad, efecto demográfico, ni necesidad de reescribir todo el juego. #21 (#2.14) sigue con R0 para agresor animal. Fases5.4/5.7/7.1/7.3 todo; preservar defaults y separarlas de fallos actuales.
 - S1 siguiente: reconciliar ActionCatalog/Autonomy/Brain/ActionSystem/Simulation.order/superficies manuales y módulos; contabilizar ids y variantes revisados vs no revisados. Inventario de persistencia/checkpoint, root authority, detailed/compact, transferencia de personas y tickets, cadencia de ledgers y consultas con efecto lateral. Consolidar hallazgos transversales y decisiones R0, después presentar plan comparativo final. No programar ni crear experimentos durante #231.
 - Estado: quinta pasada solo documentación, master fijo 516c5084d59418c443ec95ebd2548f103a407a66. No se ejecutó CI, no se afirma cobertura exhaustiva ni verificación funcional.
+
+## 10. Censo reconciliado, persistencia y compatibilidad entre motores
+
+A12/B15–B17. Censo estable del corte: 105 dispatch cases; 83 IDs de oferta (79 verbos tras aliases), 86 verbos de catálogo contextual; 64 ambos, 15 solo oferta, 22 solo catálogo, 4 fuera de ambos con emisores identificados. Es un denominador de sintaxis/entrada, no de éxito funcional. No cerrar #231 por haber contado los cases.
+
+| Contrato a aprobar | Recomendación provisional y alternativas |
+|---|---|
+| Registry de verbos y superficies | Registro explícito de id efectivo/alias/entrada permitida, target shape, módulo, actor/edad, revalidación; primero extraer metadatos/contratos puros sin cambiar selection/RNG. Alternativa: mantener switches y tests de exhaustividad generados del censo; menos invasivo pero conserva divergencias. No usar ActionCatalog como allowlist universal. AI-92/93. |
+| Intent identity / outcome | Snapshot discriminado con ids, item/count/unitId/recipe/tech/phase/beneficiary y flags de procedencia; preservar multi-target y workBank. Normalizar aliases en frontera acordada; separar intento, avance, resultado físico y aprendizaje. AI-94/95/97 y AI-18..20/33/63/80. |
+| Checkpoint y consulta | Diferenciar schema completo de validez dinámica de target; aceptar targets obsoletos que el ejecutor debe rechazar. Validar invariantes de propiedad y campos necesarios; conservar exactitud de RNG aliases y callbacks. Sin nuevos defaults silenciosos; #170 inspección estable de owner+tick. |
+| Transferencia | Política por transición: restore misma autoridad/transferir Simulation no cambia semántica; viajar físicamente invalida ruta local, conserva aprendizaje y bienes, revisa qué orden/resume/work puede migrar. Rechazar target local obsoleto explícitamente en vez de reinterpretarlo. AI-98. |
+| Compact | Contrato mínimo común de cuerpo, participación, comida/agua finita, propiedad y fecha; distinguir modelos de laboratorio, comarca aparcada, tránsito y macro. No forzar todos los verbos a un loop Brain fuera de mapa; mantener simplificación declarada y calibración histórica. AI-99..105. |
+| Tráfico | Conservar ticket/escrow/propietario único y idempotencia; definir qué acciones de viaje/vida y comercio/raid tienen resolución agregada equivalente o deliberadamente distinta. AI-106/107 y AI-75. |
+
+### 10.1. Verificación focal posterior (no ejecutada)
+
+| IDs | Escenas mínimas, controles negativos y resultado |
+|---|---|
+| AI-92/93 | Todos los ids efectivos y aliases válidos según fuente; desconocido y UI-only no llegan a default; actor con orden existente recibe target inválido antes y después de validación. Verificar refusal, plan anterior y RNG conforme a política, no cambiar resultado por el mero censo. |
+| AI-94/95 | Rung talk explícito, corpseId de drag/dismember, baby con destino y recipe/garment unit/count; interrupción y JSON y resume. Controles de #187, nuevo encargo válido, destino que desaparece, orden que no debe migrar; objetivo compuesto estable. |
+| AI-96/97 | Celda libre al emitir dig/pile y nueva ocupación; dos trabajadores de earthwork, cambio de lift y timer, room cero y necesidad, terreno inundado; volumen/organic/nutrient e inventario físicos. No aumentar throughput para lograr prueba. |
+| AI-98 | Persona con resume/work/yield pendiente transferida físicamente entre comarcas a mismo tick; otra que conserva plan al restaurar la misma comarca. Objetivo local inexistente, id global válido y coordenada local con semántica distinta. Asertar interrupción/identidad y sin duplicados. |
+| AI-99/100 | Aparcar actor en rest/sleep/hunt y otro held, bound, captive o carrying; comparar calendario, fisiología, fase de ejecución y vuelta al detalle según política aprobada. No exigir trayectoria tick a tick idéntica a LOD. |
+| AI-101/102/103 | Stock finito de dos bandas, pile con owner, comida riesgosa y niño/dependiente; fuente de agua en otra región y sin acceso; trabajador inmovilizado, frío o sobrecargado. Contabilidad por fuente y cuota, coste de disponibilidad y no ingesta gratis; no retocar tasas medidas. |
+| AI-104/105 | Días fuera de mapa con investigación/debt/treaty/event expirando, rebase tras cambio de actor, continuidad de intake/goal/epoch/RNG y siguiente materialización. Definir qué reloj se detiene y qué mantenimiento se aplica. |
+| AI-106/107 | Medianoche en journey y traffic con embarazo/edad, parto/muerte y carga; caravana con goods y raid en destino activo vs parked. Verificar roster, ownership, cargo, evento/ticket una vez, resultado local/agregado; casos sin comercio o raid viable. |
+
+### 10.2. Frontera de neutralidad y observabilidad
+
+- #170 debe poder mostrar snapshot con owner de entidad/comarca, tick de ese owner, último think vs decisión vigente, target y fase, raw/filtered/final si capturados, motivo de cancelación, cantidades realmente movidas y progreso; no exponer objeto vivo ni recalcular scoring. Exportar datos con identificador de sim/root y tick (lastScores global por id no da esa procedencia). Capturar desde decisión real sin alterar sus streams.
+- Misma semilla, config, build, estado y tipo de motor: exigir continuidad/determinismo exactos, incluyendo JSON y observadores. Entre detalle y compact: invariantes físicos y de autoridad exactos según contrato, diferencias de LOD y equivalencia estadística documentadas, no bitwise de dos motores distintos. R13/R22 y #182 siguen vigentes; las verificaciones históricas no autorizan bajar gates.
+- Separar PR neutra de metadatos, PR de resultado/identidad y correcciones por capacidad (supervivencia antes de emergencias); cambios de reglas de compact o institución requieren decisión explícita. #75, #187/#200, #21, #170, #229/#230 independientes; no volver a implementar sus candidatos por duplicado.
+- S1 restante: inspección final de macro PeopleWorld/materialización, cargo/intercepción/migración y reconciliación de todos los readers/writers transversales; consolidar 107 hallazgos por causa y dependencias, decisiones de diseño y PRs con validación, presentar alternativas al propietario y entregar PR documental cuando proceda. No tocar gameplay ni lanzar nuevos experimentos en esta issue.
