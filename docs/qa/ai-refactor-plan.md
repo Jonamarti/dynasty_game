@@ -118,3 +118,40 @@ El código de cuidado y las órdenes muestran que no basta con unificar una tabl
 5. Próximo corte de documentación (S1 continúa): economía física y trabajo — trazado Carry/Inventory/PersonTransfer, herramienta/cambio, doCraft y bank, gather/haul/build y planificador, agricultura/ganadería; censo dinámico Brain helpers y catálogo/entrypoint. Luego social/instituciones, writers/readers completos, codecs y compact. No abrir PR ni fusionar master mientras siga la restricción de no lanzar simulaciones.
 
 Estado de sesión: las tres piezas se actualizan sobre 8cfaec1f, master permanece 516c5084. #231 sigue abierta. No se realizaron correcciones, pruebas, matrices ni nuevos ensayos de simulación.
+
+## 7. Economía y trabajo: decisiones pendientes y orden de verificación
+
+Tercera pasada (A9/B9/B10) sobre el mismo master. No autorizado a programar, probar ni recalibrar. Añade identidad concreta a la propuesta anterior: los contraejemplos AI-33/34 justifican que la **unidad de elección sea el candidato y su payload**, no una tabla id/score más un mutable found global. No se prescribe multiplicar evaluaciones ni draws de RNG: si se aprueba, migración por familias, primero preservar estructura y registrar paridad y luego corregir divergencias específicas con autorización separada.
+
+| Frontera | Contrato propuesto para discusión (no decisión final) |
+|---|---|
+| Candidato | Identidad estable de acción + target(s) + razón + beneficiario + modo + intención de obra/supply. No resolver target por el último escritor de otra fila. Eliminar alias accidental de una familia sin borrar variantes legítimas. |
+| Factibilidad | Resultado explicable: viable, falta prerrequisito alcanzable, no viable ahora, riesgo permitido. Distinguir déficit de material, saber, manos/capacidad, estación, acceso, permiso y tiempo. No convertir necesidad de explorar o preparar en imposibilidad permanente. |
+| Transacción | Planificar cantidades admitidas con la autoridad real, aplicar débito/crédito congruente, mantener unidad indivisible/llama/lease/propiedad; reconciliar y medir resto. No corregir stow aislado sin los callers que ya debitan. |
+| Encargo | Origen de la demanda, destino final y fase: adquirir, transformar, transportar, entregar, usar. Liderazgo/orden raíz y compromiso autónomo separados; no GOAP global ni reescritura del planner sin aprobación. |
+| Trabajo | Unidad física de progreso y banco, coste restante, setup/efecto físico, resultado útil; interrupción y aprendizaje según motivo. Distinguir esfuerzo de cuenta regresiva y umbral variable por tool. |
+
+### 7.1. Matriz de comprobaciones futuras (no ejecutadas)
+
+| Hallazgos | Caso focal y negativos |
+|---|---|
+| AI-33 P0 | A maduro / B gastado y fallow, compost accesible; registrar score de reap, target que lo justificó y target de setup. Elegir reap por arbitraje real cuando proceda y comprobar cosecha de A, no B; repetir con spread/sow sin ripe. Controles una parcela, misma parcela para ambas acciones, obsolescencia real en viaje, sin compost. No imponer que reap deba ganar siempre. |
+| AI-34 | Nodo ordinario G y nodo de material de obra H, y caso fireplace; dos filas positivas. Comprobar identidad, score/proximidad y asociación a obra de cada variante; no forzar gather_for_site ni alterar pesos. |
+| AI-35/36 (#75) | Lotes 0.25, 0.5, 1, n mayor que room, embarazo, bebé, garment/container, legacy y animal. Asertar delta de todos los inventarios y suelo, retorno y slots; incluir fallos sin mutación. Coordinar con #75 existente, no abrir duplicada; separar mejora de conservación de cambios de motivación. |
+| AI-37 (#198) | Capacidad del item agotada pero global libre, alternativo disponible/no disponible y posibilidad real de transporte; reutilizar casos históricos de #198, no presentar como hallazgo independiente. |
+| AI-38/47 | Material acabado en pile y receta conocida, ingrediente ya suficiente, alternativas pot/kiln_pot, fuente en almacén con permisos y sin ellos; orden haul sin stock y viaje de NPC asociado a obra. D-8/#158 antes de nueva política de acceso; #200 conserva alcance NPC separado de #187. |
+| AI-39/40 | Compost accesible vs heap más cerca pero otra región, capacidad <4, fuente parcial y nueva alternativa; seed4 o compost4 con pack exactamente lleno, tame con alimento y pack lleno. Distinguir rechazo de trabajo útil de falta real de manos/herramienta. Puntos de interrupción/coste de viaje y necesidad urgente. |
+| AI-41/42 | Pile de banda ajena, cambia vigilancia al llegar; drop consecutivo de dueños distintos y output sin propietario. Medir decisión, evento, transferencia y dueño según política que el propietario apruebe (D-8 aún pendiente). |
+| AI-43/44 | Almacén ordinario vs trampa/corral, menú/orden/atajo de depósito; torch encendida única vs unidades sin encender. Comprobar combustible, slots y count antes/después, política de transferencia explícita. |
+| AI-45/46 | Actor con herramienta y carga desplazable, necesidad interrumpe durante equip, comparar manual/auto y ablation. Dos trabajadores/hachas en el mismo árbol, cambio de herramienta, progreso persistido; definir unidad antes de ajustar velocidad. Mantener plan de fase6.3 y 6.5 separado. |
+| AI-48/49 | Forraje con consumo en origen y pack vacío/lleno, distinguir ingestión de transporte en observaciones; cuidador saciado con dependiente hambriento y larder (#188), stock cambia antes de llegada (#177). Mantener riesgo informado y alternativas reales. |
+
+### 7.2. Priorización y dependencias (provisional)
+
+- Se propone AI-33 como P0 nuevo y AI-36 como candidato P0 de conservación **ya conocido** en #75. No cambia la prioridad formal de #75 ni se autoriza integración. Comparar con AI-01..06/18 una vez finalizada la auditoría y separar arreglos por contrato.
+- S1 continúa: completar actores/acciones sociales y conocimiento, instituciones, conflicto, efectos laterales de score y readers/writers; luego persistencia y compact. Los números de la auditoría no son orden de implementación.
+- S2 observabilidad #170: capturar el candidato original (target y fase) junto al ejecutado y su causa de rechazo; capturar cantidades admisibles/debitadas/acreditadas y destino de exceso, no repetir decisiones para obtener esos datos.
+- S3, si se autoriza, extraer representación y checks neutros de uno en uno con paridad exacta. La eliminación de overwrites, cambio de capacidad, selección de heap, aceptación de depósito y cambios de prioridad tienen efectos de mundo y no pertenecen a un PR de extracción neutra. No mezclar #75 con #198/#188, #187 con #200, ni política D-8 con la mera conservación de datos. No cambiar baseline/RNG/constantes para pasar tests.
+- Tras discutir con propietario, los pilotos requerirán criterio mechanism-first, controles positivos/negativos, trazas de rechazo y comparación de gates existentes. No dar por resuelto un fallo heredado ni atribuir mortalidad a estas contradicciones sin evidencia.
+
+Estado: solo documentación de #231 en rama independiente. Master sigue 516c5084d59418c443ec95ebd2548f103a407a66; se conserva el historial de las dos pasadas anteriores. La cobertura económica es sustancial pero no exhaustiva (variantes de recetas/edificios, finos de UI/transport, persistencia y compact pendientes). No hay nuevas partidas ni resultados de CI.
