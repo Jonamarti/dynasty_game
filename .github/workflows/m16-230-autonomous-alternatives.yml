@@ -1,0 +1,62 @@
+name: M16 230 autonomous roof and intake alternatives (branch only)
+on:
+  push:
+    branches:
+      - 'experiment/m16-230-autonomous-alternatives-20261217'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alternatives:
+    if: github.ref == 'refs/heads/experiment/m16-230-autonomous-alternatives-20261217'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: control
+            ref: '516c5084d59418c443ec95ebd2548f103a407a66'
+          - arm: entry
+            ref: '047261c93e71e18f63b3dabaa62f304017b7b44a'
+          - arm: local-intake
+            ref: '323804648b06271fd2feb21e2fa5e115817d7a83'
+          - arm: sleep-rest
+            ref: '891bab2afeebdf6524d459b5ccb1ff06a03a20ad'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: game
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: game/.nvmrc
+      - name: Prepared real-clock autonomous alternatives with observer parity
+        env:
+          REF: ${{ matrix.ref }}
+          ARM: ${{ matrix.arm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C game rev-parse HEAD)" = "$REF"
+          mkdir -p "$PWD/out"
+          OUT="$PWD/out"
+          cp lab/tools/m16-*.mjs game/tools/
+          cd game
+          npm ci --legacy-peer-deps
+          ./node_modules/.bin/vite-node tools/m16-230-autonomous-alternatives.mjs -- clean "$ARM" "$OUT/clean.json"
+          node tools/m16-230-thermal-shadow-overlay.mjs
+          npm run typecheck
+          ./node_modules/.bin/vite-node tools/m16-230-autonomous-alternatives.mjs -- observed "$ARM" "$OUT/observed.json"
+          node tools/m16-230-autonomous-compare.mjs "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autonomous-alternatives-${{ matrix.arm }}
+          path: out/
+          if-no-files-found: warn
