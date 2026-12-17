@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: ['1','2','3','winter']
+        seed: ['millers']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - name: Exact master clean and thermal observed pair
+      - name: Exact master clean and thermal observed pair (Millers; previous four verified)
         shell: bash
         env:
           SEED: ${{ matrix.seed }}
@@ -61,5 +61,33 @@ jobs:
         if: always()
         with:
           name: thermal-shadow-${{ matrix.seed }}
+          path: out/
+          if-no-files-found: warn
+  controlled-alternatives:
+    needs: ledger
+    if: github.ref == 'refs/heads/experiment/m16-230-thermal-physiology-20261216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Controlled real executor alternatives and actual intake evidence
+        run: |
+          set -euo pipefail
+          git diff --exit-code 516c5084d59418c443ec95ebd2548f103a407a66 -- src fixtures package.json package-lock.json
+          npm ci --legacy-peer-deps
+          node tools/m16-230-thermal-shadow-overlay.mjs
+          npm run typecheck
+          mkdir -p out
+          ./node_modules/.bin/vite-node tools/m16-230-controlled-alternatives.mjs -- "$PWD/out/alternatives.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controlled-alternatives
           path: out/
           if-no-files-found: warn

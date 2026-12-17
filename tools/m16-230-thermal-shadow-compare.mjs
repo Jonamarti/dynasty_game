@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const [dir,seed]=process.argv.slice(2);
 const c=JSON.parse(readFileSync(dir+'/clean.json','utf8')),v=JSON.parse(readFileSync(dir+'/observed.json','utf8'));
 const expected={'1':'beabf6f9','2':'7aabc27f','3':'69fec403'};
-if(seed!=='winter')assert.equal(c.pin,expected[seed]);
+if(expected[seed])assert.equal(c.pin,expected[seed]);
 assert.equal(c.scenario,v.scenario);assert.equal(c.steps,v.steps);assert.deepEqual(c.legacy,v.legacy);assert.equal(v.pin,c.pin);assert.equal(c.initial,v.initial);assert.equal(c.final,v.final);
 assert.deepEqual(c.samples,v.samples);assert.deepEqual(c.report,v.report);assert.deepEqual(c.max,v.max);
 const totals={};
