@@ -74,6 +74,47 @@ No lanzar cohortes como mecanismo de diagnóstico inicial. Solo más adelante, d
 
 ## 5. Handoff operativo
 
-Base exacta 516c5084d59418c443ec95ebd2548f103a407a66. Abrir la issue #231, revisar estos tres docs y diff de master actual. Si base cambia, volver a resolver enlaces y cambios de contrato sin trasladar resultados históricos como actuales. Continuar el checklist A7 y B5. Priorizar familia (nurse/feed/give/bring_food/carer) y revisión de órdenes/retornos en Simulation para identificar excepciones antes de proponer arbitraje. Añadir filas a los docs, no archivos de código.
+Base exacta 516c5084d59418c443ec95ebd2548f103a407a66. Abrir la issue #231, revisar estos tres docs y diff de master actual. Si base cambia, volver a resolver enlaces y cambios de contrato sin trasladar resultados históricos como actuales. Continuar el checklist A7 y B5. Segunda sesión completó primera pasada de familia y órdenes/retornos (A8/B6–B8). Priorizar economía física y trabajo/coord, efectos laterales transitivos, identidades dinámicas y persistencia antes de proponer arbitraje. Añadir filas a los docs, no archivos de código.
 
 CI se configura en cualquier push y PR, y PR activa matriz de simulación. Para respetar esta sesión de solo lectura y documentación, publicar rama documental con solicitud de omisión CI en mensaje, no abrir PR ni fusionar master; no modificar workflow. La revisión de cambios y CI normal quedan para autorización posterior. No declarar verde ni eliminar gates.
+
+## 6. Segunda sesión — ajustes al plan de investigación (sin autorizar implementación)
+
+El código de cuidado y las órdenes muestran que no basta con unificar una tabla de scores. Hay una máquina de estado implícita con entradas y salidas distintas: orden raíz, subacción, target, timer, progreso del intento, banco de trabajo, compromiso y pausa. Una extracción neutra que llame finish al reemplazar una ruta, o limpie todos los campos indiscriminadamente, cambiaría aprendizaje/propósito, progreso físico y reanudación. Los contratos explícitos deben preservar las diferencias primero.
+
+### Nuevas decisiones a aprobar
+
+| ID | Decisión |
+|---|---|
+| AI-18/19 | Definir progreso de pull exclusivamente activo vs progreso acumulado de objeto/intento; cuándo una transición termina un intento y quién puede preservar el banco. No reset indiscriminado ni ampliar margen. |
+| AI-20/21 | Orden raíz con destino compuesto y procedencia (jugador, tercero, sistema de cuidado, autonomía). Política de cancelar/pausar/retomar si nace urgencia familiar, razón visible. La recogida prioritaria puede ser deseada; borrar intención sin registrar es cuestión separada. |
+| AI-22/23/24/25 | Señal propia vs vista/oído; cry nag como evento consumido, no getter; vigencia de recuerdo y riesgo de cuidado; distinguir alimentación real y regalo físico. Preserve motherOnlyFeeds, wet-nursing y conocimiento del receptor, no reemplazar por un veto global. |
+| AI-26/28 | Snapshot #170 sin re-score ni cryReaches (ambos mutan); separar recepción/consentimiento/intento/progreso/efecto/fin. Mantener series históricas y denominar unidades; no cambiar el gate bajo pretexto de telemetría. |
+| AI-27/31/32 | Acordar si chronic mide deuda física o presión percibida; cuál resultado de trabajo merece pérdida de propósito; cuándo el hogar y la muestra de confort reflejan descanso real. Coordinar #229/#230 y #225/#226; no tocar fisiología. |
+| AI-29/30 | Aclarar intención infantil 8–13 en caza y prioridades de protección de otros. No habilitar por simetría con manual ni elevar toda violencia. |
+
+### Fichas futuras de capacidad (solo diseño)
+
+| Hallazgo | Entrada real y observación requeridas |
+|---|---|
+| AI-18 | Después de completar timer15 mediante ejecutor, medir pullProgress de nueva acción sin timer y workLimit frente a actor fresco con mismos needs. Ejemplo T50/H55/C55; comparar p=0/p=1, control avance del pull genuino y order+6. |
+| AI-19 | Sustituir intento con trabajado parcial por nueva orden/think real, observar workedTicks/yieldKey/learning y resultado físico; conservar progreso de building/craft bank cuando corresponde. No inferir progreso por etiqueta. |
+| AI-20 | put_down_baby con personId y suelo x/y distintos de posición; interrupción real por necesidad, relief y resume; verificar posición de entrega exacta y razón; controles edificio, nueva orden y cancelación. Leer también talkMode y corpse según alcanzabilidad del stop. |
+| AI-21 | Orden válida activa, bebé propio fuera de brazos; comparar regla automática con manual pickup/putdown, jugador vs NPC, pending resume, hambre/amenaza. Observar qué intención se perdió/guardó y el aviso; no fijar semántica hasta D. |
+| AI-22 | Cry válido con give a mismo bebé default vs motherOnlyFeeds=false; observar fin (still_nursing o transferencia/ingesta), no solo que timer siguió. Piedra/otro target, nurse efectiva, cry recibido pero no interrumpido, tick de cadencia. |
+| AI-23/24 | Radio de visión reducido por oscuridad, hijo fuera de región/cautivo, wet nurse; recuerdo A H99 vencido y B H80 actual. Observar memoria y alternativas, no inventar omnisciencia. |
+| AI-25 | bring_food a receptor grave con H/T/C propios moderados y ruta viable vs receptor movido; distinguir llegada, handover, consumo y protección de autoconservación. Comparar direct meal durante timer y travel. |
+| AI-26 | NPC temporizado sin order, NPC ruta, jugador auto/orden, interrupción; comparar reason real, telemetry, record, snapshot y physical relief. Nurse H/T menor de 100; consentimiento social seguido de target imposible. No modificar contadores/gates históricos. |
+| AI-27/28 | Mismo actor debt0 medianoche, config amplitude60 vs0; snapshot chronic/rest y scorer; investigación caducada observada vs decisión real; verificar state/RNG y que inspector nunca consume cry ni score. |
+| AI-29/30 | Edades 7/8/13/14, presa alcanzable, check de catálogo/orden/Brain/ejecutor; defensa hijo intra-banda restrain vs ataque externo, drive dominante con alternativa, cuidado/auto defensa. Resultado de D previo, no alterar edad hoy. |
+| AI-31/32 | Forage completa extracción y agota nodo vs trabajo interrumpido por sed; medir propósito/score y producción; miembros mismo household duermen en techos distintos, pose/recuperación real, orden de iteración, controles privacidad. |
+
+### Dependencias de migración (revisadas)
+
+1. Antes de S2/S3, finalizar censo de acciones (B7 literal es solo primer inventario), economía y órdenes compuestas/identidades; comprobar efectos laterales transitivos y campos persistidos. Proponer un contrato de **transición** que no confunda clearTarget, finish, stop, abandon, forgetPlans y resumeOrders.
+2. En S2 diseño #170, captura real de fases (propuesta, elección, consentimiento, admisión, ejecución, resultado), razón de transición, fuente de señal familiar, edad/capacidad, relojes y medidas efectivas, más RNG y tick. No activar simulaciones en esta fase documental.
+3. En S3 extracción neutra de helpers con paridad exacta. AI-18 y AI-19 no se arreglan en extracción neutra; son cambio de comportamiento. Tras completar y aprobar auditoría, considerar AI-18 como P0 junto a AI-01..06 por su alcance transversal; el orden final depende de tests y propietario. Evitar encadenar cambios de slack, decisiones y fisiología en un solo PR.
+4. Separar reparación de identidad de pause/orden de política de prioridad familiar; conservar la reparación mínima de construcción #187/#194 y mantener #200 separado. Revisar #136/#163 existentes en master; no resucitar candidatos ni declarar cierre por lectura.
+5. Próximo corte de documentación (S1 continúa): economía física y trabajo — trazado Carry/Inventory/PersonTransfer, herramienta/cambio, doCraft y bank, gather/haul/build y planificador, agricultura/ganadería; censo dinámico Brain helpers y catálogo/entrypoint. Luego social/instituciones, writers/readers completos, codecs y compact. No abrir PR ni fusionar master mientras siga la restricción de no lanzar simulaciones.
+
+Estado de sesión: las tres piezas se actualizan sobre 8cfaec1f, master permanece 516c5084. #231 sigue abierta. No se realizaron correcciones, pruebas, matrices ni nuevos ensayos de simulación.
