@@ -12,6 +12,10 @@ const thermal={};for(const a of v.adults)for(const [k,n] of Object.entries(a.the
  if(k==='lastTick')continue;
  thermal[k]=k.startsWith('max')?Math.max(thermal[k]??0,n):(thermal[k]??0)+n;
 }
+assert(v.decisionAudit.totals.executions>0);
+assert(v.decisionAudit.totals.matchedChoices>0);
+writeFileSync(dir+'/decision-audit.json',JSON.stringify(v.decisionAudit,null,2)+'\n');
+console.log(JSON.stringify({decisionAudit:v.decisionAudit.totals,byAction:v.decisionAudit.byAction}));
 const summary={seed,scenario:v.scenario,steps:v.steps,legacy:v.legacy,thermal,parity:true,pin:c.pin,trackedAdults:v.adults.length,all:v.all,phaseCounts:v.phaseCounts,totals,
  minEnergyReserve:Math.min(...v.adults.map(a=>a.energy.reserve)),maxSleepDebt:Math.max(...v.adults.map(a=>a.sleep.sleepDebt)),
  minWater:Math.min(...v.adults.map(a=>a.water.water)),

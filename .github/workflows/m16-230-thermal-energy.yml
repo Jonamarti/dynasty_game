@@ -25,7 +25,7 @@ jobs:
           git diff --exit-code 1bda6d471c0b366042cfeaec67c263da09b104e2 -- src fixtures package.json package-lock.json tools/m16-body-energy.mjs tools/m16-body-energy.test.mjs tools/m16-sleep-debt.mjs tools/m16-hydration.mjs
           test "$(git hash-object tools/m16-thermal-prototype.mjs)" = '6ec5b9cb3fd11461e96f2962c0a8f1caf1b394cf'
           test "$(git hash-object tools/m16-thermal-prototype.test.mjs)" = '520868eb617412d62e0a8e3f2dcce0ad78b21d26'
-          node --experimental-strip-types --test tools/m16-body-energy.test.mjs tools/m16-sleep-debt.test.mjs tools/m16-hydration.test.mjs tools/m16-229-shadow-ledger.test.mjs tools/m16-thermal-prototype.test.mjs tools/m16-230-thermal-energy.test.mjs tools/m16-230-thermal-shadow-ledger.test.mjs tools/m16-230-thermal-policy.test.mjs
+          node --experimental-strip-types --test tools/m16-body-energy.test.mjs tools/m16-sleep-debt.test.mjs tools/m16-hydration.test.mjs tools/m16-229-shadow-ledger.test.mjs tools/m16-thermal-prototype.test.mjs tools/m16-230-thermal-energy.test.mjs tools/m16-230-thermal-shadow-ledger.test.mjs tools/m16-230-thermal-policy.test.mjs tools/m16-230-decision-audit.test.mjs
   thermal-shadow:
     needs: ledger
     if: github.ref == 'refs/heads/experiment/m16-230-thermal-physiology-20261216'
