@@ -519,3 +519,34 @@ A17 amplía a 167 entradas. Prioridad propuesta adicional AI-154 (P0 candidato) 
 ATT-1 de §13.3 debe resolver primero identidad del intento y semántica de timer/progreso/resultado (AI-18/19/168, llegada AI-154/155 como slice focal independiente). Después ATT-2/TGT: fases de fitting, banco/objeto y resume, no sustituir #187 ni #151/#153, coordinar con #200. STK/D5: leases, inventario, cuidado y conservación de pieza. La elección entre trabajo normalizado, banco temporal congelado o preparación común por método requiere decisión, no asumir que toda diferencia de unidad es defecto.
 
 Siguiente bloque de auditoría permitido: combinaciones de owners y tickets, ledger de referencias y efectos diarios/root que aún no se cruzaron conjuntamente; luego PeopleWorld/tasas y orden estacional macro. No abrir una candidata funcional, ejecutar ensayos, retocar umbrales, re-pin ni cerrar #231 sin revisión explícita.
+
+## 17. Cierre del siguiente corte de auditoría y entrega operativa — 2026-12-18
+
+A19/B25 documentan el siguiente bloque tras §16 (183 hallazgos estáticos, sin ampliar 105 verbos). La autorización general de continuar no resuelve por sí sola las decisiones de producto alternativas ni permite saltarse los gates. Propuesta de ejecución incremental, no PR funcional ni cambio de master.
+
+### 17.1. Precedencia y primer lote de revisión
+
+| Slice | Entrada / dependencia | Entrega y aceptación previa a integración |
+|---|---|---|
+| QA-0 · #231 | Cerrar matriz D1–D8 con evidencia A/B y elegir primer slice; revisar suites existentes sin duplicarlas | Cada decisión tiene alcance, alternativas, qué conservar, fixture y criterio de no regresión; las pendientes no se convierten en reglas globales. |
+| OBS-1 · #170 | Diseño §13.5 y contratos §§14–17, sin dependencia de la nueva fisiología | Capturar la decisión real de un adulto y su resultado, con raw/permitted/viable/final, identidad/target, fase, razón, RNG consumido o no; off/on paridad exacta canónica y RNG, ausencia de think etiquetada. Reutilizar toolkit y runner. |
+| NEC-0 · #227/#228 | Testigo t702 y laboratorio #230 con 0 ingestas en las cuatro escenas | Preparar controles de alternativas conocidas, frío, cuidado, órdenes y ausencia de recursos; medir avance/agua/comida/recuperación real, no solo ausencia de bucle. Reconciliar candidata #228 y sus fallos unit/R13; no merge por fast. |
+| STK-1 · #75/#88/#203/#198 | Reparaciones mecánicas independientes, una por PR sobre master actualizado | Red/green focal, cantidad y capacidad por tipo, indivisibles, rollback, tests y matrices exactas; reutilizar #210/#211 solo tras reconciliación. |
+| R-1/R-2 · #231/#95 | Autoridad de propietario y fecha, AI-115/116/124/125/177–180 | Casos mínimos de JSON, owner único, evento idempotente y rollback/recepción; distinguir defectos de codec de reglas de IA. Mantener este carril paralelo sin mezclarlo con NEC. |
+| PHY · #229/#230 | Contratos de ejecución y decisión verificados, modelo corporal puro existente | Activación incremental, deuda/recuperación reales y mismo-build checkpoint, comparación de modos, infancia, lactancia y enfermedad. No integrar el laboratorio desechable. |
+
+OBS y contratos físicos no deben esperar a calibrar todo el mundo macro; una corrección física demostrable tampoco necesita una reescritura de Brain. Mantener las PR #49/#91/#228/#88/#223 separadas. Siguiente orden de revisión: supervivencia detallada y observación, conservación, familia, después integraciones fisiológicas; integridad de propietarios en paralelo. Las métricas emergentes pausadas siguen reportándose.
+
+### 17.2. Fixtures de frontera y estación (propuestas, no ejecutadas)
+
+- Petición en cola y checkpoint de root antes/después de drain: o se rechaza captura fuera del punto estable, o el mismo request se reanuda una sola vez. Control sin request y rechazo de despacho.
+- Scheduler/ticket coherente e incoherente: mismatch de escolta/roster, phase outbound sin owner, phase terminal, journey residente adicional, llegada tardía y dos tickets coincidentes. Rechazar antes de publicar o conservar un dueño válido, no deducir éxito de un ack.
+- Camp barter realizado con retorno imposible (escolta muerto, falta de permiso/cargo incompatible), control de retorno correcto. Medir estado antes y después, si hay reintento y efectos de inventario; elegir semántica de recibo del comercio antes del fix.
+- Escrow divisible: stock 1, aceptación parcial legacyPack, resto .5, negativa controlada; contenedor/prenda enteros como controles, no eliminar resto por rounding.
+- Calendario: default y una configuración geográfica no default, startDay no cero, run particionado y checkpoint current build; acordar si se soporta o se rechaza, no forzar compatibilidad alpha anterior.
+- Dos pueblos con reservas distintas y offset A<B, luego invertir los offsets de la escena (no cambiar RNG del juego). Observar due, drawn de cada época, transferencia, consumo y mortalidad de cada estación; comprobar conservación y dedup. No exigir poblaciones idénticas ni un resultado demográfico de diseño no decidido.
+- Store cap: abundancia con reserva llena y reducción de necesidad; medir put propuesto, saldo neto y pérdida/descartado según contrato, no modificar coeficientes sin aprobación.
+
+### 17.3. Siguiente decisión
+
+Completar revisión de pruebas y matriz de aceptación D1–D8 de §13.4; proponer primera extracción neutra de OBS-1 o guardas compartidas con paridad, no un gran refactor. El presente lote solo modifica los tres documentos de auditoría; no cambia versión, código, tests, parámetros, workflows, referencias o gate. Master permanece en `516c5084d59418c443ec95ebd2548f103a407a66`; cualquier cambio funcional posterior requiere su SHA exacto, pruebas de capacidad #182 y evidencia de integración según #93/R13/R22. No declarar #231 cerrada ni lanzar CI para este corte documental.

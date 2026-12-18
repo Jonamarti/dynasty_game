@@ -627,3 +627,19 @@ Amplía B3/B4/B5/B6/B11/B12 y contratos transversales B21–23. No cambia censo 
 | resume / abandono / replan | Pedido suspendido y raíz, ventana2000, H/T/C del adulto; bank separado | Antes de think; nueva order invalida resume; finish separa stop y failed, pero noteDid puede acreditar intento | AI-18/19/31/63/93/94/172/173: causa de pausa y restablecimiento, pedido distinto de WIP. |
 
 B24 no introduce motor de tareas ni cambia timers. Para el futuro #170, medir las transiciones con identificador de intento/fase, progreso antes/después, duración de viaje/setup/trabajo/espera, motivo y hecho físico, no volver a ejecutar consultas mutantes. Criterios §16.
+
+## B25. Composición de propietarios, tráfico y calendario (decimotercera pasada)
+
+Amplía B18–B20 y A19 sin sumar verbos a los 105/105 de ActionSystem. Son contratos de coordinación, no nuevos verbos ni cobertura ejecutada.
+
+| Frontera | Fuente de verdad actual | Obligación que debe decidirse y verificarse |
+|---|---|---|
+| Petición de incursión → despacho | Cola root antes de dispatchParty; ticket/scheduler después | Identidad, aceptación, persistencia o límite explícito de save; preservar intención o documentar negativa. AI-177. |
+| Scheduler ↔ ticket ↔ roster | Scheduler decide evento; ticket retiene roster detached, owner local al llegar | Validar fase/owner/roster/escort/actor/reloj en conjunto, incluyendo estado terminal y restore. AI-115/116/178. |
+| Campamento → comercio → retorno | Barter modifica inventarios; retorno desprende una nueva parte de stock | Distinguir hecho de intercambio, intento de retorno, fallo y nueva solicitud. No repetir hecho por seguir arrived. AI-118/179. |
+| Intercepción/cargo | Escrow por item/count; stow acredita solo aceptación | Enteros vs divisibles: débito, crédito y resto exactos, prendas/contenedores protegidos. AI-133/180. |
+| Calendario root/macro | TimeManager por config; PeopleSim por clock propio | Acordar mapeo de tick, día, estación y epoch; prueba con calendario admitido y JSON same-build. AI-181. |
+| Estación de un pueblo y relación | Reserva y drawn de un pueblo; transacción por relación/estación; orden due/id | Definir tiempo efectivo del comercio, consumo y conflicto, fecha de datos del vecino, dedup y conservación. AI-182. |
+| Almacén macro | surplus raciones, drawn raciones/día; cap por necesidad | Separar propuesto, aceptado, deterioro y descarte; no acreditar put bruto como saldo. AI-183. |
+
+Se propone registrar para #170 el owner de cada participante, fase de scheduler, identificador del evento y estado de publicación, fechas de emisión/efecto/ack, cantidades reales y motivo de rechazo. Para macro registrar epoch, due, estación de cada dato y saldo inicial/final; no recalcular una decisión ni materializar un vecino solo para observarlo. Los casos de §17 son diseños futuros, no tests ejecutados.
