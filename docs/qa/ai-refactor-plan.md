@@ -2,7 +2,7 @@
 
 > #231 · Corte de lectura: master `516c5084d59418c443ec95ebd2548f103a407a66` (0.16.65-alpha), 2026-12-17. Solo análisis estático; no cambios de comportamiento, constantes, tests, simulaciones, RNG, baselines ni gates. Los enlaces de código son inmutables y los ejemplos numéricos son deducciones, no resultados de una partida.
 
-**No autorizado para implementación.** §13 consolida la propuesta y es el punto de entrada para revisión del propietario; §14 refina supervivencia y corrige el alcance histórico de #76; las lagunas A/B siguen abiertas y ningún slice funcional está aprobado. El objetivo no es otra IA, sino que la utilidad elija cursos que puedan producir efectos comprensibles y que el mundo físico siga siendo la autoridad. [Auditoría](ai-architecture-audit.md) · [Contratos](ai-action-contracts.md).
+**No autorizado para implementación.** §13 consolida la propuesta y es el punto de entrada para revisión del propietario; §14 refina supervivencia y corrige el alcance histórico de #76; §15 refina factibilidad física y llegada; las lagunas A/B siguen abiertas y ningún slice funcional está aprobado. El objetivo no es otra IA, sino que la utilidad elija cursos que puedan producir efectos comprensibles y que el mundo físico siga siendo la autoridad. [Auditoría](ai-architecture-audit.md) · [Contratos](ai-action-contracts.md).
 
 ## 1. Arquitectura objetivo (hipótesis de diseño, no código)
 
@@ -457,3 +457,34 @@ Extiende §13 con AI-140..153, 153 entradas acumuladas. No se modifica la priori
 ### 14.3. Prioridad de continuidad
 
 El paquete NEC mantiene precedencia de factibilidad y resultado, ahora con identidad y cantidad real de la alternativa; #49/#91/#228 siguen independientes y CI completa roja según §13.2 (sin nueva ejecución). El trabajo siguiente de auditoría permitido es geometría/acceso (incl. refugios reales, admisión, ocupación, rutas y agua), y revalidación de progreso/interrupción de trabajo y cuidado. Después, variantes root/tickets y contratos estacionales macro pendientes. #76 se trata como control existente y no defecto confirmado de cantidad de ingesta en master; ninguna issue relacionada se cierra ni cambia de prioridad sin verificación y aprobación. #231 sigue documental.
+
+## 15. Refinamiento de factibilidad física y llegada tras A17 (2026-12-18)
+
+A17 amplía a 167 entradas. Prioridad propuesta adicional AI-154 (P0 candidato) por estado estacionario de sueño dentro de intervalo .3–.6; mecanismo estático distinto de wake/food. AI-155 muestra el mismo defecto de composición para un asiento no station. No abrir una candidata ni ejecutar fixture sin aprobación. Mantener la separación #49/#91/#228 y #229/#230; ausencia de recovery por llegada no implica que todos los casos de sleep sin alivio tengan esa causa.
+
+### 15.1. Contrato de ruta y efecto, ampliación de D1/D3/D4/D5
+
+- Candidate: distinguir entity/point/working tile, medio(s) legítimos, origen del conocimiento, distancia geométrica, estado topológico, requisitos de admisión, coste estimado/incierto y efecto esperado; no ejecutar A* ni RNG adicional por cada fila sin presupuesto aprobado.
+- Attempt: routeStatus = pending (budget/cooldown) / found / gave_up / no_route / blocked / geometrically_arrived, separado de `interactionReached` y de `effectOutcome`. Una consulta pendiente no equivale a imposible; un camino snap a suelo no autoriza interacción remota. Si el movimiento retorna Arrived y el contrato de interacción es falso, debe existir próxima fase concreta o negativa/replan visible; no bucle estacionario invisible.
+- Geometry: un predicado de paso legal para path y paso continuo, puntos de llegada por variante, huella de techo/estación/mueble/agua y acceso de barrera. Conservar márgenes históricos hasta fixtures que expliquen cuál responde a representación y cuál a acceso. No aplicar una única distancia global a todos los verbos.
+- Admission: timestamp/claim de entrada física, capacidad y posesión/propiedad por tipo; observación usa época explícita de hash. Se mantienen plazas limitadas, llegada estable y bebé comparte carrier. No reservar distant target como plaza sin decisión; no hacer omnisciente al NPC de toda ocupación futura.
+- Body and carrier: distinguir medio del cuerpo, actividad, desplazamiento y riesgo de fase. Definir protección de un pasajero/cargado mediante referencia válida al portador y su medio (no duplicar stock ni barco); si pierde medio hay transición de peligro y salida legítima. No alterar drownAt ni crear nuevo modelo térmico.
+- #170 trace: añadir al diseño de §13.5 la fase de travel, plannedMode/actualMode, routeStatus y razón, target point y predicate de llegada, positionBefore/After, estado de cobertura/admisión, snapshot tick y última entrada, efecto real (fatigue, H/T/C y stock). No llamar otra vez pathfinder ni score al observar; no expandir telemetría por defecto en esta fase.
+
+### 15.2. Escenas mínimas de aceptación futuras (no ejecución)
+
+| Hallazgos | Escena positiva y negativa | Criterio y controles |
+|---|---|---|
+| AI-154/155 | Cama a .29/.30/.45/.59/.60, posición en sala válida, orden y NPC autónomo; bench 1×1 desde .51 fuera de footprint, estación corta equivalente | Último tramo real seguido de recovery o negativo explícito; no label, no teletransportar ni usar radio global para todo. Caso exacto de tests existentes colocado en centro sigue válido. |
+| AI-156/157/160 | Bench/host válido, ruin/incomplete, sleep interior, lean-to cuatro bordes, windbreak margen permitido; pareja privada en bench vs intruso despierto | Bonus según superficie/host, cobertura física conforme a decisión, admission, privacidad y resultado no confundidos. No retocar fertilidad, calor ni sleepQuality. |
+| AI-158/159 | Dos refugios con márgenes superpuestos; target cambia sin mover; cruces de bucket 8 dentro del tick; llegada/egreso y bebé, roster normal/invertido | Época/claim y plazas coherentes, timestamp real, sin duplicados de protección o reserva indebida, restore; diferenciar diseño secuencial de simultáneo, medir coste de índices después. |
+| AI-161/162 | Orilla/nodo conocido más allá de río profundo; raft/logboat con tech y sin él; ruta de nado con edad/lesión/fatiga y trayecto mixto | Oferta con medio permitido o negativo legítimo, tiempo y exposición reales, sin garantía falsa ni riesgo forzado; preserve basket/refusals y puerta de escape. No auto-habilitar barcos para cada verbo. |
+| AI-163/164 | Diagonal con ortogonales bloqueadas, una bloqueada, libre; direct nudge y greedy sin A* por NoRoute/denegación; go_home/wander en cambio de medio | Misma topología efectiva, estado bloqueado y motivo, no contabilizar arribo inexistente; mantén comportamiento legítimo de exploración y ruta normal. |
+| AI-165/166 | Personas y agua separados por muro/obstáculo con puerta distante; orilla seca con otra fuente, pozo visible/conocido, freshwater junto a sal | Contacto físico/agua accesible sin prohibir oír; preserva radio histórico cuando realmente alcanza, sal explícita negativa y fuente desaparecida. #18/#20/#166 y decisiones D3/D4. |
+| AI-167 | Madre/infant cargado con embarcación válida y pérdida de medio, control no cargado, frío próximo a umbral | Medio/clock del pasajero correcto, ninguna muerte/beneficio artificial por falta de un barco individual, estado vivo y stock/restore coherentes; no eliminar riesgo auténtico ni superar capacidad aprobada. |
+
+### 15.3. Secuenciación
+
+- Revisar AI-154/155 como slice ATT/TGT de composición de llegada antes de ajustar utility de sueño. Es un caso donde una corrección focal de contrato puede preceder a una migración global, siempre con autorización y controles completos. #49 sigue su propia rama.
+- Acordar geometría de cubierta/estación, acceso de contacto, fase y owner de ocupación antes de cambios de movimiento. La ruta de agua y cuidado exige D1/D3/D4/D5; la de riesgo D2. Preserve mecanismo-first #182 y #93/R13/R22; no re-pin, no bajar gates.
+- Próximo trabajo **solo estático**: preparación/progreso/reanudación e interrupciones por verbo/variante, lifecycle de temporizadores, herramientas y trabajo del objeto vs actor, contacto y orden de efectos; revisar qué partes ya corresponden a AI-18/19/45/46/92–98 y no volver a contarlas como defectos independientes. Después, root/ledger/tickets y tasas/orden macro. No cerrar #231 ni iniciar intervención funcional sin revisión explícita.

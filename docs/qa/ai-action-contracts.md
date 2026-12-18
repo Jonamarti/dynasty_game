@@ -1,6 +1,6 @@
 # Contratos de acciones NPC — auditoría estática (fase B)
 
-> Índice de consulta vigente: B15 (105 verbos), B21 (campañas #182 y límites), B22 (variantes de ingesta y cuidado). La reconciliación sintáctica no equivale a cobertura funcional exhaustiva.
+> Índice de consulta vigente: B15 (105 verbos), B21 (campañas #182 y límites), B22 (variantes de ingesta y cuidado), B23 (acceso y navegación). La reconciliación sintáctica no equivale a cobertura funcional exhaustiva.
 
 > #231 · Corte de lectura: master `516c5084d59418c443ec95ebd2548f103a407a66` (0.16.65-alpha), 2026-12-17. Solo análisis estático; no cambios de comportamiento, constantes, tests, simulaciones, RNG, baselines ni gates. Los enlaces de código son inmutables y los ejemplos numéricos son deducciones, no resultados de una partida.
 
@@ -582,3 +582,26 @@ Amplía B1/B2/B6/B13/B18/B20. No cambia el censo 105/105 ni las nueve campañas 
 | offmap/compacto, cuota | Medición de plan y acceso stock/agua según owner | relief acotado después del clock, no consumeFood y no alimentador individual | AI-99..103, A16.2: no contabilizar cuota como leche/consentimiento/dosis, distinguir aproximación acordada. |
 
 B22 evidencia: se conserva la semántica exacta #76 de cantidades, #136 de direct meal y #166 de flag salino. Las diferencias de riesgo y cuerpo corresponden a #167/#229/#230, no una nueva implementación. Los casos positivos/negativos e interacciones de §14 requieren ejecución futura autorizada, especialmente con vida/destete, cambios de rol, conocimiento de pozo y transacciones de frontera.
+
+## B23. Contratos transversales de acceso y navegación (undécima pasada)
+
+Amplía B1/B3/B4/B5/B6/B21 y B22. El censo de dispatch permanece 105/105; estas filas son fases y variantes, no nuevos verbos. Referencias y contraejemplos A17.1–3. Para cualquier verbo que viaja, diferenciar: conocimiento → medio elegible → topología → route status/budget → progreso físico → condición de llegada → admisión/permiso → transacción/efecto. Una llegada genérica nunca garantiza la última condición.
+
+| Variante | Oferta / preparación | Llegada y efecto actuales | Revalidación / contrato pendiente |
+|---|---|---|---|
+| walk/goto por tierra | Mismo componente o ruta compatible, path por tick y objetivo | Arrived d<.6, target clamped .2, sin comprobación general de efecto del verbo | AI-154/155/163: predicado específico de interacción; paso diagonal compartido. |
+| wander / go_home sin carer | Destino de Brain o de orden, advance directo | wander Blocked/Arrived acaba igual; go_home abandona Blocked | AI-164: resultado distinguido, manejo de cruce/escape, no convertir exploración fallida en éxito. |
+| go_home hacia carer | Carer vivo, banda, libre, misma región; objetivo móvil | d≤1 termina; si lejos llama travel | No confundir llegar a persona con hogar ni ordenar cruce sin contrato de dependiente. AI-05/23. |
+| nudge / control manual | speedOf, medio elegido por próximo paso; swim gate | Mismo cuerpo, pasos propios, sin A*; ajusta .65/1⁄6/.4 | AI-163: regla de barrera; la UI debe conservar capacidad de movimiento explícito y negativa. |
+| swim deliberado / implícito | Manos libres o basket válido, depth, cold/fatigue; canTravelTo estima ticks nominales | moveToward con modo swim; Needs cobra posición; travel revalida e intenta escape en agua | AI-162: coste por fase, no prometer seguridad, evitar duplicar RNG. Preservar margen de entrada >=85 vs muerte >85. |
+| raft / logboat explícito / implícito | Inventario + tech, componente correspondiente (logboat añade salt lane) | Modo boat/logboat, .65; interruption y banco seco al abortar; pérdida de craft invalida | AI-161/164/167: oferta autónoma no equivale a capacidad de executor, protección de pasajero/carga y retiro seguro. |
+| drink natural / well / salina | Memoria/visible y canTravelTo; sal solo orden explícita | Vecindad ±2 o pozo margin2, alivio T−6/tick; sal T+4/health−1 | AI-166: acceso real de fuente y lado sin eliminar margen histórico; AI-143 de comunicación de well distinto. |
+| reachBuilding (obra, take, store, estación, social institucional) | Target building, requirement opcional y propertyEvent | Footprint o station d≤.6, si fuera viaja e ignora Arrived hasta contains | AI-155/157: objetivo utilizable y fallback si llegada no satisface; no sustituir todos los requisitos físicos/legales por centro. |
+| shelter (windbreak / lean-to / interior) | Selección nominal warmth, hasRoomFor y mayUse | reachBuilding, entrada forzada solo roofed, fatigue−.2, termina por C<8/T>45/H>55 | AI-06/#49/#91; margen térmico, geometría, admisión y mejora marginal separados, AI-157/158/159. |
+| sleep libre / techo / superficie | Fatigue, comfort/dark, restShelter y ocupación; superficie asignada en ejecución | wakeReason, roof admission, interior/roofed, mueble d≤.3, recovery real de tile | AI-154: última fase no converge; AI-04 #228 aparte. Superficie elegible y efecto medido, no label. |
+| rest libre / techo / bench | Fatigue, restFurniture o restShelter; order explícita permite vigilar descansado | wakeReason, reachBuilding, bonus de mueble si presente, fatigue−.35×quality | AI-155/156: validar asiento/host, no quitar descanso libre; AI-160: roof de private rest no es furniture. |
+| contacto con persona (talk/give/nurse/attack/etc.) | Target vivo y roles de cada verbo, actualiza coordenadas | approach d≤1.6 (+weapon reach si ataque), timers y efecto posterior | AI-165: oído, vista y contacto a través de barrera no son equivalentes; preservar política de alcance de arma, no tocar combate. |
+| admisión física y dependiente cargado | sync al inicio tick, occupants orden por entrada, carrier comparte place | Capacidad por building, calor según presencia; carry sync al final | AI-158/159/167: claim, snapshot y medio del carrier; no doble reserva ni protección inventada. |
+| medianoche / compacto | roofOverSleeper + admisión; private rest usa buildingAt; offmap asigna hogar local por ID y capacity | muestra mood/hearth/privacidad y conception, no garantiza sueño real | AI-32/160: host vs objeto accionable; conservar compactNightShelter y no cambiar fecundidad. |
+
+B23 no acredita paridad entre medios, ningún fixture nuevo ni cierre de A/B integral. Criterios de pruebas futuros §15, en coordinación #170/#182. No reemplazar A* ni recalibrar hambre, frío, velocidad, profundidad o alcance durante auditoría.
