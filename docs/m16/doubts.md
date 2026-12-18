@@ -1,5 +1,9 @@
 # M16 doubts
 
+## #234 V0 / V1a — 2026-12-18 (R0, open policy decisions)
+
+At master 516c5084, Brain.ts:3586–3637/4183–4211 may score sleep/rest while ActionSystem.ts:4713–4729 would stop before movement/recovery. Neutral extraction is unambiguous; filtering and arbitration are not. AI-03 rest and comfort scale, simultaneous pressure, known risk/no-admissible-offer behavior, and D1–D8 policy boundaries need owner review. Do not change thresholds or priority. See [contract](../qa/m16-234-action-gates.md). #170 OBS drafts are not on master; complete scoped observation is pending their reconciliation, not assumed present.
+
 ## M16 2.21 — resuelto: comarca y tamaño identificados, 2026-10-22
 
 El cotejo de la silueta del río identifica 470,125; los escalones de 9,6 píxeles
