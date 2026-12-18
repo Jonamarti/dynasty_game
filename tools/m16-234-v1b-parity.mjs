@@ -1,4 +1,4 @@
-/** #234 V1a: exact clean/clean parity of the unchanged #227 winter recipe.
+/** #234 V1b: exact clean/clean parity of the unchanged #227 winter recipe.
  * No observers, policy, fixture or gate changes. Fail closed on missing data. */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -40,9 +40,9 @@ for (let i = 0; i < labels.length; i++) {
     finalActor: a.final, counters: a.telemetry, max: a.max });
   console.log('PARITY ' + label + ': 81 checkpoint boundaries, actor and telemetry identical');
 }
-const result = { schema: 1, baseline: '516c5084d59418c443ec95ebd2548f103a407a66', candidate: '0a3bd8fec5bccb25128c2eeaf7a4c651b0ad9cc3',
+const result = { schema: 1, baseline: '0a3bd8fec5bccb25128c2eeaf7a4c651b0ad9cc3', candidate: '3aea97e2ff898df0c8397c94875916f4aa6ed643',
   recipe: 'a79b3412baab568ecf3e1d64eaf94c9d2bb0d864', scenes: 14, ticksPerScene: 80, canonicalBoundariesCompared: 1134,
   simulationTicksExecuted: 2240, summary };
 writeFileSync(join(dir, 'summary.json'), JSON.stringify(result, null, 2) + '\n');
-console.log('PARITY: 14/14 scenes, 1,134 paired boundaries; exact clean master versus clean V1a.');
+console.log('PARITY: 14/14 scenes, 1,134 paired boundaries; exact clean V1a parent versus clean V1b.');
 console.log('This establishes neutral extraction in these fixtures, not a behavioral fix or OBS integration.');
