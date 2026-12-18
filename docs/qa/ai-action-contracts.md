@@ -1,6 +1,6 @@
 # Contratos de acciones NPC — auditoría estática (fase B)
 
-> Índice de consulta vigente: B15 (105 verbos), B21 (campañas #182 y límites). La reconciliación sintáctica no equivale a cobertura funcional exhaustiva.
+> Índice de consulta vigente: B15 (105 verbos), B21 (campañas #182 y límites), B22 (variantes de ingesta y cuidado). La reconciliación sintáctica no equivale a cobertura funcional exhaustiva.
 
 > #231 · Corte de lectura: master `516c5084d59418c443ec95ebd2548f103a407a66` (0.16.65-alpha), 2026-12-17. Solo análisis estático; no cambios de comportamiento, constantes, tests, simulaciones, RNG, baselines ni gates. Los enlaces de código son inmutables y los ejemplos numéricos son deducciones, no resultados de una partida.
 
@@ -558,3 +558,27 @@ H = evidencia histórica con SHA/fixture explícito y límite de escena; T = sui
 | COO + ROOT/MAC/LOD (ampliación) | T: B18–B20 y A13/A14, pruebas de journey/tráfico/escrow, unión y conservación; no evidencia de todas las combinaciones. | Cruce de dos dueños/tickets, avisos/case, viaje y reloj, recursos físicos, macro union/away, save/load, memoria y hechos colectivos. Separar tests de root del perfil aislado; no ampliar #170 sin decisión. |
 
 Próxima revisión funcional, si se autoriza: cada ficha usa direct positive + direct negative + autonomía real donde corresponde + control de observación y persistencia. Los títulos de las suites no garantizan la semántica de cada aserción. El historial de pilotos no es veredicto CI de master actual. No sumar casos de tests y replays como denominador de capacidades; existe una correspondencia 105/105, 9 campañas primarias, no 105 capacidades aprobadas.
+
+## B22. Variantes de ingesta, agua, cuidado y eventos de resultado (décima pasada)
+
+Amplía B1/B2/B6/B13/B18/B20. No cambia el censo 105/105 ni las nueve campañas de B21. La fuente de verdad de porción es el débito real de #76 (ya en master); cuidado y viaje tienen contratos distintos. Citas de implementación de A16.1–3. Cada subfila identifica semántica distinta, no un verbo adicional ni cobertura ejecutada.
+
+| Variante / actor y beneficiario | Oferta, conocimiento y admisión | Fase física y resultado | Continuación, negativo y hueco |
+|---|---|---|---|
+| eat por hambre, propio | bestFoodFor + winterReserve; appeal de preferencia/craving/creencia; cantidad positiva no ponderada por q | Consume 0<q≤1 real del pack; N/W, macros, riesgo por evento; testigo inmediato en doEat | H≤0 termina; target agotado retoma bestFoodFor. AI-141/142, #167. |
+| eat por sed, propio | hydratingFood por W unitario, foodToEat compartido; classic milk=0, continental milk>0 | Idéntico consumeFood, efecto T saturado, H y enfermedad concurrentes | AI-07/140/141/142: no perder búsqueda o target, no confundir bridge nominal con alivio. |
+| eat explícito genérico / nombrado / panel, actor | order exige vivo y canWalk; panel eatItem solo autoridad/canonicalidad, no elegibilidad corporal | Orden ejecuta doEat; panel consume directo y devuelve bool; riesgo consciente permitido | AI-142/152: fallback/vida/etapa; preservar explícito adulto y #167, no replicar gates de NPC en intervención manual por defecto. |
+| drink orilla natural fresca | Visible o memoria water, canTravelTo; orden busca bank | Llegada con margen ±2 en cada eje; T hasta −6/tick; compromiso breve refrescado | T=0 termina y limpia preguntas; no agua abandona. #166 conserva negativa, margen físico deliberado. |
+| drink pozo | Completo no ruined, visible o building:well recordado, abierto a todos | waterWithinReach por contains margen2; mismo T−6 | AI-143: memoria tipada, diferencia con agua natural; no permiso de edificio ajeno para pozo abierto. |
+| drink salada explícita | Salt flag del target original, orden y resume | Una tentativa T+4/health−1 y abandona, no bebida fresca sustituta | #166 integrada, NPC no la ofrece; no tratarla como riesgo con beneficio. |
+| ask_water / explorar | Sin water y sin bridge, sed alta; peers no preguntados, pregunta marcada antes de acercarse | Temporizador 6 ticks, si memory water válida transmite contado; no alivio directo. Explore busca punto | AI-140/143/144: pozo excluido, episodio no reset por fruta; AI-01/04: cold/needs limitan explorar. |
+| harvest/pick en origen | Nodo comestible o fruta, H≥eatAtSourceAt, conocimiento y riesgo | Retira q, consume y descuenta de pull; resto se transporta por room. Árbol floor(stock) y units fraccional | AI-48, #76 preservada. No equiparar grano/acorn sin procesamiento a alimento, ni todo pull a consumo. |
+| feed padre/bandmate/spouse / give ordinario | Rol, H≥30 para oferta hijo, H≥70 starving, ración aceptable y conocimiento receptor en direct meal | Alias give, acercamiento y temporizador; retiro exacto hasta 3, consume si rol actual, si no pack | AI-145/146: modo no persistido, #136 preservada, #162 pendiente; #188 despensa dependiente. |
+| give nombrado / handOver explícito | Orden itemId/count o panel quantity; regalo no-food por rama separada | give con comida ignora nombre/count y vuelve a bestFoodFor; panel transferBetweenPeople preserva dueño/estado | AI-147/133/44: validar cantidad, clase y propietario, no acreditar comida por traslado. |
+| bring_food / recuerdo | Beneficiario recordado fuera de vista, carriedNutrition nominal | Camina al recuerdo; finaliza al llegar, siguiente feed si presente, sin alivio al llegar | AI-25/145/146 y AI-24: recuerdo/caducidad, riesgo del donante, modo y destinatario. |
+| feast comida/copa, guest | Host y venue, servable evita alimentos de riesgo; guest puede caminar, H+company | Porción real de almacén o beer propia, efecto H/T y company; una vez por guest | AI-148/78: edad/destete y legitimidad del venue, #76 fracciones; no convertir porción en asistencia de todos. |
+| nurse / wet nurse / viaje a hogar | mayNurse, own/wetNursing, crying H≥25 o T≥35, home si modo | Acercar/trasladar; sesión 5 ticks, H/T saturan a cero, coste lactante por drift | AI-22/23/149/150: distinguir viaje de toma, evento nominal/delta; no coste por toma nuevo. |
+| journey/traffic, pack y bebé | Roster de viajeros, H≥45/T≥55, prioriza perecederos y appeal | Actualización necesidades, ingestión del pack, desgaste diario; no nurse, ningún pozo local | AI-150/151: vida y alimentación dependiente tras needs, no inventar raciones; comparar compact. |
+| offmap/compacto, cuota | Medición de plan y acceso stock/agua según owner | relief acotado después del clock, no consumeFood y no alimentador individual | AI-99..103, A16.2: no contabilizar cuota como leche/consentimiento/dosis, distinguir aproximación acordada. |
+
+B22 evidencia: se conserva la semántica exacta #76 de cantidades, #136 de direct meal y #166 de flag salino. Las diferencias de riesgo y cuerpo corresponden a #167/#229/#230, no una nueva implementación. Los casos positivos/negativos e interacciones de §14 requieren ejecución futura autorizada, especialmente con vida/destete, cambios de rol, conocimiento de pozo y transacciones de frontera.
