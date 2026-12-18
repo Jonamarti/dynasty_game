@@ -1,5 +1,9 @@
 # M16 doubts
 
+## #234 V1b — 2026-12-19 (R0, target and risk policy)
+
+At master 516c5084, ActionSystem.ts:1422–1429 prefers targetItemId only with Inventory.has (>=1), but Macros.ts:210–221 can debit fractional meals. Brain.ts:1156–1164 and 1261–1265 hydration offer does not use the same poison-knowledge veto as appealOf. Brain.ts:4539–4604 mixes current real-state screening and remembered water with region/swim risk. Do not silently change target selection, poison acceptance or remote knowledge in a neutral extraction; [V1b contract](../qa/m16-234-intake-gates.md) records limits and future red/green work.
+
 ## #234 V0 / V1a — 2026-12-18 (R0, open policy decisions)
 
 At master 516c5084, Brain.ts:3586–3637/4183–4211 may score sleep/rest while ActionSystem.ts:4713–4729 would stop before movement/recovery. Neutral extraction is unambiguous; filtering and arbitration are not. AI-03 rest and comfort scale, simultaneous pressure, known risk/no-admissible-offer behavior, and D1–D8 policy boundaries need owner review. Do not change thresholds or priority. See [contract](../qa/m16-234-action-gates.md). #170 OBS drafts are not on master; complete scoped observation is pending their reconciliation, not assumed present.

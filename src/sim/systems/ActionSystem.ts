@@ -28,6 +28,7 @@ import type { Household } from '../entities/Household.ts';
 import type { ResourceNode } from '../entities/ResourceNode.ts';
 import type { World } from '../core/World.ts';
 import { evaluateRestBody, type RestVerb } from '../core/RestPolicy.ts';
+import { evaluateWaterArrival } from '../core/WaterPolicy.ts';
 import { Arrival, ARRIVAL_RADIUS, type MovementSystem } from './MovementSystem.ts';
 import { hasRoomFor } from '../ai/Occupancy.ts';
 import { isUnderRoof } from './LifeSystem.ts';
@@ -35,7 +36,7 @@ import { companionBonus, rememberHurt } from './WildlifeSystem.ts';
 import type { SpatialHash } from '../core/SpatialHash.ts';
 import type { SocialSystem } from '../social/SocialSystem.ts';
 import {
-  isTrap, isHeap, isHerd, isWell, isStructure, isStationFor, type Building,
+  isTrap, isHeap, isHerd, isStructure, isStationFor, type Building,
 } from '../entities/Building.ts';
 import { SOW_SEED, SPREAD_LOAD, SOW_TICKS, REAP_TICKS, harvestYield } from '../entities/Field.ts';
 import { activeDraftLease, availableDraftHeads, claimDraftTeam, findDraftPen, hasBusyDraftPen, reservedDraftHeads, hasSeedContainer } from './Draft.ts';
@@ -1190,14 +1191,12 @@ export class ActionSystem {
     person.actionTimer = DRINK_COMMIT;
     if (!this.travel(person, ctx, 'thirst')) return;
 
-    // Movement stops within 0.6 tiles of the target, so the rounded position can
-    // land on the tile next door. Test the neighbourhood rather than one tile,
-    // otherwise people walk to the water's edge and then refuse to drink.
-    const orderedToSalt = person.saltDrinkTarget === true;
-    // A changed shore must not silently change the source the player chose.
-    // Check the requested salt source first; if it disappeared, refuse visibly.
-    const freshWithinReach = !orderedToSalt && this.waterWithinReach(person.x, person.y, ctx);
-    if (orderedToSalt && this.saltWaterWithinReach(person.x, person.y, ctx)) {
+    // Only the executor can check actual reach, after the trip. The requested
+    // source never silently changes: an explicit salt order is a separate risk.
+    const arrival = evaluateWaterArrival(person.saltDrinkTarget === true ? 'salt' : 'fresh',
+      person.x, person.y, ctx.world, ctx.buildingsById.values());
+    if (arrival.source === 'well') telemetry.count('drink_at_well');
+    if (arrival.source === 'salt') {
         // Salt water is available to a person the player explicitly sends to
         // it, but it worsens thirst and harms them. The action ends after one
         // attempt so a standing order cannot turn that warning into repeated
@@ -1209,8 +1208,8 @@ export class ActionSystem {
         this.abandon(person, 'salt_water', ctx);
         return;
     }
-    if (!freshWithinReach) {
-      this.abandon(person, 'no_water', ctx);
+    if (arrival.source === null) {
+      this.abandon(person, arrival.reason, ctx);
       return;
     }
     person.needs.thirst = Math.max(0, person.needs.thirst - 6);
@@ -1369,54 +1368,6 @@ export class ActionSystem {
       telemetry.count('water_exploration_arrived');
       this.finish(person);
     }
-  }
-
-  /**
-   * True if water is within arm's reach of (x, y).
-   *
-   * The radius is 2, not 1, and the reason is worth keeping. Movement counts
-   * "arrived" at 0.6 tiles from the target, so a person's rounded position can
-   * be one tile off the shore tile they walked to — and the water is one further
-   * tile beyond that. With a 3x3 test they reached the water's edge, were told
-   * there was no water, gave up, and stood there until they died of thirst with
-   * a lake two tiles away. It only failed sometimes, which is what made it look
-   * like a balance problem rather than a bug.
-   */
-  private waterWithinReach(x: number, y: number, ctx: ActionContext): boolean {
-    const cx = Math.round(x);
-    const cy = Math.round(y);
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        if (ctx.world.isDrinkingWater(cx + dx, cy + dy)) return true;
-      }
-    }
-    // `well`: a real second source rather than a decoration, and open to
-    // anyone the way natural water is — a spring has no owner, and neither
-    // does a well dug over one. The margin matches the water check's own
-    // leniency, for the same reason it exists there. `!building.ruined`,
-    // M11 phase 11b: a sabotaged well is a hole, not a source.
-    for (const building of ctx.buildingsById.values()) {
-      if (building.complete && !building.ruined &&
-        isWell(building.def) && building.contains(x, y, 2)) {
-        // The only way to tell a well is answering thirst at all, rather than
-        // standing built and unused while everybody still walks to the shore.
-        telemetry.count('drink_at_well');
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /** Salt water is a harmful, explicitly ordered fallback; AI never seeks it. */
-  private saltWaterWithinReach(x: number, y: number, ctx: ActionContext): boolean {
-    const cx = Math.round(x);
-    const cy = Math.round(y);
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        if (ctx.world.isSaltWater(cx + dx, cy + dy)) return true;
-      }
-    }
-    return false;
   }
 
   private doEat(person: Person, ctx: ActionContext): void {
