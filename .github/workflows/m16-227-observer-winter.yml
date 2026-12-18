@@ -1,0 +1,59 @@
+name: M16 227 observer winter decision and effect lab
+on:
+  push:
+    branches:
+      - 'experiment/m16-227-observer-winter-20261218'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  winter:
+    if: github.ref == 'refs/heads/experiment/m16-227-observer-winter-20261218'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '516c5084d59418c443ec95ebd2548f103a407a66'
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ce867a8c624a7548404695aa62a888a12c11ed2b'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Exact master versus clean and observed candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = "516c5084d59418c443ec95ebd2548f103a407a66"
+          test "$(git -C candidate rev-parse HEAD)" = "ce867a8c624a7548404695aa62a888a12c11ed2b"
+          mkdir -p "$PWD/out"
+          OUT="$PWD/out"
+          cp lab/tools/m16-227-observer-winter.mjs baseline/tools/
+          cp lab/tools/m16-227-observer-winter.mjs candidate/tools/
+          (
+            cd baseline
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-227-observer-winter.mjs -- master-clean "$OUT/master-clean.json"
+          )
+          (
+            cd candidate
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-227-observer-winter.mjs -- candidate-clean "$OUT/candidate-clean.json"
+            ./node_modules/.bin/vite-node tools/m16-227-observer-winter.mjs -- candidate-observed "$OUT/candidate-observed.json"
+          )
+          node lab/tools/m16-227-observer-winter-compare.mjs "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winter-decision-effect-witness
+          path: out/
+          if-no-files-found: warn
