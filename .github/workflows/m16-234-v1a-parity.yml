@@ -1,0 +1,64 @@
+name: M16 234 V1a exact winter parity
+on:
+  push:
+    branches:
+      - 'experiment/m16-234-v1a-parity-20261218'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  winter:
+    if: github.ref == 'refs/heads/experiment/m16-234-v1a-parity-20261218'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '516c5084d59418c443ec95ebd2548f103a407a66'
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '0a3bd8fec5bccb25128c2eeaf7a4c651b0ad9cc3'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'a79b3412baab568ecf3e1d64eaf94c9d2bb0d864'
+          path: recipe
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Run the exact historical 14-scene recipe on both clean builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = "516c5084d59418c443ec95ebd2548f103a407a66"
+          test "$(git -C candidate rev-parse HEAD)" = "0a3bd8fec5bccb25128c2eeaf7a4c651b0ad9cc3"
+          test "$(git -C recipe rev-parse HEAD)" = "a79b3412baab568ecf3e1d64eaf94c9d2bb0d864"
+          mkdir -p "$PWD/out"
+          OUT="$PWD/out"
+          cp recipe/tools/m16-227-observer-winter.mjs baseline/tools/
+          cp recipe/tools/m16-227-observer-winter.mjs candidate/tools/
+          (
+            cd baseline
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-227-observer-winter.mjs -- master-clean "$OUT/master-clean.json"
+          )
+          (
+            cd candidate
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-227-observer-winter.mjs -- candidate-clean "$OUT/candidate-clean.json"
+          )
+          node lab/tools/m16-234-v1a-parity.mjs "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-234-v1a-winter-parity
+          path: out/
+          if-no-files-found: warn
