@@ -33,7 +33,8 @@ import { telemetry } from '../core/Telemetry.ts';
 import { CONVERSATION_MODES, chooseMode } from '../social/Conversation.ts';
 import { isTrap, isHeap, isHerd, isStationFor } from '../entities/Building.ts';
 import { operationalWell } from '../core/WaterPolicy.ts';
-import { hasMealAmount } from '../core/MealPolicy.ts';
+import { assessMealStock, hasMealAmount } from '../core/MealPolicy.ts';
+import { evaluateRestBody } from '../core/RestPolicy.ts';
 import { earthworkWorkRefusal } from '../core/Earth.ts';
 import { SOW_SEED, SPREAD_LOAD } from '../entities/Field.ts';
 import { ORCHARD_SPACING, findPlantingSpot, plantable } from '../entities/Orchard.ts';
@@ -52,7 +53,7 @@ import type { Tree } from '../entities/Tree.ts';
 import type { Animal } from '../entities/Animal.ts';
 import { chooseCravingFood } from './FoodChoice.ts';
 import { observeFoodDecision } from './FoodDecisionEvidence.ts';
-import { decisionTraceFor, type DecisionSource } from './DecisionTrace.ts';
+import { decisionTraceFor, type DecisionSource, type EntryGateObservation } from './DecisionTrace.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { GARMENT_SLOTS } from '../entities/Equipment.ts';
 import { houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
@@ -896,6 +897,7 @@ export class Brain {
    */
   think(person: Person, ctx: BrainContext, allowed?: ReadonlySet<string>): string | null {
     const trace = decisionTraceFor(person);
+    const entryChecks: EntryGateObservation[] | undefined = trace ? [] : undefined;
     const answeringAssailant = telemetry.isEnabled() && assailantOf(
       person, id => ctx.peopleById?.get(id), ctx.time.tick,
     ) !== null;
@@ -908,7 +910,8 @@ export class Brain {
     };
     const { scores, found } = this.score(person, ctx,
       attention && !person.isChild && person.ideas.length > 0
-        ? value => { selection = value; } : undefined);
+        ? value => { selection = value; } : undefined,
+      entryChecks ? value => { entryChecks.push(value); } : undefined);
     // `score` sorts descending and only keeps positive scores, so the best
     // thing this person is inclined to do is at the front of whichever list
     // survives the filter — and the filtered list is still sorted, which is
@@ -929,6 +932,7 @@ export class Brain {
         person, tick: ctx.time.tick, scores, permitted: pool, final: decisionPool, allowed,
         pressures, preferredDrive, chosen: action, chosenRow, source,
         rngBeforeArbitration, rngBeforeChoice, rngAfterSelection: ctx.choiceRng.getState(),
+        entryChecks: entryChecks ?? [],
         offers: {
           water: found.water, food: found.foodToEat, foodNodeId: found.foodNode?.id ?? null,
           fruitTreeId: found.fruitTree?.id ?? null, pickupPileId: found.pickupPile?.id ?? null,
@@ -1086,7 +1090,8 @@ export class Brain {
    * looks wrong in play is the same one the tools print.
    */
   score(person: Person, ctx: BrainContext,
-    onResearch?: (selection: ResearchSelection) => void): { scores: ScoredAction[]; found: FoundTargets } {
+    onResearch?: (selection: ResearchSelection) => void,
+    onEntryGate?: (check: EntryGateObservation) => void): { scores: ScoredAction[]; found: FoundTargets } {
     const scores: ScoredAction[] = [];
     this.rememberedNodeTargets.clear();
     this.toldNodeTargets.clear();
@@ -1161,7 +1166,7 @@ export class Brain {
     const variety = drive.variety;
 
     // --- Drink -------------------------------------------------------------
-    const water = this.findWater(person, ctx);
+    const water = this.findWater(person, ctx, onEntryGate);
     if (water) {
       add('drink', thirst * 3.0 * this.proximityBonus(person, water, ctx.sightRadius));
     }
@@ -1189,6 +1194,17 @@ export class Brain {
     }
     const foodToEat = thirst > hunger && person.needs.hunger < 25 && hydratingFood
       ? hydratingFood : winterReserveFood ?? carriedFood;
+    if (onEntryGate) {
+      // Inspect only the actual shared target and its own-pack quantity.
+      // No new selection veto; the hydration/poison discrepancy stays visible.
+      const amount = foodToEat === null ? null : person.inventory.count(foodToEat);
+      const stock = foodToEat === null || amount === null ? null : assessMealStock(foodToEat, amount);
+      onEntryGate({ action: 'eat', phase: 'entry', scope: 'own_pack', mode: 'shadow',
+        status: stock === null ? 'uncertain' : stock === 'admissible' ? 'admissible' : 'physically_impossible',
+        reason: stock === null ? 'no_known_offer' : stock === 'admissible' ? null : stock,
+        itemId: foodToEat, knownAmount: amount,
+        knownPoison: foodToEat === null ? null : knowsPoisonous(person, foodToEat) });
+    }
     if (carriedFood || winterReserveFood) {
       const ordinaryEatScore = hunger * 3.2 + hunger * variety * 0.35;
       // Seeing food rot teaches the person why a durable ration matters. In
@@ -4360,6 +4376,14 @@ export class Brain {
     }
 
     scores.sort((a, b) => b.score - a.score);
+    // Shadow entry checks only for positive rest/sleep rows. No score rerun,
+    // no executor call, no filtering, and no implication of roof admission.
+    if (onEntryGate) for (const verb of ['sleep', 'rest'] as const) {
+      if (!scores.some(row => row.id === verb)) continue;
+      onEntryGate({ action: verb, phase: 'entry', mode: 'shadow',
+        ...evaluateRestBody(verb, person.needs, !!person.order, ctx.motivation.nightSleep,
+          ctx.time.dayFraction ?? (ctx.time.isNight ? 0 : 0.5), ctx.needs.circadianAmplitude) });
+    }
     lastScores.set(person.id, scores.slice(0, 6));
     lastDrives.set(person.id, drive);
     return {
@@ -4563,7 +4587,8 @@ export class Brain {
     telemetry.count(`action_target_knowledge_${visible ? 'visible' : remembered ? 'remembered' : 'unknown'}_${action}`);
   }
 
-  private findWater(person: Person, ctx: BrainContext): { x: number; y: number } | null {
+  private findWater(person: Person, ctx: BrainContext,
+    onEntryGate?: (check: EntryGateObservation) => void): { x: number; y: number } | null {
     // A visible shore is a real target; beyond sight, thirst may use only a
     // shore this person has recorded. The memory stores an exact shore tile,
     // so resolve it directly: snapping it back through a hash with a 1-tile
@@ -4588,12 +4613,14 @@ export class Brain {
     if (remembered) telemetry.count('water_memory_candidate');
 
     // `well`: open to anyone the way natural water is — see
-    // `ActionSystem.waterWithinReach` — so this asks only whether one exists
+    // `evaluateWaterArrival` — so this asks only whether one exists
     // and is finished, not `canUse`. Buildings are a plain array rather than a
     // spatial hash, on the same call every station lookup already makes: a
     // well is rare enough that scanning it costs nothing a hash would save.
     let well: { x: number; y: number } | null = null;
     let wellDist = Infinity;
+    let wellKnowledge: 'visible' | 'remembered' | null = null;
+    let wellId: number | null = null;
     for (const building of ctx.buildings) {
       // `!building.ruined`, M11 phase 11b: a scorer that sent people to a
       // sabotaged well would have them walk there, find nothing, and stand
@@ -4604,17 +4631,29 @@ export class Brain {
       // Building sightings are recorded under building:well, not water.
       const x = building.centerX, y = building.centerY;
       if (!this.canTravelTo(person, x, y, ctx)) continue;
-      if (person.distanceTo({ x, y }) > ctx.sightRadius &&
-          !person.placeMemory.hasNear(`building:${building.def.id}`, x, y)) continue;
+      const beyondSight = person.distanceTo({ x, y }) > ctx.sightRadius;
+      if (beyondSight && !person.placeMemory.hasNear(`building:${building.def.id}`, x, y)) continue;
       const d = person.distanceTo({ x, y });
       if (d < wellDist) {
         wellDist = d;
         well = { x: building.centerX, y: building.centerY };
+        if (onEntryGate) {
+          wellId = building.id;
+          wellKnowledge = beyondSight ? 'remembered' : 'visible';
+        }
       }
     }
-    if (!well) return shore;
-    if (!shore) return well;
-    return wellDist < person.distanceTo(shore) ? well : shore;
+    const target = !well ? shore : !shore ? well : wellDist < person.distanceTo(shore) ? well : shore;
+    if (onEntryGate) {
+      const isChosenWell = target !== null && target === well;
+      onEntryGate({ action: 'drink', phase: 'entry', scope: 'water_offer', mode: 'legacy_lookup',
+        status: 'uncertain', reason: target === null ? 'no_known_offer' : 'arrival_not_checked',
+        target: target ? { x: target.x, y: target.y } : null,
+        source: target === null ? null : isChosenWell ? 'well' : 'shore',
+        knowledge: target === null ? null : isChosenWell ? wellKnowledge : target === visible ? 'visible' : 'remembered',
+        buildingId: isChosenWell ? wellId : null });
+    }
+    return target;
   }
 
   /** A deliberate need may justify swimming, provided the estimated crossing

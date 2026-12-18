@@ -348,13 +348,23 @@ describe('M16 #170 OBS-1a: real decision trace', () => {
     expect(observed.checkpoint()).toEqual(clean.checkpoint());
     const decisions = report.frames.flatMap(frame => frame.decisions);
     expect(decisions.length).toBeGreaterThan(0);
-    expect(report.frames.every(frame => frame.droppedDecisions === 0)).toBe(true);
+    expect(report.frames.every(frame => frame.droppedDecisions === 0 && frame.droppedGates === 0)).toBe(true);
     for (const frame of report.frames) for (const decision of frame.decisions) {
       expect(decision.tick).toBe(frame.tick);
       expect(decision.actorId).toBe(p.id);
       expect(decision.allowed).toBeNull();
       expect(decision.atChoice.actorId).toBe(p.id);
       expect(decision.afterThink?.actorId).toBe(p.id);
+      expect(decision.entryChecks.filter(check => check.scope === 'water_offer')).toHaveLength(1);
+      expect(decision.entryChecks.filter(check => check.scope === 'own_pack')).toHaveLength(1);
+      for (const check of decision.entryChecks) {
+        expect(check.phase).toBe('entry');
+        if (check.scope === 'body') {
+          expect(check.mode).toBe('shadow');
+          expect(decision.rows.some(row => row.action === check.action)).toBe(true);
+        }
+        if (check.scope === 'water_offer') expect(check.status).toBe('uncertain');
+      }
       expect(decision.rows.every((row, i) => row.rowIndex === i && row.score > 0 &&
         (!row.inFinalPool || row.permitted))).toBe(true);
       if (decision.chosenRowIndex !== null) {
@@ -474,7 +484,7 @@ describe('M16 #170 OBS-1b: physical report integration', () => {
       const result=observed.execute('npc.trace '+id+' 12');
       if(!result.ok) throw new Error(result.error);
       const report=result.value as NpcTraceResult;
-      expect(report.schemaVersion).toBe(2);
+      expect(report.schemaVersion).toBe(3);
       expect(report.steps).toBe(12);
       expect(clean.execute('time.step 12').ok).toBe(true);
       expect(observed.checkpoint()).toEqual(clean.checkpoint());

@@ -1194,8 +1194,12 @@ export class ActionSystem {
 
     // Only the executor can check actual reach, after the trip. The requested
     // source never silently changes: an explicit salt order is a separate risk.
-    const arrival = evaluateWaterArrival(person.saltDrinkTarget === true ? 'salt' : 'fresh',
+    const request = person.saltDrinkTarget === true ? 'salt' : 'fresh';
+    const arrival = evaluateWaterArrival(request,
       person.x, person.y, ctx.world, ctx.buildingsById.values());
+    physicalTraceFor(person)?.recordGate({ tick: ctx.tick, actorId: person.id, subjectId: person.id,
+      action: 'drink', phase: 'act', request, x: person.x, y: person.y,
+      targetX: person.targetX, targetY: person.targetY, ...arrival });
     if (arrival.source === 'well') telemetry.count('drink_at_well');
     if (arrival.source === 'salt') {
         // Salt water is available to a person the player explicitly sends to
@@ -4691,9 +4695,16 @@ export class ActionSystem {
     // Keep this call in the executor and in the original order: it also
     // owns work telemetry and family/danger interruption, not just a query.
     const interrupted = this.interruption(person, ctx, { ignoreLaden: true, ignoreNeeds: true });
+    const trace = physicalTraceFor(person);
+    trace?.recordGate({ tick: ctx.tick, actorId: person.id, subjectId: person.id,
+      action: verb, phase: 'continuation', scope: 'interruption',
+      status: interrupted ? 'rule_refused' : 'admissible', reason: interrupted, order: person.order });
     if (interrupted) return interrupted;
-    return evaluateRestBody(verb, person.needs, !!person.order, ctx.motivation.nightSleep,
-      ctx.dayFraction ?? (ctx.isNight ? 0 : 0.5), ctx.needs.circadianAmplitude).stopReason;
+    const body = evaluateRestBody(verb, person.needs, !!person.order, ctx.motivation.nightSleep,
+      ctx.dayFraction ?? (ctx.isNight ? 0 : 0.5), ctx.needs.circadianAmplitude);
+    trace?.recordGate({ tick: ctx.tick, actorId: person.id, subjectId: person.id,
+      action: verb, phase: 'continuation', order: person.order, ...body });
+    return body.stopReason;
   }
 
   // -------------------------------------------------------------------------

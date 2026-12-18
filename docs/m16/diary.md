@@ -1,5 +1,9 @@
 # M16 diary
 
+## #234 V1c — 2026-12-19 (experimental, no merge)
+
+Reconcile OBS drafts at exact SHAs with neutral V1a/V1b, retain separate effect and gate streams, add read-only shadow entry queries and actual execution observations. See Developer Toolkit slice 8. No new selector, policy, version or baseline. Exact clean/observed parity and CI pending; do not treat this as integrated acceptance.
+
 ## #234 V1b — 2026-12-19 (candidate)
 
 [Shared intake contract](../qa/m16-234-intake-gates.md), stacked on #235. V1a exact winter parity 50410002136 green (1,134 boundaries); unit/build, fast, runtime and matrices match as documented. E2E 4/4 cancelled and retried. Extract pure meal and water-arrival gates, with actual debit and telemetry owned by existing executor. R0: fractional target fallback, hydration poison policy, knowledge/route provenance and selector integration pending. CI pending; no merge.

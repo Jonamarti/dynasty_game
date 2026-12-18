@@ -1,3 +1,7 @@
+## 2026-12-19 — M16 #234 V1c — experimental scoped gate observations
+
+- Reconcile exact OBS-1a/1b #232/#233 with V1a/V1b #235/#236 on a separate experiment branch. Schema 3 of existing npc.trace captures legacy water provenance, explicitly shadow own-pack and positive rest body entry checks, and actual continuation/arrival/meal transaction outcomes separately from physical effects. Preserve utility, all pools, execution order, RNG, telemetry and persistence; update old OBS water test to exercise the extracted real gate. Fast and three-arm exact parity pending; no merge or version change.
+
 ## 2026-12-18 — M16 #170/#231 — OBS-1b physical effect witnesses (candidate)
 
 - Extend `npc.trace` to schema 2 with bounded, actor-scoped actual effects: debited meal portions including direct feeding and illness, fresh/salt intake, admitted fatigue recovery, real thermal updates, nursing, killed-quarry meat credit and stop notifications before UI filtering. Preserve existing observation and physical arithmetic; no invented completion/causal attribution, general work progress or new physiology. Seven focused tests across the existing fast suites; exact combined CI and R13 pending. No gameplay, version, gate, baseline or RNG changes.

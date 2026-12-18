@@ -180,8 +180,12 @@ describe('M16 #170 OBS-1b: actual physical effect boundaries', () => {
     try {
       expect(consumeFood(p, 'apple', 5)).toBe(false);
       expect(trace.recorder.drain().effects).toEqual([]);
+      expect(trace.recorder.drainGates().gateChecks).toEqual([expect.objectContaining({
+        scope:'meal_transaction',status:'physically_impossible',reason:'no_food',acceptedAmount:0})]);
       p.inventory.add('apple', 0.25);
       expect(consumeFood(p, 'apple', 6)).toBe(true);
+      expect(trace.recorder.drainGates().gateChecks).toEqual([expect.objectContaining({
+        scope:'meal_transaction',status:'admissible',reason:null,acceptedAmount:0.25,requestedPortion:1})]);
       expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
         kind: 'meal', tick: 6, actorId: p.id, subjectId: p.id, source: 'pack',
         amount: 0.25, item: 'apple', before: {hunger:80,thirst:20}, after:{hunger:76,thirst:18.5},
@@ -229,17 +233,23 @@ describe('M16 #170 OBS-1b: actual physical effect boundaries', () => {
     try {
       p.action='drink'; p.needs.thirst=20;
       a.doDrink(p,c);
+      expect(trace.recorder.drainGates().gateChecks).toEqual([expect.objectContaining({
+        scope:'arrival',status:'admissible',source:'shore',request:'fresh'})]);
       expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
         kind:'water',source:'fresh',thirstBefore:20,thirstAfter:14,healthBefore:p.health,healthAfter:p.health})]);
       const health=p.health;
       p.action='drink';p.saltDrinkTarget=true;salt.mockReturnValue(true);
       a.doDrink(p,c);
+      expect(trace.recorder.drainGates().gateChecks).toEqual([expect.objectContaining({
+        scope:'arrival',status:'risky',source:'salt',request:'salt'})]);
       expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
         kind:'water',source:'salt',thirstBefore:14,thirstAfter:18,healthBefore:health,healthAfter:health-1})]);
       p.action='drink';p.saltDrinkTarget=false;fresh.mockReturnValue(false);salt.mockReturnValue(false);
       a.doDrink(p,c);
       expect(trace.recorder.drain().effects).toEqual([]);
       expect(c.onStopped).toHaveBeenLastCalledWith(p,'drink','no_water');
+      expect(trace.recorder.drainGates().gateChecks).toEqual([expect.objectContaining({
+        scope:'arrival',status:'physically_impossible',reason:'no_water',source:null})]);
     } finally { trace.detach(); }
   });
 
@@ -277,7 +287,53 @@ describe('M16 #170 OBS-1b: actual physical effect boundaries', () => {
       const report=trace.recorder.drain();
       expect(report.effects).toHaveLength(512);
       expect(report.droppedEffects).toBe(1);
+      const gates=trace.recorder.drainGates();
+      expect(gates.gateChecks).toHaveLength(512);
+      expect(gates.droppedGates).toBe(1);
+      expect(trace.recorder.drainGates()).toEqual({gateChecks:[],droppedGates:0});
       expect(trace.recorder.drain()).toEqual({effects:[],droppedEffects:0});
+    } finally { trace.detach(); }
+  });
+});
+
+describe('#234 V1c: actual continuation gate order', () => {
+  it('records a body refusal only after the interruption gate clears, without recovery', () => {
+    const p=eater(), c=context(p), a=actions();
+    c.needs=makeConfig().needs; c.dayFraction=0.5; c.isNight=false;
+    const executor=a as unknown as {doRest(p:Person,c:ActionContext):void};
+    const trace=attachPhysicalTrace(p);
+    try {
+      p.action='rest'; p.order=null; p.needs.hunger=60; p.needs.thirst=60; p.needs.fatigue=50;
+      executor.doRest(p,c);
+      expect(trace.recorder.drainGates().gateChecks).toEqual([
+        expect.objectContaining({scope:'interruption',status:'admissible',reason:null}),
+        expect.objectContaining({scope:'body',status:'rule_refused',reason:'thirsty',stopReason:'thirsty'}),
+      ]);
+      expect(trace.recorder.drain().effects).toEqual([]);
+      expect(p.needs.fatigue).toBe(50);
+      p.action='rest'; p.order=null;
+      vi.mocked(a.interruption).mockReturnValue('baby_crying');
+      executor.doRest(p,c);
+      expect(trace.recorder.drainGates().gateChecks).toEqual([
+        expect.objectContaining({scope:'interruption',status:'rule_refused',reason:'baby_crying'}),
+      ]);
+      expect(trace.recorder.drain().effects).toEqual([]);
+    } finally { trace.detach(); }
+  });
+
+  it('records the ordered-rest exception without pretending a meal or recovery occurred', () => {
+    const p=eater(), c=context(p), a=actions();
+    c.needs=makeConfig().needs; c.dayFraction=0.5; c.isNight=false;
+    const executor=a as unknown as {doRest(p:Person,c:ActionContext):void};
+    const trace=attachPhysicalTrace(p);
+    try {
+      p.action='rest'; p.order='rest'; p.needs.hunger=p.needs.thirst=p.needs.fatigue=0;
+      executor.doRest(p,c);
+      const gates=trace.recorder.drainGates().gateChecks;
+      expect(gates).toHaveLength(2);
+      expect(gates[1]).toMatchObject({scope:'body',status:'admissible',reason:'rested',stopReason:null,order:'rest'});
+      expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
+        kind:'fatigue_recovery',fatigueBefore:0,fatigueAfter:0})]);
     } finally { trace.detach(); }
   });
 });

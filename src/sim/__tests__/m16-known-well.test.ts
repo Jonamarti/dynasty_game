@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Brain, type BrainContext } from '../ai/Brain.ts';
+import type { EntryGateObservation } from '../ai/DecisionTrace.ts';
 import { Building, BUILDINGS } from '../entities/Building.ts';
 import { Person } from '../entities/Person.ts';
 import { RNG } from '../core/RNG.ts';
@@ -20,9 +21,9 @@ function wellSearch() {
     sightRadius: 5,
   } as unknown as BrainContext;
   const brain = new Brain();
-  const find = () => (brain as unknown as {
-    findWater: (person: Person, ctx: BrainContext) => { x: number; y: number } | null;
-  }).findWater(person, ctx);
+  const find = (onGate?: (check: EntryGateObservation) => void) => (brain as unknown as {
+    findWater: (person: Person, ctx: BrainContext, onGate?: (check: EntryGateObservation) => void) => { x: number; y: number } | null;
+  }).findWater(person, ctx, onGate);
   return { person, well, find };
 }
 
@@ -76,5 +77,25 @@ describe('M16: autonomous water discovery is situated', () => {
     well.complete = true;
     well.durability = 0; // ruined is derived from durability, not assignable
     expect(find()).toBeNull();
+  });
+});
+
+describe('#234 V1c: actual water lookup provenance without arrival claims', () => {
+  it('distinguishes no known offer, remembered well and visible well', () => {
+    const { person, well, find } = wellSearch();
+    const checks: EntryGateObservation[] = [];
+    const read = () => find(check => checks.push(check));
+    expect(read()).toBeNull();
+    expect(checks[0]).toMatchObject({scope:'water_offer',status:'uncertain',reason:'no_known_offer',target:null});
+    person.placeMemory.remember('building:well',well.centerX,well.centerY,1,2);
+    expect(read()).toEqual({x:well.centerX,y:well.centerY});
+    expect(checks[1]).toMatchObject({scope:'water_offer',status:'uncertain',reason:'arrival_not_checked',
+      source:'well',knowledge:'remembered',buildingId:well.id});
+    person.x=well.centerX-1;person.y=well.centerY;
+    expect(read()).toEqual({x:well.centerX,y:well.centerY});
+    expect(checks[2]).toMatchObject({scope:'water_offer',status:'uncertain',source:'well',knowledge:'visible'});
+    well.durability=0;
+    expect(read()).toBeNull();
+    expect(checks[3]).toMatchObject({status:'uncertain',reason:'no_known_offer'});
   });
 });

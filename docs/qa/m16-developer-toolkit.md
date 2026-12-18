@@ -78,3 +78,28 @@ The existing `npc.trace <id> <1..60 ticks>` now returns schemaVersion 2 with per
 | stop_notice | Simulation.noteStop before its player-facing filtering, target and reason at notification | Not necessarily a completed interruption; other direct notice paths and silent finishes are not yet covered. |
 
 No changes to rates, physical rules, knowledge, RNG, save format, simulation version, CI, historical references or acceptance gates. The source call sites supply the known provider only to the observer; no new gameplay data is passed into selection. No generic inference from tick deltas. Uninstrumented effects and unfinished work progress remain unknown, not zero. Next increment: work progress/actual inventory and structure debits, lifecycle outcomes, additional stop paths and exact decision/attempt identity, after this candidate's verification. Seven focused tests in two already fast-registered suites cover fractional and risky meals, donor/recipient, fresh/salt/no water, rest/sleep admission, bounded records, full checkpoint parity including real thermal samples, and the actual stop-notice boundary. Controls of isolated executor methods use prepared/stubbed travel or wake gates and do not claim autonomous capability. Exact combined CI/R13 and matrix comparison required; no local run.
+
+## Experimental slice 8 — scoped gates (OBS + #234 V1c, 2026-12-19)
+
+This branch reconciles exact #232/#233 with #235/#236 for validation only.
+`npc.trace` schemaVersion 3 adds `entryChecks` to each actual decision and
+`gateChecks` / `droppedGates` to each tick frame. No second observer, score
+rerun, new RNG, state, telemetry counter, or selection filter. With no
+subscription, no shadow entry queries or observation objects are constructed.
+
+Entry water lookup records the actual winning legacy source (shore or well)
+and visible/remembered provenance from its existing branch, not an extra
+search. Its outcome is uncertain: absence of a known offer is not absence
+of water, and a known offer is not physical arrival. Entry own-pack and
+positive sleep/rest body checks are **shadow** queries, not gates used by
+selection; they expose only the shared target or body snapshot, not per-row
+target provenance. The real permitted/final rows remain unchanged.
+Execution witnesses are recorded at the actual continuation interruption
+and body checks (body omitted when the earlier gate stops), actual water
+arrival, and meal transaction acceptance/rejection. An accepted transaction
+is not itself a relief, and a zero-effect admitted rest is possible. Effects
+remain independent. Gate cap 512 per command, explicit drops, no total
+ordering across lists or persistent attempt identity. No route/permission/
+capacity coverage claim, no arbitration change, no policy decision for
+missing offers, risk, orders, minors or care. Reconcile and verify before
+functional use; master and original OBS PRs are not modified.

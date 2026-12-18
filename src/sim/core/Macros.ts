@@ -22,7 +22,7 @@ import { isRisky, sicken } from '../entities/Body.ts';
 import type { RNG } from './RNG.ts';
 import { t } from '../../i18n/i18n.ts';
 import { captureMealEvidence, recordMealOutcome, type MealOutcome } from './MealOutcomeEvidence.ts';
-import { intakeState, physicalTraceFor, type PhysicalEffect } from './PhysicalTrace.ts';
+import { intakeState, physicalTraceFor, type PhysicalEffect, type ActionGateObservation, type PhysicalTraceRecorder } from './PhysicalTrace.ts';
 
 export type Macro = 'fat' | 'protein' | 'carb';
 export const MACROS: readonly Macro[] = ['fat', 'protein', 'carb'];
@@ -212,20 +212,46 @@ function fallIll(person: Person, itemId: string, eaten: number, tick: number, si
   return 'poisoning_event';
 }
 
+type MealGateReason = Extract<ActionGateObservation, { scope: 'meal_transaction' }>['reason'];
+function observeMealGate(
+  recipientTrace: PhysicalTraceRecorder | undefined, providerTrace: PhysicalTraceRecorder | undefined,
+  person: Person, provider: Person | undefined, fromPack: boolean, itemId: string, tick: number,
+  portion: number, acceptedAmount: number, reason: MealGateReason,
+): void {
+  if (!recipientTrace && !providerTrace) return;
+  const event: ActionGateObservation = { tick, actorId: fromPack ? person.id : provider?.id ?? null,
+    subjectId: person.id, action: 'eat', phase: 'act', scope: 'meal_transaction', itemId,
+    status: reason === null ? 'admissible' : reason === 'invalid_portion' ? 'rule_refused' : 'physically_impossible',
+    reason, source: fromPack ? 'pack' : 'predebited',
+    requestedPortion: Number.isFinite(portion) ? portion : null, acceptedAmount };
+  recipientTrace?.recordGate(event);
+  providerTrace?.recordGate(event);
+}
+
 function eatFoodUnit(
   person: Person, itemId: string, tick: number, cravingsEnabled: boolean, fromPack: boolean,
   sickRng?: RNG, continentalWater = false, portion = 1, provider?: Person,
 ): boolean {
+  const recipientTrace = physicalTraceFor(person);
+  const providerTrace = provider && provider !== person ? physicalTraceFor(provider) : undefined;
   const def = mealDefinition(itemId);
-  if (!def) return false;
+  if (!def) {
+    observeMealGate(recipientTrace, providerTrace, person, provider, fromPack, itemId, tick, portion, 0, 'not_edible');
+    return false;
+  }
   // M15 11c: forage already removed this unit from the bush/tree. Requiring
   // another unit in inventory destroyed the harvest without relieving hunger.
   // Check before telemetry too, or a failed meal masquerades as a real one.
-  if (!validMealPortion(portion)) return false;
+  if (!validMealPortion(portion)) {
+    observeMealGate(recipientTrace, providerTrace, person, provider, fromPack, itemId, tick, portion, 0, 'invalid_portion');
+    return false;
+  }
   const amount = fromPack ? person.inventory.remove(itemId, portion) : portion;
-  if (!hasMealAmount(amount)) return false;
-  const recipientTrace = physicalTraceFor(person);
-  const providerTrace = provider && provider !== person ? physicalTraceFor(provider) : undefined;
+  if (!hasMealAmount(amount)) {
+    observeMealGate(recipientTrace, providerTrace, person, provider, fromPack, itemId, tick, portion, 0, 'no_food');
+    return false;
+  }
+  observeMealGate(recipientTrace, providerTrace, person, provider, fromPack, itemId, tick, portion, amount, null);
   const intakeBefore = recipientTrace || providerTrace ? intakeState(person) : null;
   // Observe only actual debited meals, before learning or physiological relief.
   const evidence = telemetry.isEnabled()

@@ -5,6 +5,7 @@ import type { Person } from '../entities/Person.ts';
 import type { ScoredAction } from './Brain.ts';
 import type { DrivePressures } from './Drives.ts';
 import type { CommitmentDrive } from './Commitment.ts';
+import type { RestBodyAssessment, RestVerb } from '../core/RestPolicy.ts';
 
 export type DecisionSource = 'urgent_drink' | 'urgent_food' | 'urgent_food_explore' |
   'continue_route' | 'utility_choice' | 'fallback_wander' | 'restricted_no_action';
@@ -42,6 +43,19 @@ export interface SurvivalOffers {
   nursingChildId: number | null; waterQuestionPeerId: number | null;
   explore: Point | null; waterExplore: Point | null;
 }
+/** #234 V1c: only the checks actually sampled during this think.
+ * The legacy water lookup and shadow body/stock queries are not a full
+ * admission gate and do not change the permitted/final pools. */
+export type EntryGateObservation =
+  | { action: 'drink'; phase: 'entry'; scope: 'water_offer'; mode: 'legacy_lookup';
+      status: 'uncertain'; reason: 'arrival_not_checked' | 'no_known_offer';
+      target: Point | null; source: 'shore' | 'well' | null;
+      knowledge: 'visible' | 'remembered' | null; buildingId: number | null }
+  | { action: 'eat'; phase: 'entry'; scope: 'own_pack'; mode: 'shadow';
+      status: 'admissible' | 'physically_impossible' | 'uncertain';
+      reason: null | 'not_edible' | 'no_food' | 'no_known_offer';
+      itemId: string | null; knownAmount: number | null; knownPoison: boolean | null }
+  | ({ action: RestVerb; phase: 'entry'; mode: 'shadow' } & RestBodyAssessment);
 export interface DecisionRow {
   rowIndex: number; action: string; score: number; permitted: boolean; inFinalPool: boolean;
 }
@@ -54,13 +68,15 @@ interface DecisionInput {
   rngBeforeArbitration: readonly number[] | null;
   rngBeforeChoice: readonly number[] | null; rngAfterSelection: readonly number[];
   offers: SurvivalOffers;
+  entryChecks: readonly EntryGateObservation[];
 }
 export interface DecisionObservation {
   tick: number; actorId: number; allowed: string[] | null;
   rows: DecisionRow[]; preferredDrive: CommitmentDrive | null; pressures: DrivePressures | null;
   chosen: string | null; chosenRowIndex: number | null; source: DecisionSource;
   arbitrationRngAdvanced: boolean | null; choiceConsumedDraw: boolean;
-  sharedSurvivalOffers: SurvivalOffers; atChoice: DecisionState; afterThink: DecisionState | null;
+  sharedSurvivalOffers: SurvivalOffers; entryChecks: EntryGateObservation[];
+  atChoice: DecisionState; afterThink: DecisionState | null;
 }
 const MAX_DECISIONS = 120;
 const traces = new WeakMap<Person, DecisionTraceRecorder>();
@@ -90,6 +106,7 @@ export class DecisionTraceRecorder {
       arbitrationRngAdvanced: changed(input.rngBeforeArbitration, input.rngBeforeChoice ?? input.rngAfterSelection),
       choiceConsumedDraw: input.rngBeforeChoice !== null && changed(input.rngBeforeChoice, input.rngAfterSelection) === true,
       sharedSurvivalOffers: structuredClone(input.offers),
+      entryChecks: structuredClone([...input.entryChecks]),
       atChoice: captureDecisionState(input.person), afterThink: null,
     };
     this.#decisions.push(observation);
