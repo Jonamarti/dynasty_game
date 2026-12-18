@@ -1,6 +1,6 @@
 # Contratos de acciones NPC — auditoría estática (fase B)
 
-> Índice de consulta vigente: B15 (105 verbos), B21 (campañas #182 y límites), B22 (variantes de ingesta y cuidado), B23 (acceso y navegación). La reconciliación sintáctica no equivale a cobertura funcional exhaustiva.
+> Índice de consulta vigente: B15 (105 verbos), B21 (campañas #182 y límites), B22 (variantes de ingesta y cuidado), B23 (acceso y navegación), B24 (trabajo y reanudación). La reconciliación sintáctica no equivale a cobertura funcional exhaustiva.
 
 > #231 · Corte de lectura: master `516c5084d59418c443ec95ebd2548f103a407a66` (0.16.65-alpha), 2026-12-17. Solo análisis estático; no cambios de comportamiento, constantes, tests, simulaciones, RNG, baselines ni gates. Los enlaces de código son inmutables y los ejemplos numéricos son deducciones, no resultados de una partida.
 
@@ -605,3 +605,25 @@ Amplía B1/B3/B4/B5/B6/B21 y B22. El censo de dispatch permanece 105/105; estas 
 | medianoche / compacto | roofOverSleeper + admisión; private rest usa buildingAt; offmap asigna hogar local por ID y capacity | muestra mood/hearth/privacidad y conception, no garantiza sueño real | AI-32/160: host vs objeto accionable; conservar compactNightShelter y no cambiar fecundidad. |
 
 B23 no acredita paridad entre medios, ningún fixture nuevo ni cierre de A/B integral. Criterios de pruebas futuros §15, en coordinación #170/#182. No reemplazar A* ni recalibrar hambre, frío, velocidad, profundidad o alcance durante auditoría.
+
+## B24. Fases de trabajo, banco y reanudación (duodécima pasada)
+
+Amplía B3/B4/B5/B6/B11/B12 y contratos transversales B21–23. No cambia censo 105/105. Para cada variante distinguir preparación → trabajo físico o countdown → efecto/débito → resultado → continuación/pausa/abandono. Los estados de Person no sustituyen objeto, transacción ni motivo. Evidencia y rangos A18.1–3.
+
+| Variante | Progreso y titular | Interrupción y efecto | Qué se conserva / riesgo |
+|---|---|---|---|
+| forage/gather/pick | Countdown por pull, skill inicial, workedTicks del intento; tool setup separado solo forage cuando no harpoon | Cobra al llegar a cero y chequea siguiente pull; alimentación en origen/carga separadas | Pull no bancado, stock/consumo sí; AI-15/19/48/171. Cambio de herramienta/harpoon no es trabajo de otro target. |
+| chop / felling | tree.chopProgress compartido, required por axe actual | Check y progreso; timber material al caer | AI-46 de unidades; no perder tronco parcial por pausa. |
+| build / repair / sabotage | Building.progress o durability en puntos | Check antes de trabajo; obra materialmente lista, tierra lista, repair/damage sin consumir nuevo lote por cada tick | #187/#200, AI-47; distinguir cancelar de pausar y obra de root order. |
+| haul / gather bajo build | Débito de inventario y crédito de delivered, fases de raíz build | Handoff de jugador retiene site; NPC replan/backer | Conservar #187; no asumir éxito de obra por llegada o por score. AI-19/47. |
+| sow / reap / draft | workedTicks, seed al acabar, reapFactor dinámico; crop stage/ploughYieldFactor persistidos | Check antes, lease derivado, retiro/depósito/drops reales | AI-19/46/175; campo pagado no pierde bonus al perder pen; lease no es cosecha. |
+| spread | Timer refrescado de compromiso, workedTicks 70, fase carga y fase campo | Check al recoger y primer tick en campo; guarda global de agresión, no todos los needs durante trabajo | Política medida de fase; AI-39/40, R4; no convertirlo en cada tick sin diseño. |
+| craft / prototype | Banco personal por recipe/tech, countdown recalculado con skill/awl y pace luz | Insumos/estación/tech cada tick; efecto y debit al acabar; trabajo bancado en pausa | AI-169/173, AI-65/#150/#151; alternativas y cambio de material necesitan contrato WIP. |
+| inscribe | pending y progreso en registro; materiales consumidos al comienzo | cut suma trabajo y consulta interrupción si sigue incompleto | AI-174: objeto/tech permanece, el pedido puede perder su identidad. |
+| mend_garment / dress_hide | repair/dressingProgress de unidad; timer1 como compromiso | Revalidación antes de progreso; materiales al final con rollback, cambio de dueño conserva unidad | AI-168/170: marcador no es porcentaje, método de reparación y WIP. |
+| dye / light_torch | dye 8 strokes del actor; ignición setup 3 ticks | Check antes de efecto/pigmento, fitting/ignición al terminar | AI-19: contador de intento; conservar negativos y unidad real. |
+| equip/unequip/wear / auto fitting | toolChangeTicks/action, auto muta fit antes de espera; manual al final | Revalida posesión, brazos y slot; interruption | AI-45/171: material ya montado vs espera pendiente vs pull, no tratar todo como una transacción reversible. |
+| tend / nurse / cuidado | workedTicks para cadencia de cura; sesión nurse 5 ticks y beneficiario | tend efecto por tick antes de stop; nurse ignora necesidades propias durante sesión, peligro y elegibilidad; carry automático puede borrar intención | AI-21/22/149/172/176; efecto real y prioridad de cuidado separados. |
+| resume / abandono / replan | Pedido suspendido y raíz, ventana2000, H/T/C del adulto; bank separado | Antes de think; nueva order invalida resume; finish separa stop y failed, pero noteDid puede acreditar intento | AI-18/19/31/63/93/94/172/173: causa de pausa y restablecimiento, pedido distinto de WIP. |
+
+B24 no introduce motor de tareas ni cambia timers. Para el futuro #170, medir las transiciones con identificador de intento/fase, progreso antes/después, duración de viaje/setup/trabajo/espera, motivo y hecho físico, no volver a ejecutar consultas mutantes. Criterios §16.

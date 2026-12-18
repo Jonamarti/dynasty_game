@@ -2,7 +2,7 @@
 
 > #231 · Corte de lectura: master `516c5084d59418c443ec95ebd2548f103a407a66` (0.16.65-alpha), 2026-12-17. Solo análisis estático; no cambios de comportamiento, constantes, tests, simulaciones, RNG, baselines ni gates. Los enlaces de código son inmutables y los ejemplos numéricos son deducciones, no resultados de una partida.
 
-**No autorizado para implementación.** §13 consolida la propuesta y es el punto de entrada para revisión del propietario; §14 refina supervivencia y corrige el alcance histórico de #76; §15 refina factibilidad física y llegada; las lagunas A/B siguen abiertas y ningún slice funcional está aprobado. El objetivo no es otra IA, sino que la utilidad elija cursos que puedan producir efectos comprensibles y que el mundo físico siga siendo la autoridad. [Auditoría](ai-architecture-audit.md) · [Contratos](ai-action-contracts.md).
+**No autorizado para implementación.** §13 consolida la propuesta y es el punto de entrada para revisión del propietario; §14 refina supervivencia y corrige el alcance histórico de #76; §15 refina factibilidad física y llegada; §16 refina contratos de trabajo, pausa y reanudación; las lagunas A/B siguen abiertas y ningún slice funcional está aprobado. El objetivo no es otra IA, sino que la utilidad elija cursos que puedan producir efectos comprensibles y que el mundo físico siga siendo la autoridad. [Auditoría](ai-architecture-audit.md) · [Contratos](ai-action-contracts.md).
 
 ## 1. Arquitectura objetivo (hipótesis de diseño, no código)
 
@@ -488,3 +488,34 @@ A17 amplía a 167 entradas. Prioridad propuesta adicional AI-154 (P0 candidato) 
 - Revisar AI-154/155 como slice ATT/TGT de composición de llegada antes de ajustar utility de sueño. Es un caso donde una corrección focal de contrato puede preceder a una migración global, siempre con autorización y controles completos. #49 sigue su propia rama.
 - Acordar geometría de cubierta/estación, acceso de contacto, fase y owner de ocupación antes de cambios de movimiento. La ruta de agua y cuidado exige D1/D3/D4/D5; la de riesgo D2. Preserve mecanismo-first #182 y #93/R13/R22; no re-pin, no bajar gates.
 - Próximo trabajo **solo estático**: preparación/progreso/reanudación e interrupciones por verbo/variante, lifecycle de temporizadores, herramientas y trabajo del objeto vs actor, contacto y orden de efectos; revisar qué partes ya corresponden a AI-18/19/45/46/92–98 y no volver a contarlas como defectos independientes. Después, root/ledger/tickets y tasas/orden macro. No cerrar #231 ni iniciar intervención funcional sin revisión explícita.
+
+## 16. Contratos de trabajo e interrupción después de A18 (2026-12-18)
+
+176 entradas acumuladas. No se cambia arquitectura funcional. AI-18 sigue P0 confirmado por lectura (timer heredado), AI-154 sigue candidato por llegada; AI-168 es extensión de fase distinta (marcador artificial). Mantener issues existentes #29, #75/#76, #142, #150/#151/#153, #187/#200; no abrir una PR que mezcle todo. #187 ya integrada: proteger su test de pedido raíz de construcción.
+
+### 16.1. Contrato mínimo propuesto para revisar (D1/D3/D5/D8)
+
+- `OrderIntent` vs `Candidate/Attempt` vs `Workpiece`: pedido y objetivo raíz (ej. build) separados de subfase activa (buscar/transportar/instalar). Un stop puede terminar el intento sin eliminar pieza ni pedido; una nueva orden puede sustituir pedido sin borrar obra física. Determinar explícitamente lifetime de WIP sin entidad; no implementar nuevo motor ni borrar workBank por defecto.
+- `phase` y `phaseTimeLeft` distintos de `commitmentActive` y `workDone/workRequired`. No usar timer=1 para medir 99% ni actionTotal residual para slack. Declarar unidad por tipo: work points físicos, tiempo presupuestado o pull. Conservar tool, skill, light, identidad del objeto y método según contrato, no convertirlos en un coeficiente de calibración nuevo.
+- `Pause` conserva razón, origen y beneficiario pertinente, condición de reanudación y deadline, progreso legítimo. Distinguir cry, necesidad propia, peligro, recurso inválido, cancelación y pérdida de permiso. Reevaluar cuidado sin consumir un nuevo cry. Acordar prioridad de explícito/manual #29 frente a NPC/urgent/auto, no usar D5 como override universal.
+- `Effect` con tipo y cantidad realmente debitada/creada, dueño, resultado del objeto, beneficiario, before/after y motivo. Distinguir chequeo antes de efecto, final de pull, último tick y parada posterior; no revertir de forma indiscriminada un trabajo que ya ocurrió. Requisitos de herramienta/ingrediente/permiso revalidados, identidad concreta y rollback solo de transacción incompleta.
+- `Lease` y `Workpiece`: reserva de animales, insumos o plaza debe tener owner/target, validez, fase y política de gracia; no confundir existencia de persona/target con disponibilidad. Preservar transferencias y contrato ya pagado, no duplicar capacidad ni inventar material.
+- #170, ampliar §13.5 y §15.1: snapshot de fase anterior/nueva, attemptId, rootIntentId, objectId/método/medio, phaseTimeLeft, units y workDone/required, pause reason/beneficiario/expiry, lease y stock antes/después, cuándo sucedió el efecto y qué se mantuvo al replan. Observación sin RNG ni mutación; revisar WorkEvidenceAudit #142, sin sustituir sus series históricas ni introducir dos contadores incompatibles.
+
+### 16.2. Grupos de fixtures futuros (no ejecutados)
+
+| IDs | Escenas mínimas | Aceptación propuesta |
+|---|---|---|
+| AI-18/19/168 | Unidad con 0 y 99 work points, marker timer1; intento anterior finalizado y nueva acción sin timer; dye con orden sustituida a 7/8 strokes | Progreso del trabajo correcto y slack solo por fase pertinente; nuevo intento no hereda strokes ni yield. Conservar continuidad sin depender de timer para recuperación física. |
+| AI-169/170/173 | Craft interrumpido tras 80 ticks a skillFactor .5, vuelta a1 y control constante; cambiar herramienta/luz; cambio cordage→tailoring sobre misma unidad; expiry y nuevo pedido de igual recipe | Unidad de trabajo y persistencia acordadas; ningún trabajo gratis ni pérdida no prevista de objeto/insumo. Mismo método y save/load existentes siguen válidos. |
+| AI-45/46/171 | Forage a 2 ticks de completar y cambio de manos/tool, setup detenido por sed, pérdida de herramienta, harpoon/gather/control manual; otro feller y sickle | Contabilizar setup y trabajo del pull por separado, progreso de objeto consistente, conservar estados de equip y yield, resultado visible si se abandona. No cambiar fuerza/velocidad. |
+| AI-172 | Madre ordenada en build con H/T/C bajas, bebé ya cargado y cry de hambre o sed; atención alternativa por otro cuidador, caso sin bebé y pausa por sed real | Antes de reemitir pedido evaluar condición pertinente y elección legítima, conservar fecha/beneficiario; no exigir atención automática si otra necesidad o peligro lo impide. R0/#29. |
+| AI-174 | Registro parcialmente escrito por A y completado por B mientras A camina; registro nuevo interrumpido y reanudado tras beber lejos; orden explícita vs escritura libre | Resumir a objeto nombrado o negativa/resultado legítimo, no crear registro sustituto inesperado; preservar obra y materiales aportados, no borrar registros. |
+| AI-175 | Dos cabezas leased, arador retenido/KO y otro completa campo; control breve descanso, pen perdido, lease válido y cosecha pagada | Disponibilidad/lease consistente con política aprobada, no doble reserva ni pérdida de bonus pagado, rechazo y restore. #75. |
+| AI-176 / fases | Cuidador con presión propia y paciente elegible; paciente mejora justo al final; harvest último pull, craft/cut y spread 70; orden vs NPC | Registrar trabajo y alivio efectivamente producido incluso antes de stop, interrupción y fase coherentes. No reinterpretar resultado histórico como éxito demográfico ni cambiar tasas. |
+
+### 16.3. Secuenciación y alcance
+
+ATT-1 de §13.3 debe resolver primero identidad del intento y semántica de timer/progreso/resultado (AI-18/19/168, llegada AI-154/155 como slice focal independiente). Después ATT-2/TGT: fases de fitting, banco/objeto y resume, no sustituir #187 ni #151/#153, coordinar con #200. STK/D5: leases, inventario, cuidado y conservación de pieza. La elección entre trabajo normalizado, banco temporal congelado o preparación común por método requiere decisión, no asumir que toda diferencia de unidad es defecto.
+
+Siguiente bloque de auditoría permitido: combinaciones de owners y tickets, ledger de referencias y efectos diarios/root que aún no se cruzaron conjuntamente; luego PeopleWorld/tasas y orden estacional macro. No abrir una candidata funcional, ejecutar ensayos, retocar umbrales, re-pin ni cerrar #231 sin revisión explícita.
