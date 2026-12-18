@@ -1,0 +1,74 @@
+name: M16 227 rest-only dead-end intake retry experiment
+on:
+  push:
+    branches:
+      - 'experiment/m16-227-intake-dead-end-20261218'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retry:
+    if: github.ref == 'refs/heads/experiment/m16-227-intake-dead-end-20261218'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [control, retry]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ce867a8c624a7548404695aa62a888a12c11ed2b'
+          path: game
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: game/.nvmrc
+      - name: Apply exact temporary overlay and run paired real worlds
+        env:
+          ARM: ${{ matrix.arm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C game rev-parse HEAD)" = "ce867a8c624a7548404695aa62a888a12c11ed2b"
+          mkdir -p "$PWD/out"
+          OUT="$PWD/out"
+          cp lab/tools/m16-227-observer-winter.mjs game/tools/
+          cd game
+          node ../lab/tools/m16-227-intake-dead-end-overlay.mjs "$ARM"
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          ./node_modules/.bin/vite-node tools/m16-227-observer-winter.mjs -- candidate-clean "$OUT/$ARM-clean.json"
+          ./node_modules/.bin/vite-node tools/m16-227-observer-winter.mjs -- candidate-observed "$OUT/$ARM-observed.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intake-dead-end-${{ matrix.arm }}
+          path: out/
+          if-no-files-found: warn
+  compare:
+    runs-on: ubuntu-latest
+    needs: retry
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: intake-dead-end-*
+          path: out
+          merge-multiple: true
+      - run: node tools/m16-227-intake-dead-end-compare.mjs out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intake-dead-end-summary
+          path: out/summary.json
+          if-no-files-found: warn
