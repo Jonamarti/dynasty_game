@@ -52,6 +52,7 @@ import type { Tree } from '../entities/Tree.ts';
 import type { Animal } from '../entities/Animal.ts';
 import { chooseCravingFood } from './FoodChoice.ts';
 import { observeFoodDecision } from './FoodDecisionEvidence.ts';
+import { decisionTraceFor, type DecisionSource } from './DecisionTrace.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { GARMENT_SLOTS } from '../entities/Equipment.ts';
 import { houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
@@ -894,6 +895,7 @@ export class Brain {
    * them, and the caller is the one that knows what to say about it.
    */
   think(person: Person, ctx: BrainContext, allowed?: ReadonlySet<string>): string | null {
+    const trace = decisionTraceFor(person);
     const answeringAssailant = telemetry.isEnabled() && assailantOf(
       person, id => ctx.peopleById?.get(id), ctx.time.tick,
     ) !== null;
@@ -901,6 +903,7 @@ export class Brain {
     let selection: ResearchSelection | undefined;
     const recordDecision = (action: string | null): string | null => {
       if (answeringAssailant) recordUnderAttackDecision(action);
+      trace?.finish(person);
       return action;
     };
     const { scores, found } = this.score(person, ctx,
@@ -918,7 +921,26 @@ export class Brain {
     const tieMargin = ctx.commitmentTieMargin ?? DEFAULT_CONFIG.ai.commitmentTieMargin;
     const pressures = lastDrives.get(person.id);
     let decisionPool = pool;
-    const observeDecision = (action: string | null) => {
+    let preferredDrive: CommitmentDrive | null = null;
+    const rngBeforeArbitration = trace ? ctx.choiceRng.getState() : null;
+    const observeDecision = (action: string | null, source: DecisionSource,
+      chosenRow: ScoredAction | undefined, rngBeforeChoice: readonly number[] | null) => {
+      trace?.record({
+        person, tick: ctx.time.tick, scores, permitted: pool, final: decisionPool, allowed,
+        pressures, preferredDrive, chosen: action, chosenRow, source,
+        rngBeforeArbitration, rngBeforeChoice, rngAfterSelection: ctx.choiceRng.getState(),
+        offers: {
+          water: found.water, food: found.foodToEat, foodNodeId: found.foodNode?.id ?? null,
+          fruitTreeId: found.fruitTree?.id ?? null, pickupPileId: found.pickupPile?.id ?? null,
+          pickupItem: found.pickupItem, larderId: found.larderTarget?.id ?? null,
+          takeItem: found.takeItemId, takeCount: found.takeItemCount,
+          shelterId: found.shelter?.id ?? null, restShelterId: found.restShelter?.id ?? null,
+          restFurnitureId: found.restFurniture?.id ?? null, quarryId: found.quarry?.id ?? null,
+          recipe: found.recipe, beneficiaryId: found.beneficiary?.id ?? null,
+          nursingChildId: found.nursingChild?.id ?? null, waterQuestionPeerId: found.waterQuestionPeer?.id ?? null,
+          explore: found.explorePoint, waterExplore: found.waterExplorePoint,
+        },
+      });
       if (telemetry.isEnabled()) {
         observeFoodDecision(person, found, scores, pool, decisionPool, action,
           ctx.world.waterKind !== undefined, allowed !== undefined);
@@ -937,7 +959,6 @@ export class Brain {
         ));
       }
     };
-    let preferredDrive: CommitmentDrive | null = null;
     const saveCommitment = (action: string) => {
       if (person.isPlayer || allowed || person.order !== null || person.targetX === null || person.targetY === null) {
         person.commitment = null;
@@ -1032,7 +1053,9 @@ export class Brain {
     if (urgentDrink || urgentFoodAction || urgentFoodExplore || continuingRoute) {
       const chosen = urgentDrink ? 'drink' : urgentFoodAction ? urgentFoodRow!.id :
         urgentFoodExplore ? 'explore' : person.action;
-      observeDecision(chosen);
+      observeDecision(chosen, urgentDrink ? 'urgent_drink' : urgentFoodAction ? 'urgent_food' :
+        urgentFoodExplore ? 'urgent_food_explore' : 'continue_route',
+        urgentDrink ? drinkRow : urgentFoodAction ? urgentFoodRow : urgentFoodExplore ? exploreRow : undefined, null);
       this.setup(person, chosen, ctx, found);
       saveCommitment(chosen);
       return recordDecision(chosen);
@@ -1042,9 +1065,11 @@ export class Brain {
     // the options within a band of the best — see `core/Choice.ts` for why a
     // band and not a temperature, and for why the draw is here in `think`
     // rather than in `score`.
-    const chosen = chooseAmongBest(decisionPool, ctx.choiceRng, ctx.choiceSpread)?.id
-      ?? (allowed ? null : 'wander');
-    observeDecision(chosen);
+    const rngBeforeChoice = trace ? ctx.choiceRng.getState() : null;
+    const chosenRow = chooseAmongBest(decisionPool, ctx.choiceRng, ctx.choiceSpread);
+    const chosen = chosenRow?.id ?? (allowed ? null : 'wander');
+    observeDecision(chosen, chosenRow ? 'utility_choice' : chosen === null ? 'restricted_no_action' : 'fallback_wander',
+      chosenRow, rngBeforeChoice);
     if (chosen === null) return recordDecision(null);
     this.setup(person, chosen, ctx, found);
     saveCommitment(chosen);

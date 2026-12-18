@@ -1,6 +1,7 @@
 /** Isolated QA session. No DOM, no access to the live browser world.
  * All edits take place on a candidate reconstructed from a canonical checkpoint. */
 import { Simulation } from '../sim/core/Simulation.ts';
+import { MAX_TRACE_TICKS, traceNpc } from './NpcTrace.ts';
 import { toCheckpointRecord, type CheckpointRecord } from '../sim/persistence/CheckpointRecords.ts';
 import { canTake } from '../sim/core/Carry.ts';
 import { ITEMS } from '../sim/entities/Item.ts';
@@ -23,6 +24,7 @@ const HELP = {
   'help': 'help',
   'npc.list': 'npc.list',
   'npc.inspect': 'npc.inspect <id>',
+  'npc.trace': 'npc.trace <id> <1..60 ticks>',
   'npc.need.set': 'npc.need.set <id> <hunger|thirst|fatigue|cold|company> <0..100>',
   'npc.health.set': 'npc.health.set <id> <1..100>',
   'npc.skill.set': 'npc.skill.set <id> <skill> <0..100>',
@@ -181,6 +183,12 @@ export class DebugSession {
         arity(args, 0);
         return this.listPeople();
       case 'npc.inspect': arity(args, 1); return describe(actor(this.#sim, args[0]));
+      case 'npc.trace': {
+        arity(args, 2);
+        const id = actor(this.#sim, args[0], true).id;
+        const ticks = numberArg(args[1], 1, MAX_TRACE_TICKS, true);
+        return this.edit(sim => traceNpc(sim, actor(sim, String(id), true), ticks));
+      }
       case 'npc.need.set': {
         arity(args, 3);
         requireValue(NEEDS.includes(args[1] as Need), 'Unknown need');

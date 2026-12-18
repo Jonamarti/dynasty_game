@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { consumeFood, consumeFoodAtSource } from '../core/Macros.ts';
+import { attachPhysicalTrace, physicalTraceFor } from '../core/PhysicalTrace.ts';
 import { makeConfig } from '../core/Config.ts';
 import { RNG } from '../core/RNG.ts';
 import { Person } from '../entities/Person.ts';
@@ -169,5 +170,114 @@ describe('M16 #76: actual debit at food sources and transfers',()=>{
     expect(guest.needs.thirst).toBe(18.5);
     expect(guest.eatenToday.get('apple')).toBe(0.25);
     expect(p.feastServed).toEqual([guest.id]);
+  });
+});
+
+
+describe('M16 #170 OBS-1b: actual physical effect boundaries', () => {
+  it('records exact debited portions and immediate post-illness effects, never an empty meal', () => {
+    const p = eater(), trace = attachPhysicalTrace(p);
+    try {
+      expect(consumeFood(p, 'apple', 5)).toBe(false);
+      expect(trace.recorder.drain().effects).toEqual([]);
+      p.inventory.add('apple', 0.25);
+      expect(consumeFood(p, 'apple', 6)).toBe(true);
+      expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
+        kind: 'meal', tick: 6, actorId: p.id, subjectId: p.id, source: 'pack',
+        amount: 0.25, item: 'apple', before: {hunger:80,thirst:20}, after:{hunger:76,thirst:18.5},
+        outcome: 'no_modelled_risk', nominalNutrition:4, nominalHydration:1.5,
+      })]);
+      p.inventory.add('meat', 0.25);
+      expect(consumeFood(p, 'meat', 7, true, { next:()=>0 } as RNG)).toBe(true);
+      const event = trace.recorder.drain().effects[0];
+      expect(event).toMatchObject({kind:'meal', amount:0.25, outcome:'poisoning_event',
+        before:{hunger:76,thirst:18.5},after:{hunger:76,thirst:p.needs.thirst}});
+      expect(p.needs.thirst).toBeGreaterThan(18.5);
+    } finally { trace.detach(); }
+    expect(physicalTraceFor(p)).toBeUndefined();
+  });
+
+  it('witnesses a fractional direct meal for its actual recipient and provider, not a pack transfer', () => {
+    const p=eater('Parent'), child=eater('Child');
+    child.age=3*child.daysPerYear; child.needs.hunger=60;
+    p.childIds=[child.id]; child.motherId=p.id;
+    p.inventory.add('apple',0.25); p.action='give'; p.targetPersonId=child.id; p.actionTimer=1;
+    const donor=attachPhysicalTrace(p), recipient=attachPhysicalTrace(child);
+    try {
+      actions().doGive(p,context(p,[child]));
+      const a=donor.recorder.drain().effects,b=recipient.recorder.drain().effects;
+      expect(a).toEqual(b);
+      expect(a).toEqual([expect.objectContaining({kind:'meal',actorId:p.id,subjectId:child.id,
+        providerAction:'give',source:'predebited',amount:0.25,
+        before:{hunger:60,thirst:20},after:{hunger:56,thirst:18.5}})]);
+      expect(p.inventory.count('apple')).toBe(0);
+      expect(child.inventory.count('apple')).toBe(0);
+      expect(p.needs.hunger).toBe(80);
+    } finally { donor.detach(); recipient.detach(); }
+  });
+
+  it('distinguishes fresh relief, harmful salt intake and no-water refusal at the executor', () => {
+    const p=eater(), c=context(p);
+    const a=actions() as unknown as {
+      doDrink(p:Person,c:ActionContext):void;
+    };
+    // Keep the actual V1b physical arrival gate; only the scene's water tiles
+    // are controlled. The old private reach helpers no longer exist.
+    const fresh=vi.fn(()=>true), salt=vi.fn(()=>false);
+    c.world={isDrinkingWater:fresh,isSaltWater:salt} as unknown as ActionContext['world'];
+    const trace=attachPhysicalTrace(p);
+    try {
+      p.action='drink'; p.needs.thirst=20;
+      a.doDrink(p,c);
+      expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
+        kind:'water',source:'fresh',thirstBefore:20,thirstAfter:14,healthBefore:p.health,healthAfter:p.health})]);
+      const health=p.health;
+      p.action='drink';p.saltDrinkTarget=true;salt.mockReturnValue(true);
+      a.doDrink(p,c);
+      expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
+        kind:'water',source:'salt',thirstBefore:14,thirstAfter:18,healthBefore:health,healthAfter:health-1})]);
+      p.action='drink';p.saltDrinkTarget=false;fresh.mockReturnValue(false);salt.mockReturnValue(false);
+      a.doDrink(p,c);
+      expect(trace.recorder.drain().effects).toEqual([]);
+      expect(c.onStopped).toHaveBeenLastCalledWith(p,'drink','no_water');
+    } finally { trace.detach(); }
+  });
+
+  it('observes fatigue recovery only after the actual rest/sleep gates admit it', () => {
+    const p=eater(),c=context(p);
+    const a=actions() as unknown as {
+      doRest(p:Person,c:ActionContext):void; doSleep(p:Person,c:ActionContext):void;
+      wakeReason(...args:unknown[]):string|null;
+    };
+    const wake=vi.spyOn(a,'wakeReason').mockReturnValue(null);
+    const trace=attachPhysicalTrace(p);
+    try {
+      p.action='rest';p.needs.fatigue=50;
+      a.doRest(p,c);
+      const rested=p.needs.fatigue;
+      expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
+        kind:'fatigue_recovery',action:'rest',fatigueBefore:50,fatigueAfter:rested})]);
+      expect(rested).toBeCloseTo(49.65);
+      p.action='sleep';
+      a.doSleep(p,c);
+      expect(p.needs.fatigue).toBeLessThan(rested);
+      expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
+        kind:'fatigue_recovery',action:'sleep',fatigueBefore:rested,fatigueAfter:p.needs.fatigue})]);
+      p.action='sleep';wake.mockReturnValue('thirsty');
+      a.doSleep(p,c);
+      expect(trace.recorder.drain().effects).toEqual([]);
+      expect(c.onStopped).toHaveBeenLastCalledWith(p,'sleep','thirsty');
+    } finally { trace.detach(); }
+  });
+
+  it('bounds physical records and exposes drops rather than inventing a zero-effect interval', () => {
+    const p=eater(), trace=attachPhysicalTrace(p);
+    try {
+      for(let i=0;i<513;i++) expect(consumeFoodAtSource(p,'apple',i,true,undefined,false,0.25,p)).toBe(true);
+      const report=trace.recorder.drain();
+      expect(report.effects).toHaveLength(512);
+      expect(report.droppedEffects).toBe(1);
+      expect(trace.recorder.drain()).toEqual({effects:[],droppedEffects:0});
+    } finally { trace.detach(); }
   });
 });

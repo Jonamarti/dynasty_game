@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DebugSession, runDebugScenario } from '../../debug/DebugSession.ts';
+import type { NpcTraceResult } from '../../debug/NpcTrace.ts';
+import { attachDecisionTrace, decisionTraceFor } from '../ai/DecisionTrace.ts';
+import { attachPhysicalTrace, physicalTraceFor } from '../core/PhysicalTrace.ts';
+import type { Brain, BrainContext } from '../ai/Brain.ts';
 import { Simulation } from '../core/Simulation.ts';
 import { toCheckpointRecord } from '../persistence/CheckpointRecords.ts';
 
@@ -317,5 +321,183 @@ describe('M16 #170: bounded end-of-tick survival watches', () => {
     const a = runDebugScenario(record, commands), b = runDebugScenario(record, commands);
     expect(a.results.map(r => r.ok)).toEqual([true, true, true]);
     expect(a).toEqual(b);
+  });
+});
+
+describe('M16 #170 OBS-1a: real decision trace', () => {
+  function traceFixture() {
+    const sim = new Simulation(config);
+    const p = sim.livingPeople().find(person => !person.isChild && !person.isPlayer)!;
+    p.forgetPlans(); p.clearTarget(); p.action = 'idle'; p.actionTimer = 0; p.order = null;
+    p.needs.hunger = 75; p.needs.thirst = 55; p.needs.cold = p.needs.fatigue = 0;
+    return { sim, p };
+  }
+  function traced(session: DebugSession, id: number, ticks: number): NpcTraceResult {
+    const result = session.execute('npc.trace '+id+' '+ticks);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) throw new Error(result.error);
+    return result.value as NpcTraceResult;
+  }
+
+  it('observes actual think and exact row membership, with identical full checkpoint including RNG to unobserved stepping', () => {
+    const { sim, p } = traceFixture(), start = toCheckpointRecord(sim);
+    const observed = DebugSession.fromCheckpoint(start), clean = DebugSession.fromCheckpoint(start);
+    const report = traced(observed, p.id, 30);
+    expect(report.steps).toBe(30);
+    expect(clean.execute('time.step 30').ok).toBe(true);
+    expect(observed.checkpoint()).toEqual(clean.checkpoint());
+    const decisions = report.frames.flatMap(frame => frame.decisions);
+    expect(decisions.length).toBeGreaterThan(0);
+    expect(report.frames.every(frame => frame.droppedDecisions === 0)).toBe(true);
+    for (const frame of report.frames) for (const decision of frame.decisions) {
+      expect(decision.tick).toBe(frame.tick);
+      expect(decision.actorId).toBe(p.id);
+      expect(decision.allowed).toBeNull();
+      expect(decision.atChoice.actorId).toBe(p.id);
+      expect(decision.afterThink?.actorId).toBe(p.id);
+      expect(decision.rows.every((row, i) => row.rowIndex === i && row.score > 0 &&
+        (!row.inFinalPool || row.permitted))).toBe(true);
+      if (decision.chosenRowIndex !== null) {
+        const row = decision.rows[decision.chosenRowIndex]!;
+        expect(row.action).toBe(decision.chosen);
+        expect(row.permitted).toBe(true);
+        if (decision.source === 'utility_choice') expect(row.inFinalPool).toBe(true);
+      }
+    }
+    expect(toCheckpointRecord(sim)).toEqual(start);
+  });
+
+  it('marks ticks with no think without inventing a stale score table', () => {
+    const { sim, p } = traceFixture();
+    p.knockedOutUntil = sim.time.tick + 100;
+    const session = DebugSession.fromCheckpoint(toCheckpointRecord(sim));
+    const report = traced(session, p.id, 3);
+    expect(report.steps).toBe(3);
+    expect(report.frames.every(frame => frame.decisions.length === 0 && frame.droppedDecisions === 0)).toBe(true);
+  });
+
+  it('uses object identity rather than actor ID and releases the subscription', () => {
+    const a = traceFixture(), b = traceFixture();
+    expect(a.p.id).toBe(b.p.id);
+    const subscription = attachDecisionTrace(a.p);
+    try {
+      expect(decisionTraceFor(b.p)).toBeUndefined();
+      b.sim.step();
+      expect(subscription.recorder.drain().decisions).toEqual([]);
+      expect(() => attachDecisionTrace(a.p)).toThrow(/already/);
+      a.sim.step();
+      expect(subscription.recorder.drain().decisions.length).toBeGreaterThan(0);
+    } finally { subscription.detach(); }
+    expect(decisionTraceFor(a.p)).toBeUndefined();
+    const next = attachDecisionTrace(a.p);
+    try { expect(next.recorder.drain().decisions).toEqual([]); }
+    finally { next.detach(); }
+  });
+
+  it('records an actual restricted empty think, not a fallback or a fabricated choice', () => {
+    const { sim, p } = traceFixture();
+    const brain = (sim as unknown as { brain: Brain }).brain;
+    const original = brain.score.bind(brain);
+    let context: BrainContext | undefined;
+    const spy = vi.spyOn(brain, 'score').mockImplementation((person, ctx, research) => {
+      if (person === p) context = ctx;
+      return original(person, ctx, research);
+    });
+    try { for (let i = 0; i < sim.config.thinkInterval * 3 && !context; i++) sim.step(); }
+    finally { spy.mockRestore(); }
+    if (!context) throw new Error('fixture did not capture scorer context');
+    const subscription = attachDecisionTrace(p);
+    try {
+      expect(brain.think(p, context, new Set<string>())).toBeNull();
+      const rows = subscription.recorder.drain().decisions;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ allowed: [], chosen: null, chosenRowIndex: null,
+        source: 'restricted_no_action', choiceConsumedDraw: false, arbitrationRngAdvanced: false });
+      expect(rows[0]!.rows.every(row => !row.permitted && !row.inFinalPool)).toBe(true);
+    } finally { subscription.detach(); }
+  });
+
+  it('retains the exact winning row identity when two scored rows have the same verb (selector control)', () => {
+    const { sim, p } = traceFixture();
+    const brain = (sim as unknown as { brain: Brain }).brain;
+    const original = brain.score.bind(brain);
+    let context: BrainContext | undefined;
+    const spy = vi.spyOn(brain, 'score').mockImplementation((person, ctx, research) => {
+      if (person === p) context = ctx;
+      return original(person, ctx, research);
+    });
+    try { for (let i = 0; i < sim.config.thinkInterval * 3 && !context; i++) sim.step(); }
+    finally { spy.mockRestore(); }
+    if (!context) throw new Error('fixture did not capture scorer context');
+    // Synthetic rows verify identity handling, not autonomous capability.
+    p.forgetPlans(); p.clearTarget(); p.action = 'idle'; p.actionTimer = 0; p.order = null;
+    const real = brain.score(p, context);
+    const mocked = vi.spyOn(brain, 'score').mockReturnValue({ ...real,
+      scores: [{ id: 'wander', score: 2 }, { id: 'wander', score: 1 }] });
+    const subscription = attachDecisionTrace(p);
+    try {
+      expect(brain.think(p, { ...context, choiceSpread: 0 }, new Set(['wander']))).toBe('wander');
+      const [decision] = subscription.recorder.drain().decisions;
+      expect(decision?.rows.map(row => [row.rowIndex, row.action, row.score])).toEqual([[0,'wander',2],[1,'wander',1]]);
+      expect(decision).toMatchObject({ chosenRowIndex: 0, choiceConsumedDraw: false, source: 'utility_choice' });
+    } finally { subscription.detach(); mocked.mockRestore(); }
+  });
+
+  it('rejects invalid trace commands and keeps reports detached and reproducible after restore', () => {
+    const { sim, p } = traceFixture(), start = toCheckpointRecord(sim);
+    const session = DebugSession.fromCheckpoint(start);
+    for (const command of ['npc.trace '+p.id+' 0', 'npc.trace '+p.id+' 61',
+      'npc.trace '+p.id+' 1.5', 'npc.trace 999999 2', 'npc.trace '+p.id+' NaN',
+      'npc.trace '+p.id+' 2 extra']) expect(session.execute(command).ok, command).toBe(false);
+    expect(session.checkpoint()).toEqual(start);
+    expect(session.execute('snapshot.save before').ok).toBe(true);
+    const first = traced(session, p.id, 12), final = session.checkpoint();
+    const pristine = structuredClone(first), history = session.history();
+    first.frames[0]!.before.needs.hunger = -100;
+    const decision = first.frames.flatMap(frame => frame.decisions)[0];
+    if (decision?.rows[0]) decision.rows[0].score = -999;
+    expect(session.history()).toEqual(history);
+    expect(session.checkpoint()).toEqual(final);
+    expect(session.execute('snapshot.load before').ok).toBe(true);
+    expect(traced(session, p.id, 12)).toEqual(pristine);
+    expect(session.checkpoint()).toEqual(final);
+  });
+});
+
+
+describe('M16 #170 OBS-1b: physical report integration', () => {
+  it('records the real thermal update independently of action, with identical clean checkpoint and no cross-owner records', () => {
+    const {sim,id,record}=fixture();
+    const observed=DebugSession.fromCheckpoint(record), clean=DebugSession.fromCheckpoint(record);
+    const foreign=attachPhysicalTrace(sim.peopleById.get(id)!);
+    try {
+      const result=observed.execute('npc.trace '+id+' 12');
+      if(!result.ok) throw new Error(result.error);
+      const report=result.value as NpcTraceResult;
+      expect(report.schemaVersion).toBe(2);
+      expect(report.steps).toBe(12);
+      expect(clean.execute('time.step 12').ok).toBe(true);
+      expect(observed.checkpoint()).toEqual(clean.checkpoint());
+      const thermal=report.frames.flatMap(frame=>frame.effects).filter(event=>event.kind==='thermal_update');
+      expect(thermal).toHaveLength(12);
+      expect(thermal.every(event=>event.subjectId===id&&Number.isFinite(event.coldAfter))).toBe(true);
+      expect(report.frames.every(frame=>frame.droppedEffects===0)).toBe(true);
+      expect(foreign.recorder.drain()).toEqual({effects:[],droppedEffects:0});
+      expect(toCheckpointRecord(sim)).toEqual(record);
+    } finally { foreign.detach(); }
+  });
+
+  it('records a real stop notification before the autonomous player-notice gate', () => {
+    const {sim,id}=fixture();
+    const p=sim.peopleById.get(id)!;p.order=null;p.commitment=null;
+    const original=sim.interruptions.length, trace=attachPhysicalTrace(p);
+    try {
+      const internal=sim as unknown as {noteStop(actor:typeof p,action:string,reason:string):void};
+      internal.noteStop(p,'drink','no_water');
+      expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
+        kind:'stop_notice',actorId:id,subjectId:id,action:'drink',reason:'no_water',order:null})]);
+      expect(sim.interruptions.length).toBe(original);
+    } finally { trace.detach(); }
+    expect(physicalTraceFor(p)).toBeUndefined();
   });
 });

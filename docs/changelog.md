@@ -1,3 +1,11 @@
+## 2026-12-18 — M16 #170/#231 — OBS-1b physical effect witnesses (candidate)
+
+- Extend `npc.trace` to schema 2 with bounded, actor-scoped actual effects: debited meal portions including direct feeding and illness, fresh/salt intake, admitted fatigue recovery, real thermal updates, nursing, killed-quarry meat credit and stop notifications before UI filtering. Preserve existing observation and physical arithmetic; no invented completion/causal attribution, general work progress or new physiology. Seven focused tests across the existing fast suites; exact combined CI and R13 pending. No gameplay, version, gate, baseline or RNG changes.
+
+## 2026-12-18 — M16 #170/#231 — bounded decision observer OBS-1a (candidate)
+
+- Extend the existing isolated Developer Toolkit with `npc.trace <id> <1..60 ticks>`. Scope the capture to one real Person during ordinary steps, retain scored row identity and actual permitted/final pools, distinguish urgent/route/utility/fallback selection, read RNG state without drawing, and return detached before/after think and tick observations. Never rerun score to inspect, invent viability, or attribute net physical deltas to an action. Six focused tests in the existing fast suite; full exact CI/R13 and matrix comparison pending. No new UI, gameplay, streams, version, gate or historical reference changes. OBS-1b actual effects and per-candidate provenance remain separate.
+
 ## 2026-12-19 — M16 #234 V1b — shared meal and water availability (candidate)
 
 - [V1b intake contract](qa/m16-234-intake-gates.md): extract physical meal definition, quantity/portion and shared operational well plus post-travel water source checks; preserve appeal, target/fallback, knowledge, utility, route, actual debit, RNG, stop reasons and counters. Fast-focused and existing real executor/isolated capability tests; full/paired verification pending. No new gate, version or policy change.

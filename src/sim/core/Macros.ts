@@ -22,6 +22,7 @@ import { isRisky, sicken } from '../entities/Body.ts';
 import type { RNG } from './RNG.ts';
 import { t } from '../../i18n/i18n.ts';
 import { captureMealEvidence, recordMealOutcome, type MealOutcome } from './MealOutcomeEvidence.ts';
+import { intakeState, physicalTraceFor, type PhysicalEffect } from './PhysicalTrace.ts';
 
 export type Macro = 'fat' | 'protein' | 'carb';
 export const MACROS: readonly Macro[] = ['fat', 'protein', 'carb'];
@@ -162,9 +163,9 @@ export function consumeFood(
  */
 export function consumeFoodAtSource(
   person: Person, itemId: string, tick = 0, cravingsEnabled = true, sickRng?: RNG, continentalWater = false,
-  portion = 1,
+  portion = 1, provider?: Person,
 ): boolean {
-  return eatFoodUnit(person, itemId, tick, cravingsEnabled, false, sickRng, continentalWater, portion);
+  return eatFoodUnit(person, itemId, tick, cravingsEnabled, false, sickRng, continentalWater, portion, provider);
 }
 
 /**
@@ -213,7 +214,7 @@ function fallIll(person: Person, itemId: string, eaten: number, tick: number, si
 
 function eatFoodUnit(
   person: Person, itemId: string, tick: number, cravingsEnabled: boolean, fromPack: boolean,
-  sickRng?: RNG, continentalWater = false, portion = 1,
+  sickRng?: RNG, continentalWater = false, portion = 1, provider?: Person,
 ): boolean {
   const def = mealDefinition(itemId);
   if (!def) return false;
@@ -223,6 +224,9 @@ function eatFoodUnit(
   if (!validMealPortion(portion)) return false;
   const amount = fromPack ? person.inventory.remove(itemId, portion) : portion;
   if (!hasMealAmount(amount)) return false;
+  const recipientTrace = physicalTraceFor(person);
+  const providerTrace = provider && provider !== person ? physicalTraceFor(provider) : undefined;
+  const intakeBefore = recipientTrace || providerTrace ? intakeState(person) : null;
   // Observe only actual debited meals, before learning or physiological relief.
   const evidence = telemetry.isEnabled()
     ? captureMealEvidence(person, itemId, amount, fromPack, knowsPoisonous(person, itemId))
@@ -288,6 +292,15 @@ function eatFoodUnit(
   // dose-response model would be a separate design change (M16 #76).
   const outcome = fallIll(person, itemId, eaten, tick, sickRng);
   if (evidence) recordMealOutcome(evidence, outcome, person);
+  if (intakeBefore) {
+    const event: PhysicalEffect = { kind: 'meal', tick,
+      actorId: fromPack ? person.id : provider?.id ?? null, subjectId: person.id,
+      recipientAction: person.action, providerAction: fromPack ? person.action : provider?.action ?? null,
+      source: fromPack ? 'pack' : 'predebited', item: itemId, amount, outcome,
+      before: intakeBefore, after: intakeState(person), nominalNutrition: eaten, nominalHydration: hydration };
+    recipientTrace?.record(event);
+    providerTrace?.record(event);
+  }
   return true;
 }
 

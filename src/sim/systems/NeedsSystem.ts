@@ -16,6 +16,7 @@ import { coversShelter, hasRoomFor } from '../ai/Occupancy.ts';
 import { bleeding, feverDrain, mendBody, poisonDrain, poisonHunger, poisonThirst } from '../entities/Body.ts';
 import { LETHAL_NEEDS } from '../entities/Person.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { physicalTraceFor } from '../core/PhysicalTrace.ts';
 
 /** Exposure wears health down gradually before cold becomes immediately dangerous. */
 const COLD_HEALTH_START = 75;
@@ -255,6 +256,11 @@ export class NeedsSystem {
           person.needs.cold + effectiveChill * cfg.coldRate - effectiveWarming * cfg.coldRate
         )
       );
+      physicalTraceFor(person)?.record({ kind: 'thermal_update', tick: time.tick,
+        actorId: person.id, subjectId: person.id, action: person.action,
+        coldBefore, coldAfter: person.needs.cold, temperature: time.temperature,
+        carriedWarmth: carried, buildingShelter, hearth, effectiveShelter,
+        swimming, wetChill, effectiveChill, effectiveWarming });
       // M15 phase 14c: a person learns a garment's warmth from its marginal
       // effect on their own exposure. Compare the same body with that layer
       // omitted, after fixed shelter and hearth are applied; the layer can
