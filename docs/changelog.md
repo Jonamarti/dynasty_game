@@ -1,3 +1,7 @@
+## 2026-12-19 — M16 #234 V1b — shared meal and water availability (candidate)
+
+- [V1b intake contract](qa/m16-234-intake-gates.md): extract physical meal definition, quantity/portion and shared operational well plus post-travel water source checks; preserve appeal, target/fallback, knowledge, utility, route, actual debit, RNG, stop reasons and counters. Fast-focused and existing real executor/isolated capability tests; full/paired verification pending. No new gate, version or policy change.
+
 ## 2026-12-18 — M16 #234 V0/V1a — rest body policy extraction (candidate)
 
 - Map the detailed action decision/owner boundaries in [the V0/V1a contract](qa/m16-234-action-gates.md). Extract the pure legacy rest/sleep body gate, with stable typed reasons, order exception and unchanged interruption precedence, counters, targets, utility, RNG, state and version. Add threshold/clock/order parity cases and real executor controls. CI and exact paired winter parity pending; no selection correction, no observer duplication, no gate or baseline changes.
