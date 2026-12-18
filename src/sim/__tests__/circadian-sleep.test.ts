@@ -81,6 +81,35 @@ describe('circadian sleep and nearby shelter', () => {
     expect(telemetry.snapshot().woke_hungry).toBe(1);
   });
 
+  it('continues a rested explicit sitting order, but stops it for thirst before hunger', () => {
+    const { sim, person } = fixture(0.5);
+    sim.order(person, 'rest');
+    expect(person.order).toBe('rest');
+    telemetry.reset();
+    sim.step();
+    expect(person.action).toBe('rest');
+    expect(person.order).toBe('rest');
+    expect(telemetry.get('rest_ended_rested')).toBe(0);
+    person.needs.hunger = 60; person.needs.thirst = 60;
+    telemetry.reset();
+    sim.step();
+    expect(person.action).not.toBe('rest');
+    expect(telemetry.get('rest_ended_thirsty')).toBe(1);
+    expect(telemetry.get('rest_ended_hungry')).toBe(0);
+  });
+
+  it('stops a committed sleeper before any recovery when both intake needs are urgent', () => {
+    const { sim, person, roof } = fixture(0);
+    sleepWithoutOrder(person, roof.id);
+    person.needs.hunger = 60; person.needs.thirst = 60; person.needs.fatigue = 70;
+    telemetry.reset();
+    sim.step();
+    expect(person.action).not.toBe('sleep');
+    expect(person.needs.fatigue).toBeGreaterThanOrEqual(70);
+    expect(telemetry.get('woke_thirsty')).toBe(1);
+    expect(telemetry.get('woke_hungry')).toBe(0);
+  });
+
   it('wakes a rested autonomous sleeper when the clock supplies daytime alertness', () => {
     const { sim, person, roof } = fixture(0.5);
     sleepWithoutOrder(person, roof.id);

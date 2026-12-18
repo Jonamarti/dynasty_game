@@ -27,7 +27,7 @@ import {
 import type { Household } from '../entities/Household.ts';
 import type { ResourceNode } from '../entities/ResourceNode.ts';
 import type { World } from '../core/World.ts';
-import { perceivedFatigue } from '../core/Circadian.ts';
+import { evaluateRestBody, type RestVerb } from '../core/RestPolicy.ts';
 import { Arrival, ARRIVAL_RADIUS, type MovementSystem } from './MovementSystem.ts';
 import { hasRoomFor } from '../ai/Occupancy.ts';
 import { isUnderRoof } from './LifeSystem.ts';
@@ -2847,10 +2847,8 @@ export class ActionSystem {
   }
 
   private doRest(person: Person, ctx: ActionContext): void {
-    const wake = this.wakeReason(person, ctx);
-    // Orders to sit and watch are held even when rested, but danger and urgent
-    // needs must reach a committed rest just as they reach a committed sleep.
-    if (wake && (wake !== 'rested' || !person.order)) {
+    const wake = this.wakeReason(person, ctx, 'rest');
+    if (wake) {
       this.stop(person, wake, ctx, 'rest_ended_');
       return;
     }
@@ -4538,7 +4536,7 @@ export class ActionSystem {
   private doSleep(person: Person, ctx: ActionContext): void {
     // Check before walking too: a committed trip to bed must yield to danger
     // and urgent needs, rather than waiting until arrival to notice them.
-    const wake = this.wakeReason(person, ctx);
+    const wake = this.wakeReason(person, ctx, 'sleep');
     if (wake) {
       this.stop(person, wake, ctx, 'woke_');
       return;
@@ -4710,23 +4708,13 @@ export class ActionSystem {
    * thirst and stop at 35; you sleep through it and wake at 45. Waking for a
    * need you would not even have broken off work for is not rest.
    */
-  private wakeReason(person: Person, ctx: ActionContext): string | null {
+  private wakeReason(person: Person, ctx: ActionContext, verb: RestVerb): string | null {
+    // Keep this call in the executor and in the original order: it also
+    // owns work telemetry and family/danger interruption, not just a query.
     const interrupted = this.interruption(person, ctx, { ignoreLaden: true, ignoreNeeds: true });
     if (interrupted) return interrupted;
-    if (person.needs.thirst > 45) return 'thirsty';
-    if (person.needs.hunger > 50) return 'hungry';
-    // Cold is deliberately absent. The roof overhead is the thing that fixes
-    // cold, and throwing somebody out of the hut for being cold in it is a
-    // circle. `NeedsSystem.shelterAt` warms them where they lie.
-
-    // Orders recover physical debt; autonomous sleep follows perceived debt.
-    // Reaching zero during the night no longer causes a wake/sleep loop, and
-    // daylight does not forbid a nap when exhaustion outweighs the clock.
-    const fatigue = !person.order && ctx.motivation.nightSleep
-      ? perceivedFatigue(person.needs.fatigue, ctx.dayFraction ?? (ctx.isNight ? 0 : 0.5), ctx.needs.circadianAmplitude)
-      : person.needs.fatigue;
-    if (fatigue <= 0) return 'rested';
-    return null;
+    return evaluateRestBody(verb, person.needs, !!person.order, ctx.motivation.nightSleep,
+      ctx.dayFraction ?? (ctx.isNight ? 0 : 0.5), ctx.needs.circadianAmplitude).stopReason;
   }
 
   // -------------------------------------------------------------------------
