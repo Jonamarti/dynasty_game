@@ -79,6 +79,7 @@ import { fieldSeasonGrowth } from '../entities/Irrigation.ts';
 import { accrueUnits } from './Progress.ts';
 import { decayMood } from './Mood.ts';
 import { appealOf, bestFoodFor, consumeFood, decayMacroBalance, decayMacroTarget, hydrationOf } from './Macros.ts';
+import { physicalTraceFor } from './PhysicalTrace.ts';
 import { assailantOf, isHeld, UNDER_ATTACK_TICKS } from '../social/Defence.ts';
 import { wouldInvestigate, noticeBloodied, INVESTIGATION_DAYS } from '../social/Investigation.ts';
 import { knowledgeOfPerson, corpseIdentity } from '../social/Knowledge.ts';
@@ -3686,6 +3687,12 @@ export class Simulation {
   }
 
   private noteStop(person: Person, action: string, reason: string): void {
+    // Capture before the existing player-facing eligibility gate. A notice is
+    // not proof of final completion or abandonment: some callers keep a route.
+    physicalTraceFor(person)?.record({ kind: 'stop_notice', tick: this.time.tick,
+      actorId: person.id, subjectId: person.id, action, reason, order: person.order,
+      targetBuildingId: person.targetBuildingId, targetPersonId: person.targetPersonId,
+      targetX: person.targetX, targetY: person.targetY, targetItemId: person.targetItemId });
     // Being held down is news to the player whatever they were doing — even
     // standing idle, when there was no order to stop — because from then on
     // their keys do nothing, and a character that will not move needs a

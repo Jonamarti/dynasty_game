@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DebugSession, runDebugScenario } from '../../debug/DebugSession.ts';
 import type { NpcTraceResult } from '../../debug/NpcTrace.ts';
 import { attachDecisionTrace, decisionTraceFor } from '../ai/DecisionTrace.ts';
+import { attachPhysicalTrace, physicalTraceFor } from '../core/PhysicalTrace.ts';
 import type { Brain, BrainContext } from '../ai/Brain.ts';
 import { Simulation } from '../core/Simulation.ts';
 import { toCheckpointRecord } from '../persistence/CheckpointRecords.ts';
@@ -460,5 +461,43 @@ describe('M16 #170 OBS-1a: real decision trace', () => {
     expect(session.execute('snapshot.load before').ok).toBe(true);
     expect(traced(session, p.id, 12)).toEqual(pristine);
     expect(session.checkpoint()).toEqual(final);
+  });
+});
+
+
+describe('M16 #170 OBS-1b: physical report integration', () => {
+  it('records the real thermal update independently of action, with identical clean checkpoint and no cross-owner records', () => {
+    const {sim,id,record}=fixture();
+    const observed=DebugSession.fromCheckpoint(record), clean=DebugSession.fromCheckpoint(record);
+    const foreign=attachPhysicalTrace(sim.peopleById.get(id)!);
+    try {
+      const result=observed.execute('npc.trace '+id+' 12');
+      if(!result.ok) throw new Error(result.error);
+      const report=result.value as NpcTraceResult;
+      expect(report.schemaVersion).toBe(2);
+      expect(report.steps).toBe(12);
+      expect(clean.execute('time.step 12').ok).toBe(true);
+      expect(observed.checkpoint()).toEqual(clean.checkpoint());
+      const thermal=report.frames.flatMap(frame=>frame.effects).filter(event=>event.kind==='thermal_update');
+      expect(thermal).toHaveLength(12);
+      expect(thermal.every(event=>event.subjectId===id&&Number.isFinite(event.coldAfter))).toBe(true);
+      expect(report.frames.every(frame=>frame.droppedEffects===0)).toBe(true);
+      expect(foreign.recorder.drain()).toEqual({effects:[],droppedEffects:0});
+      expect(toCheckpointRecord(sim)).toEqual(record);
+    } finally { foreign.detach(); }
+  });
+
+  it('records a real stop notification before the autonomous player-notice gate', () => {
+    const {sim,id}=fixture();
+    const p=sim.peopleById.get(id)!;p.order=null;p.commitment=null;
+    const original=sim.interruptions.length, trace=attachPhysicalTrace(p);
+    try {
+      const internal=sim as unknown as {noteStop(actor:typeof p,action:string,reason:string):void};
+      internal.noteStop(p,'drink','no_water');
+      expect(trace.recorder.drain().effects).toEqual([expect.objectContaining({
+        kind:'stop_notice',actorId:id,subjectId:id,action:'drink',reason:'no_water',order:null})]);
+      expect(sim.interruptions.length).toBe(original);
+    } finally { trace.detach(); }
+    expect(physicalTraceFor(p)).toBeUndefined();
   });
 });

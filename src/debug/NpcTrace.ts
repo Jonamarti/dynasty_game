@@ -1,16 +1,18 @@
-/** #170 bounded laboratory command. Tick boundaries are observations, not
- * causal attribution of intake, recovery, work or interrupts (OBS-1b). */
+/** #170 bounded laboratory command. Tick boundaries remain snapshots;
+ * the effects array witnesses only the explicitly instrumented mutations. */
 import type { Simulation } from '../sim/core/Simulation.ts';
 import type { Person } from '../sim/entities/Person.ts';
+import { attachPhysicalTrace, type PhysicalEffect } from '../sim/core/PhysicalTrace.ts';
 import { attachDecisionTrace, captureDecisionState, type DecisionObservation, type DecisionState } from '../sim/ai/DecisionTrace.ts';
 
 export const MAX_TRACE_TICKS = 60;
 export interface NpcTraceFrame {
   tick: number; before: DecisionState; after: DecisionState | null;
   decisions: DecisionObservation[]; droppedDecisions: number;
+  effects: PhysicalEffect[]; droppedEffects: number;
 }
 export interface NpcTraceResult {
-  schemaVersion: 1; id: number; startTick: number; endTick: number; steps: number;
+  schemaVersion: 2; id: number; startTick: number; endTick: number; steps: number;
   status: 'limit' | 'dead' | 'actor_unavailable'; frames: NpcTraceFrame[];
 }
 export function traceNpc(sim: Simulation, person: Person, ticks: number): NpcTraceResult {
@@ -22,16 +24,19 @@ export function traceNpc(sim: Simulation, person: Person, ticks: number): NpcTra
   let status: NpcTraceResult['status'] = 'limit';
   const subscription = attachDecisionTrace(person);
   try {
+    const effects = attachPhysicalTrace(person);
+    try {
     for (let i = 0; i < ticks; i++) {
       const before = captureDecisionState(person);
       sim.step();
       const retained = sim.peopleById.get(person.id) === person;
       const after = retained ? captureDecisionState(person) : null;
-      frames.push({ tick: sim.time.tick, before, after, ...subscription.recorder.drain() });
+      frames.push({ tick: sim.time.tick, before, after, ...subscription.recorder.drain(), ...effects.recorder.drain() });
       if (!person.alive) { status = 'dead'; break; }
       if (!retained || !sim.people.includes(person)) { status = 'actor_unavailable'; break; }
     }
+    } finally { effects.detach(); }
   } finally { subscription.detach(); }
-  return { schemaVersion: 1, id: person.id, startTick, endTick: sim.time.tick,
+  return { schemaVersion: 2, id: person.id, startTick, endTick: sim.time.tick,
     steps: frames.length, status, frames };
 }

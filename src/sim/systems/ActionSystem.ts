@@ -73,6 +73,7 @@ import {
 } from '../entities/Inscription.ts';
 import type { CarryConfig, ChildhoodConfig, MotivationConfig, NeedsConfig } from '../core/Config.ts';
 import { telemetry } from '../core/Telemetry.ts';
+import { physicalTraceFor, intakeState, type PhysicalEffect } from '../core/PhysicalTrace.ts';
 import { actionEnabled, type ModuleId } from '../core/SimulationModules.ts';
 import { exchangeLocalFood } from '../social/LocalBarter.ts';
 import { recordBlowVictimState } from '../social/ViolenceDiagnostics.ts';
@@ -1204,8 +1205,11 @@ export class ActionSystem {
         // damage. Brain never offers this source.
         telemetry.count('drink_sea');
         if (person.order === null) telemetry.count('drink_sea_ai');
+        const trace = physicalTraceFor(person), thirstBefore = person.needs.thirst, healthBefore = person.health;
         person.needs.thirst = Math.min(100, person.needs.thirst + 4);
         person.health = Math.max(0, person.health - 1);
+        trace?.record({ kind: 'water', source: 'salt', tick: ctx.tick, actorId: person.id, subjectId: person.id,
+          thirstBefore, thirstAfter: person.needs.thirst, healthBefore, healthAfter: person.health, x: person.x, y: person.y });
         this.abandon(person, 'salt_water', ctx);
         return;
     }
@@ -1213,7 +1217,10 @@ export class ActionSystem {
       this.abandon(person, 'no_water', ctx);
       return;
     }
+    const trace = physicalTraceFor(person), thirstBefore = person.needs.thirst, healthBefore = person.health;
     person.needs.thirst = Math.max(0, person.needs.thirst - 6);
+    trace?.record({ kind: 'water', source: 'fresh', tick: ctx.tick, actorId: person.id, subjectId: person.id,
+      thirstBefore, thirstAfter: person.needs.thirst, healthBefore, healthAfter: person.health, x: person.x, y: person.y });
     telemetry.count('drink_fresh');
     // `drink` counts *ticks* spent drinking; `drink_finished` counts trips to the
     // water. Only the second answers "how often does somebody stop what they are
@@ -2035,7 +2042,7 @@ export class ActionSystem {
         const portion = node.take(Math.min(1, pullUnits - eatenAtSource));
         if (portion <= 0) break;
         consumeFoodAtSource(person, node.itemId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined, portion);
+          ctx.world.waterKind !== undefined, portion, person);
         person.handled.set(node.itemId, ctx.tick);
         eatenAtSource += portion;
         telemetry.count('ate_at_source');
@@ -2730,7 +2737,7 @@ export class ActionSystem {
         const portion = tree.pick(Math.min(1, yieldUnits - eatenAtSource));
         if (portion <= 0) break;
         consumeFoodAtSource(person, fruitId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined, portion);
+          ctx.world.waterKind !== undefined, portion, person);
         person.handled.set(fruitId, ctx.tick);
         eatenAtSource += portion;
         telemetry.count('ate_at_source');
@@ -2858,7 +2865,12 @@ export class ActionSystem {
       ? null : this.reachBuilding(person, ctx, undefined, 'trespass');
     if (person.targetBuildingId !== null && !seat) return;
     const restQuality = seat?.def.furniture ? Math.max(1, seat.def.restQuality ?? 1) : 1;
+    const fatigueBefore = person.needs.fatigue;
     person.needs.fatigue = Math.max(0, person.needs.fatigue - 0.35 * restQuality);
+    physicalTraceFor(person)?.record({ kind: 'fatigue_recovery', action: 'rest', tick: ctx.tick,
+      actorId: person.id, subjectId: person.id, fatigueBefore, fatigueAfter: person.needs.fatigue,
+      buildingId: seat?.id ?? null, surfaceId: seat?.def.furniture ? seat.id : null,
+      physicalQuality: restQuality, effectiveQuality: restQuality });
     telemetry.count('rest');
     if (restQuality > 1) telemetry.count('rest_furniture');
   }
@@ -3424,7 +3436,11 @@ export class ActionSystem {
     }
     telemetry.count('sheltering');
     // Being indoors is restful, so waiting out a cold night is not wasted time.
+    const fatigueBefore = person.needs.fatigue;
     person.needs.fatigue = Math.max(0, person.needs.fatigue - 0.2);
+    physicalTraceFor(person)?.record({ kind: 'fatigue_recovery', action: 'shelter', tick: ctx.tick,
+      actorId: person.id, subjectId: person.id, fatigueBefore, fatigueAfter: person.needs.fatigue,
+      buildingId: building.id, surfaceId: null, physicalQuality: null, effectiveQuality: null });
 
     // Warm again, or something more pressing than the cold: go.
     if (person.needs.cold < 8 || person.needs.thirst > 45 || person.needs.hunger > 55) {
@@ -3605,7 +3621,11 @@ export class ActionSystem {
         remaining: null });
     }
     if (meatTaken < yielded) telemetry.count('hand_capacity_blocked');
+    const huntTrace = physicalTraceFor(person);
+    const packBefore = huntTrace ? person.inventory.count('meat') : 0;
     person.inventory.add('meat', meatTaken);
+    huntTrace?.record({ kind: 'hunt_meat_credit', tick: ctx.tick, actorId: person.id, subjectId: person.id,
+      animalId: animal.id, species: animal.species, offeredUnits: yielded, packBefore, packAfter: person.inventory.count('meat') });
     person.yieldNutrition += ITEMS.meat.nutrition * meatTaken;
     telemetry.count('compact_food_nutrition_game', ITEMS.meat.nutrition * meatTaken);
     telemetry.count('hunt_killed');
@@ -3853,7 +3873,7 @@ export class ActionSystem {
         // The plate is set down and eaten, not carried off. A small remainder
         // is not a full meal, but the social event is still a shared meal.
         if (!consumeFoodAtSource(guest, dish, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined, portion)) {
+          ctx.world.waterKind !== undefined, portion, person)) {
           this.endFeast(person, household, ctx);
           return;
         }
@@ -4586,7 +4606,11 @@ export class ActionSystem {
       telemetry.count('homes_sleep_recovery_physical_quality_sum', physicalQuality);
       telemetry.count('homes_sleep_recovery_effective_quality_sum', quality);
       telemetry.count(surface ? 'sleeping_furniture' : 'sleeping');
+      const fatigueBefore = person.needs.fatigue;
       person.needs.fatigue = Math.max(0, person.needs.fatigue - SLEEP_RECOVERY * quality);
+      physicalTraceFor(person)?.record({ kind: 'fatigue_recovery', action: 'sleep', tick: ctx.tick,
+        actorId: person.id, subjectId: person.id, fatigueBefore, fatigueAfter: person.needs.fatigue,
+        buildingId: building.id, surfaceId: surface?.id ?? null, physicalQuality, effectiveQuality: quality });
       return;
     }
 
@@ -4597,7 +4621,11 @@ export class ActionSystem {
     telemetry.count('homes_sleep_recovery_quality_samples');
     telemetry.count('homes_sleep_recovery_physical_quality_sum', physicalQuality);
     telemetry.count('homes_sleep_recovery_effective_quality_sum', quality);
+    const fatigueBefore = person.needs.fatigue;
     person.needs.fatigue = Math.max(0, person.needs.fatigue - SLEEP_RECOVERY * quality);
+    physicalTraceFor(person)?.record({ kind: 'fatigue_recovery', action: 'sleep', tick: ctx.tick,
+      actorId: person.id, subjectId: person.id, fatigueBefore, fatigueAfter: person.needs.fatigue,
+      buildingId: building?.id ?? null, surfaceId: null, physicalQuality, effectiveQuality: quality });
 
     // Note what is *not* here: `person.workedTicks++`. Sleeping is not work, and
     // counting it toward `MAX_WORK_STRETCH` would eventually report that
@@ -5997,8 +6025,16 @@ export class ActionSystem {
     // hungrier for as long as she has it (owner, 2026-09-30), in
     // `NeedsSystem`. A per-feed charge made four feeds a day cost four times
     // one, and nothing in a real body works that way.
+    const nurseTrace = physicalTraceFor(person), babyTrace = physicalTraceFor(baby);
+    const intakeBefore = nurseTrace || babyTrace ? intakeState(baby) : null;
     baby.needs.hunger = Math.max(0, baby.needs.hunger - NURSING_HUNGER_RELIEF);
     baby.needs.thirst = Math.max(0, baby.needs.thirst - NURSING_THIRST_RELIEF);
+    if (intakeBefore) {
+      const event: PhysicalEffect = { kind: 'nursing', tick: ctx.tick, actorId: person.id, subjectId: baby.id,
+        before: intakeBefore, after: intakeState(baby) };
+      nurseTrace?.record(event);
+      if (baby !== person) babyTrace?.record(event);
+    }
     baby.lastNursedTick = ctx.tick;
     telemetry.count('nursing_sessions');
     if (baby.motherId !== person.id) {
@@ -6221,7 +6257,7 @@ export class ActionSystem {
       // out of a full child's inventory and dropped at their feet.
       for (let i = 0; i < given; i++) {
         consumeFoodAtSource(other, foodId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
-          ctx.world.waterKind !== undefined, Math.min(1, given - i));
+          ctx.world.waterKind !== undefined, Math.min(1, given - i), person);
       }
     } else {
       other.inventory.add(foodId, given);
