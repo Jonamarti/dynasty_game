@@ -4,13 +4,19 @@ import {SCENARIOS,runScenario} from './simcheck.ts';
 import {ActionSystem} from '../src/sim/systems/ActionSystem.ts';
 import {attachPhysicalTrace} from '../src/sim/core/PhysicalTrace.ts';
 
-const [id,file]=process.argv.slice(2);
+const [id,file,mode='legacy']=process.argv.slice(2);
+assert(['legacy','body_gate'].includes(mode));
 assert(['millers','harsh-winter'].includes(id)&&file);
-const scenario=SCENARIOS[id];
-assert(scenario);
+const base=SCENARIOS[id];
+assert(base && !base.world);
+const scenario={...base,setup(sim){
+ base.setup?.(sim);
+ sim.brain.setExperimentalEntryPolicy(mode);
+}};
 const control=runScenario(scenario);
 const original=ActionSystem.prototype.execute;
 const last=new Map(), buckets={}, firstRepeats=[];
+let freshDrinkSteps=0, freshThirstRelief=0, saltDrinkSteps=0;
 let rows=0, matched=0, outsideGate=0, recoverySteps=0, firstTickStops=0, interruptedAfterProgress=0;
 const focus=new Set(['sleep','rest']);
 const count=key=>{buckets[key]=(buckets[key]??0)+1;};
@@ -20,7 +26,19 @@ ActionSystem.prototype.execute=function(p,ctx){
  const previous=last.get(p.id);
  if(!focus.has(p.action)){
   if(p.action!=='idle'&&previous)previous.otherAction=true;
-  return original.call(this,p,ctx);
+  if(p.action!=='drink')return original.call(this,p,ctx);
+  const {recorder,detach}=attachPhysicalTrace(p);
+  try{
+   const r=original.call(this,p,ctx);
+   const {effects,droppedEffects}=recorder.drain();assert.equal(droppedEffects,0);
+   for(const e of effects){
+    if(e.kind==='water'&&e.source==='fresh'){
+     freshDrinkSteps++;
+     freshThirstRelief+=Math.max(0,e.thirstBefore-e.thirstAfter);
+    }else if(e.kind==='water'&&e.source==='salt')saltDrinkSteps++;
+   }
+   return r;
+  }finally{detach();}
  }
  const action=p.action, ordered=p.order!==null;
  const target=p.targetBuildingId===null?
@@ -64,8 +82,10 @@ try{observed=runScenario(scenario);}finally{ActionSystem.prototype.execute=origi
 assert.deepEqual(control.checks.filter(row=>row.id!=='perf-budget'),
  observed.checks.filter(row=>row.id!=='perf-budget'));
 assert.deepEqual(observed.telemetry,control.telemetry);
-assert(rows>0&&recoverySteps>0&&matched>0,'scenario does not exercise rest boundaries');
-const out={id,rows,matched,outsideGate,recoverySteps,firstTickStops,interruptedAfterProgress,buckets,firstRepeats,
+assert(rows>0&&recoverySteps>0,'scenario does not exercise rest boundaries');
+if(mode==='legacy')assert(matched>0 && buckets['immediateRepeat:sleep:thirsty']>0);
+const out={id,mode,checks:observed.checks.filter(row=>row.id!=='perf-budget'),
+ freshDrinkSteps,freshThirstRelief,saltDrinkSteps,rows,matched,outsideGate,recoverySteps,firstTickStops,interruptedAfterProgress,buckets,firstRepeats,
  explanation:'Window is a report-only filter. Repeated stop reason does not prove a continuous blocker. Progress means a real OBS fatigue reduction; an open attempt is not success.'};
 writeFileSync(file,JSON.stringify(out,null,2)+'\n');
 console.log('REST_RETRY_WITNESS '+JSON.stringify(out));

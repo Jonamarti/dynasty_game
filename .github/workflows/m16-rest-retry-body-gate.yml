@@ -1,0 +1,35 @@
+name: M16 234 rest retry existing body gate
+on:
+  push:
+    branches: [dot/m16-234-rest-retry-body-gate]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [millers, harsh-winter]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Replay the tracked baseline and the existing opt-in gate
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -e
+          for arm in legacy body_gate; do
+            ./node_modules/.bin/vite-node tools/m16-rest-retry-witness.mjs -- "$SCENARIO" "$SCENARIO-$arm.json" "$arm"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rest-retry-body-${{ matrix.scenario }}
+          path: ${{ matrix.scenario }}-*.json
