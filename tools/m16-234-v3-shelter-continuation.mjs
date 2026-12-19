@@ -18,6 +18,10 @@ if (mode==='prepare') {
  };
  const a=edit(input,'for(let i=0;i<80;i++){',`for(let i=0;i<${ticks};i++){`);
  const b=edit(a,'const before=observing?state(p):null;',`const before=observing?state(p):null;
+   if(i===${prefixTicks}&&observing){
+     effects.detach();decisions.detach();
+     decisions=traceApi.attachDecisionTrace(p);effects=physicalApi.attachPhysicalTrace(p);
+   }
    const movementBefore=i>=${prefixTicks}?captureMovement(p,site,sim):null;`);
  const c=edit(b,'frames.push({tick:sim.time.tick,before,after:state(p),...d,...e,...g});',
    `frames.push({tick:sim.time.tick,before,after:state(p),...d,...e,...g,
