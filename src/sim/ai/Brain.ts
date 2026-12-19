@@ -886,6 +886,16 @@ export function setExperimentalCoveredWellTarget(world: World, enabled: boolean)
   else coveredWellTargetWorlds.delete(world);
 }
 
+function canUseCoveredWellTarget(person: Person, water: { x: number; y: number }, ctx: BrainContext): boolean {
+  return coveredWellTargetWorlds.has(ctx.world) &&
+    !person.isPlayer && !person.isChild && person.order === null &&
+    person.distanceTo(water) <= ctx.sightRadius &&
+    ctx.buildings.some(well => operationalWell(well) &&
+      well.centerX === water.x && well.centerY === water.y && well.contains(person.x, person.y, 2)) &&
+    ctx.buildings.some(home => home.complete && !home.ruined && home.def.shelter > 0 &&
+      houseInteriorContains(home, person.x, person.y));
+}
+
 export class Brain {
   // Experiment-only, opt-in on the isolated Brain instance. Not game config,
   // checkpoint data or an observer-controlled decision. The normal default
@@ -1083,6 +1093,21 @@ export class Brain {
     const nurseRow = decisionPool.find(row => row.id === 'nurse');
     const urgentDrink = person.needs.thirst >= ctx.needs.workLimits.thirst &&
       found.water !== null && drinkRow !== undefined && !(nurseRow && nurseRow.score > drinkRow.score);
+    // In the paired lab only, an urgent drink must not bypass the winning
+    // warmth response by sending an already covered actor to exposed water.
+    // A drink that can use the current covered tile retains the old shortcut.
+    const retainCover = urgentDrink && arbitrationPolicy !== 'dominant' &&
+      coveredWellTargetWorlds.has(ctx.world) && !person.isPlayer && !person.isChild && person.order === null &&
+      preferredDrive === 'warmth' && decisionPool[0]?.id === 'shelter' &&
+      found.shelter !== null && houseInteriorContains(found.shelter, person.x, person.y) &&
+      !houseInteriorContains(found.shelter, found.water!.x, found.water!.y) &&
+      !canUseCoveredWellTarget(person, found.water!, ctx);
+    if (retainCover) {
+      observeDecision('shelter', 'retain_covered_shelter', decisionPool[0], null);
+      this.setup(person, 'shelter', ctx, found);
+      saveCommitment('shelter');
+      return recordDecision('shelter');
+    }
     const exploreRow = pool.find(row => row.id === 'explore');
     // The 20-seed lean audit found starving adults with a real forage/eat
     // target repeatedly choosing rest or shelter, which often ended as idle
@@ -5159,14 +5184,7 @@ export class Brain {
           // Only the already selected visible, operational well is eligible.
           // Its center remains the known source; this changes where to stand,
           // not what the actor remembers or what ActionSystem authorizes.
-          const stayCovered = coveredWellTargetWorlds.has(ctx.world) &&
-            !person.isPlayer && !person.isChild && person.order === null &&
-            person.distanceTo(found.water) <= ctx.sightRadius &&
-            ctx.buildings.some(well => operationalWell(well) &&
-              well.centerX === found.water!.x && well.centerY === found.water!.y &&
-              well.contains(person.x, person.y, 2)) &&
-            ctx.buildings.some(home => home.complete && !home.ruined && home.def.shelter > 0 &&
-              houseInteriorContains(home, person.x, person.y));
+          const stayCovered = canUseCoveredWellTarget(person, found.water, ctx);
           person.targetX = stayCovered ? person.x : found.water.x;
           person.targetY = stayCovered ? person.y : found.water.y;
         }

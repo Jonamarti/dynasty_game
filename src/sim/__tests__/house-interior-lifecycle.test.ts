@@ -538,3 +538,55 @@ it.each([
   }
  }finally{decision.detach();trace.detach();}
 });
+
+it.each([
+  {mode:'dominant', activeWell:false},{mode:'eligible_union', activeWell:false},{mode:'joint', activeWell:false},
+  {mode:'dominant', activeWell:true},{mode:'eligible_union', activeWell:true},{mode:'joint', activeWell:true},
+] as const)('#234 late winter under guest roof: $mode/$activeWell', ({mode,activeWell}) => {
+  const {sim,actor,inside,hut}=shelteredWaterFixture(activeWell);
+  const brain=(sim as unknown as {brain:Brain}).brain;
+  brain.setExperimentalEntryPolicy('thirst_gate');
+  brain.setExperimentalArbitrationPolicy(mode);
+  setExperimentalCoveredWellTarget(sim.world,true);
+  moveTo(sim,actor,inside.x,inside.y);
+  actor.action='idle';actor.order=null;
+  actor.needs.thirst=75;actor.needs.hunger=5;actor.needs.cold=85;actor.needs.fatigue=85;
+  const decision=attachDecisionTrace(actor),trace=attachPhysicalTrace(actor);
+  let underRoofDrink:boolean|null=null,drinkTick:number|null=null,coveredWarmth=false;
+  try{
+   for(let i=0;i<60&&underRoofDrink===null;i++){
+    sim.step();
+    const {effects}=trace.recorder.drain();
+    coveredWarmth ||= effects.some(e=>e.kind==='thermal_update'&&e.buildingShelter>0);
+    const water=effects.find(e=>e.kind==='water'&&e.source==='fresh');
+    if(water?.kind==='water'){underRoofDrink=houseInteriorContains(hut,water.x,water.y);drinkTick=sim.time.tick;}
+   }
+   const observations=decision.recorder.drain().decisions;
+   const first=observations[0];
+   expect(first?.preferredDrive).toBe('warmth');
+   expect(first?.entryChecks).toEqual(expect.arrayContaining([
+    expect.objectContaining({scope:'water_offer',source:activeWell?'well':'shore',knowledge:'visible'}),
+   ]));
+   if(mode==='dominant'||!activeWell){
+    expect(first?.chosen).toBe('shelter');
+    expect(first?.source).toBe(mode==='dominant'?'utility_choice':'retain_covered_shelter');
+    expect(coveredWarmth).toBe(true);
+    if(mode==='dominant'){
+     expect(underRoofDrink).toBeNull();
+    }else{
+     // The rule does not lock the actor indefinitely under cover. Once
+     // actual utility changes, a real trip to the visible shore is allowed.
+     const later=observations.find(d=>d.chosen==='drink')!;
+     expect(later.tick).toBeGreaterThan(first!.tick);
+     expect(later.atChoice.needs.cold).toBeLessThan(first!.atChoice.needs.cold);
+     expect(drinkTick).toBeGreaterThan(later.tick);
+     expect(underRoofDrink).toBe(false);
+    }
+   }else{
+    expect(first?.chosen).toBe('drink');
+    expect(first?.source).toBe('urgent_drink');
+    expect(underRoofDrink).toBe(true);
+    expect(actor.needs.thirst).toBeLessThan(75);
+   }
+  }finally{decision.detach();trace.detach();}
+});
