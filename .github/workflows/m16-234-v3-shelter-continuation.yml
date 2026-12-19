@@ -1,0 +1,51 @@
+name: M16 234 V3 shelter return continuation
+on:
+  push:
+    branches: ['dot/m16-234-v3-winter-parity']
+    paths: ['tools/m16-234-v3-shelter-continuation.mjs', '.github/workflows/m16-234-v3-shelter-continuation.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  continuation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '9b64067a84cbd6e2f75b457c98de6531a8b96e84'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: m16-234-v3-winter-parity
+          run-id: 50481226538
+          github-token: ${{ github.token }}
+          path: control/
+      - name: Extend the same winter traces without changing decisions or setup
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = '9b64067a84cbd6e2f75b457c98de6531a8b96e84'
+          test "$(cat control/candidate-sha.txt)" = '9b64067a84cbd6e2f75b457c98de6531a8b96e84'
+          mkdir out
+          D="$PWD"
+          node lab/tools/m16-234-v3-shelter-continuation.mjs prepare "$D"
+          (
+            cd candidate
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-234-v3-shelter-continuation-harness.mjs -- union-observed "$D/out/extended.json"
+          )
+          node lab/tools/m16-234-v3-shelter-continuation.mjs compare "$D"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-234-v3-shelter-continuation
+          path: out/
+          if-no-files-found: warn
