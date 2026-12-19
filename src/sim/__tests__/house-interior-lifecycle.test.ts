@@ -110,9 +110,10 @@ describe('house lifecycle integration', () => {
 });
 
 
-function shelterFixture() {
+function shelterFixture(thinkInterval?: number) {
   const sim = new Simulation({
     seed: 'house-lifecycle',
+    ...(thinkInterval === undefined ? {} : {thinkInterval}),
     world: { width: 64, height: 64, berryBushes: 40, flintOutcrops: 10, deadwood: 20, gameHerds: 0 },
     population: { bands: 1, peoplePerBand: 6 },
     time: { startDay: 35 },
@@ -223,6 +224,55 @@ describe('shelter distinguishes a doorway footprint from a covered room', () => 
       expect(effects.some(e => e.kind === 'fatigue_recovery' && e.action === 'shelter')).toBe(false);
       expect(effects.some(e => e.kind === 'thermal_update' && e.buildingShelter > 0)).toBe(false);
       if (accepted) expect(effects.some(e => e.kind === 'stop_notice' && e.reason === 'roof_full')).toBe(true);
+    } finally { trace.detach(); }
+  });
+});
+
+describe('#234 strict room approach preserves the established end of autonomous shelter', () => {
+  it.each([
+    ['thirst', 46], ['hunger', 56], ['cold', 0],
+  ] as const)('does not detour or recover outside after %s ends shelter', (need, value) => {
+    const { sim, actor, site } = shelterFixture(997);
+    setExperimentalShelterInterior(sim.world, true);
+    actor.action = 'shelter';
+    actor.targetBuildingId = site.id;
+    actor.targetX = site.centerX;
+    actor.targetY = site.centerY;
+    actor.needs[need] = value;
+    const before = [actor.x, actor.y];
+    const trace = attachPhysicalTrace(actor);
+    try {
+      sim.step();
+      const { effects } = trace.recorder.drain();
+      expect(actor.action).toBe('idle');
+      expect([actor.x, actor.y]).toEqual(before);
+      expect(houseInteriorContains(site, actor.x, actor.y)).toBe(false);
+      expect(effects.some(e => e.kind === 'fatigue_recovery' && e.action === 'shelter')).toBe(false);
+    } finally { trace.detach(); }
+  });
+
+  it('does not apply the autonomous early exit to an explicit shelter order', () => {
+    const {sim,actor,site} = shelterFixture();
+    setExperimentalShelterInterior(sim.world, true);
+    expect(sim.order(actor, 'shelter', {buildingId:site.id})).toBe(true);
+    actor.needs.thirst = 46;
+    const initial = [actor.x,actor.y];
+    sim.step();
+    expect(actor.action).toBe('shelter');
+    expect([actor.x,actor.y]).not.toEqual(initial);
+  });
+
+  it('does not change legacy behavior for the same autonomous actor when the lab is off', () => {
+    const {sim,actor,site} = shelterFixture(997);
+    actor.action = 'shelter';
+    actor.targetBuildingId = site.id;
+    actor.targetX=site.centerX;actor.targetY=site.centerY;
+    actor.needs.thirst = 46;
+    const trace = attachPhysicalTrace(actor);
+    try {
+      sim.step();
+      expect(actor.action).toBe('idle');
+      expect(trace.recorder.drain().effects.some(e => e.kind === 'fatigue_recovery' && e.action === 'shelter')).toBe(true);
     } finally { trace.detach(); }
   });
 });

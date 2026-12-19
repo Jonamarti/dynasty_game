@@ -3392,9 +3392,17 @@ export class ActionSystem {
     if (!hasRoomFor(building, person, ctx.peopleHash)) { this.stop(person, 'roof_full', ctx); return; }
     // The lab adds enclosed rooms to the legacy open-roof check. The
     // doorway footprint is not thermal cover, just as in doSleep.
-    const needsPhysicalEntry = building.def.roofed ||
-      (strictShelterRooms.has(ctx.world) && building.def.interior !== undefined);
+    const strictEnclosed = strictShelterRooms.has(ctx.world) && building.def.interior !== undefined;
+    const needsPhysicalEntry = building.def.roofed || strictEnclosed;
+    const shouldLeave = person.needs.cold < 8 || person.needs.thirst > 45 || person.needs.hunger > 55;
     if (needsPhysicalEntry && !isUnderRoof(building, person.x, person.y)) {
+      // The room-entry experiment must not send an autonomous actor on a
+      // new detour for a shelter action the existing cutoff would end now.
+      // Exit without awarding a recovery effect from outside the room.
+      if (strictEnclosed && shouldLeave && person.order === null && !person.isPlayer && !person.isChild) {
+        this.finish(person);
+        return;
+      }
       person.targetX = building.centerX;
       person.targetY = building.centerY;
       this.travel(person, ctx);
@@ -3409,7 +3417,7 @@ export class ActionSystem {
       buildingId: building.id, surfaceId: null, physicalQuality: null, effectiveQuality: null });
 
     // Warm again, or something more pressing than the cold: go.
-    if (person.needs.cold < 8 || person.needs.thirst > 45 || person.needs.hunger > 55) {
+    if (shouldLeave) {
       this.finish(person);
     }
   }
