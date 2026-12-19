@@ -1,5 +1,9 @@
 # M16 diary
 
+## #234 V1 functional admission — 2026-12-19 (experiment)
+
+V1c fast and three-arm parity green; V1b full unit/build/E2E pass and exact matrix comparison has inherited blocks only. Isolated opt-in gate before arbitration, no policy acceptance. See [contract](../qa/m16-234-entry-admission-experiment.md). CI and red/green experiment pending.
+
 ## #234 V1c — 2026-12-19 (experimental, no merge)
 
 Reconcile OBS drafts at exact SHAs with neutral V1a/V1b, retain separate effect and gate streams, add read-only shadow entry queries and actual execution observations. See Developer Toolkit slice 8. No new selector, policy, version or baseline. Exact clean/observed parity and CI pending; do not treat this as integrated acceptance.

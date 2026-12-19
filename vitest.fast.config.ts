@@ -8,6 +8,7 @@ export default defineConfig({
       'src/sim/__tests__/spatial.test.ts',
       'src/sim/__tests__/m16-rest-body-policy.test.ts',
       'src/sim/__tests__/m16-intake-policy.test.ts',
+      'src/sim/__tests__/m16-entry-admission.test.ts',
       'src/sim/__tests__/determinism.test.ts',
       'src/sim/__tests__/island-founding-ground.test.ts',
       'src/sim/__tests__/carry.test.ts',

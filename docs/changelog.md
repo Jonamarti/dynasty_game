@@ -1,3 +1,7 @@
+## 2026-12-19 — M16 #234 V1 functional admission (opt-in experiment)
+
+- Shared action-wide body gate before existing arbitration, only in explicitly opted-in detailed lab Brain instances for unrestricted autonomous adults. Preserve default legacy and all scoring/weights, execution, knowledge, fallback, orders and RNG ownership. Existing trace schema 4 separates permitted/admitted/final, shadow/enforced. Pure controls and real winter red/green comparison pending. [Experiment contract](qa/m16-234-entry-admission-experiment.md); no release or policy approval.
+
 ## 2026-12-19 — M16 #234 V1c — experimental scoped gate observations
 
 - Reconcile exact OBS-1a/1b #232/#233 with V1a/V1b #235/#236 on a separate experiment branch. Schema 3 of existing npc.trace captures legacy water provenance, explicitly shadow own-pack and positive rest body entry checks, and actual continuation/arrival/meal transaction outcomes separately from physical effects. Preserve utility, all pools, execution order, RNG, telemetry and persistence; update old OBS water test to exercise the extracted real gate. Fast and three-arm exact parity pending; no merge or version change.

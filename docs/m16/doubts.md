@@ -1,5 +1,9 @@
 # M16 doubts
 
+## #234 V1 functional admission — 2026-12-19 (R0, experiment only)
+
+Body-wide definite refusals can be removed from candidate rows before legacy arbitration using the existing RestPolicy; no policy decision for unknown or risky target offers or an empty admitted pool is assumed. The legacy fallback is preserved for comparison, not adopted as the final no-action contract. Compare potential displacement to shelter/home/explore before selecting a policy. See [experiment](../qa/m16-234-entry-admission-experiment.md).
+
 ## #234 V1b — 2026-12-19 (R0, target and risk policy)
 
 At master 516c5084, ActionSystem.ts:1422–1429 prefers targetItemId only with Inventory.has (>=1), but Macros.ts:210–221 can debit fractional meals. Brain.ts:1156–1164 and 1261–1265 hydration offer does not use the same poison-knowledge veto as appealOf. Brain.ts:4539–4604 mixes current real-state screening and remembered water with region/swim risk. Do not silently change target selection, poison acceptance or remote knowledge in a neutral extraction; [V1b contract](../qa/m16-234-intake-gates.md) records limits and future red/green work.

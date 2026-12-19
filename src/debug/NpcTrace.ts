@@ -13,7 +13,7 @@ export interface NpcTraceFrame {
   gateChecks: ActionGateObservation[]; droppedGates: number;
 }
 export interface NpcTraceResult {
-  schemaVersion: 3; id: number; startTick: number; endTick: number; steps: number;
+  schemaVersion: 4; id: number; startTick: number; endTick: number; steps: number;
   status: 'limit' | 'dead' | 'actor_unavailable'; frames: NpcTraceFrame[];
 }
 export function traceNpc(sim: Simulation, person: Person, ticks: number): NpcTraceResult {
@@ -38,6 +38,6 @@ export function traceNpc(sim: Simulation, person: Person, ticks: number): NpcTra
     }
     } finally { effects.detach(); }
   } finally { subscription.detach(); }
-  return { schemaVersion: 3, id: person.id, startTick, endTick: sim.time.tick,
+  return { schemaVersion: 4, id: person.id, startTick, endTick: sim.time.tick,
     steps: frames.length, status, frames };
 }

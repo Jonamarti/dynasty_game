@@ -103,3 +103,7 @@ ordering across lists or persistent attempt identity. No route/permission/
 capacity coverage claim, no arbitration change, no policy decision for
 missing offers, risk, orders, minors or care. Reconcile and verify before
 functional use; master and original OBS PRs are not modified.
+
+## Experimental slice 9 — admitted rows (#234)
+
+Schema 4 adds admitted membership per row (after the outer allowed filter, before arbitration), and actual admissionPolicy. Body checks are shadow in the unchanged legacy default, enforced only under an explicitly opted-in Brain on an eligible autonomous adult. The same result drives admission and observation. Unknown water/pack/risk/route checks do not veto. No new UI or default policy; see the independent experiment contract.
