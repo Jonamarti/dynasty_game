@@ -1,0 +1,36 @@
+name: M16 234 rest retry thirst-only control
+on:
+  push:
+    branches: [dot/m16-234-rest-thirst-only]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [millers, harsh-winter]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: ./node_modules/.bin/vitest run src/sim/__tests__/m16-entry-admission.test.ts
+      - name: Replay the tracked baseline and the existing opt-in gate
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -e
+          for arm in legacy body_gate thirst_gate; do
+            ./node_modules/.bin/vite-node tools/m16-rest-retry-witness.mjs -- "$SCENARIO" "$SCENARIO-$arm.json" "$arm"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rest-thirst-only-${{ matrix.scenario }}
+          path: ${{ matrix.scenario }}-*.json

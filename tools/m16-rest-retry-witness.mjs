@@ -5,7 +5,7 @@ import {ActionSystem} from '../src/sim/systems/ActionSystem.ts';
 import {attachPhysicalTrace} from '../src/sim/core/PhysicalTrace.ts';
 
 const [id,file,mode='legacy']=process.argv.slice(2);
-assert(['legacy','body_gate'].includes(mode));
+assert(['legacy','body_gate','thirst_gate'].includes(mode));
 assert(['millers','harsh-winter'].includes(id)&&file);
 const base=SCENARIOS[id];
 assert(base && !base.world);
@@ -67,6 +67,7 @@ ActionSystem.prototype.execute=function(p,ctx){
       previous.action===action && previous.reason===stop.reason &&
       previous.immediate && ctx.tick===attempt.started && attempt.progress===0 && ctx.tick-previous.tick<=window){
    count('immediateRepeat:'+action+':'+stop.reason);
+   count('repeatGroup:'+(p.isChild?'child':'adult')+':'+action+':'+stop.reason);
    if(firstRepeats.length<12)firstRepeats.push({actor:p.id,action,target,reason:stop.reason,
     elapsed:ctx.tick-previous.tick,from:previous.tick,to:ctx.tick,bodyGate:gate?.scope??null});
   }

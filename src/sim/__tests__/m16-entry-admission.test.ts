@@ -53,3 +53,19 @@ describe('#234 V1: opt-in admission before the existing utility selector', () =>
     expect(admitBodyRows(rows,noon)).toEqual([]);
   });
 });
+
+it('isolates thirst while leaving hunger and zero sleep debt observable only', () => {
+  const rows = [{ id: 'sleep', score: 2 }, { id: 'rest', score: 1 }, { id: 'drink', score: 0.5 }];
+  const assess = (needs: { hunger: number; thirst: number; fatigue: number }) =>
+    assessBodyEntry(rows, needs, false, false, 0.5, 0, true, 'thirsty');
+  expect(admitBodyRows(rows, assess({ hunger: 70, thirst: 46, fatigue: 95 }))).toEqual([rows[2]]);
+  expect(admitBodyRows(rows, assess({ hunger: 70, thirst: 45, fatigue: 95 }))).toBe(rows);
+  expect(admitBodyRows(rows, assess({ hunger: 0, thirst: 45, fatigue: 0 }))).toBe(rows);
+  expect(admitBodyRows(rows, assess({ hunger: 0, thirst: 20, fatigue: 95 }))).toBe(rows);
+  const adult = { isChild: false, isPlayer: false, order: null };
+  expect(bodyAdmissionApplies('thirst_gate', adult, false)).toBe(true);
+  expect(bodyAdmissionApplies('thirst_gate', adult, true)).toBe(false);
+  expect(bodyAdmissionApplies('thirst_gate', { ...adult, isChild: true }, false)).toBe(false);
+  expect(bodyAdmissionApplies('thirst_gate', { ...adult, isPlayer: true }, false)).toBe(false);
+  expect(bodyAdmissionApplies('thirst_gate', { ...adult, order: 'sleep' }, false)).toBe(false);
+});
