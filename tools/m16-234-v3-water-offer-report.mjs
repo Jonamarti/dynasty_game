@@ -8,7 +8,7 @@ if(mode==='prepare') {
   const p=join(root,'lab/tools/m16-234-v2-arbitration-comparison.mjs');
   const raw=readFileSync(p,'utf8');
   assert.equal(createHash('sha256').update(raw).digest('hex'),
-    '2d249db845852f4c7566513d47931e0377fd41f752b7ca5947b83b222fd0');
+    '2d249db845852f4c7566513d47931e037c0177fd41f752b7ca5947b83b222fd0');
   const inject=(s,needle,replacement)=>{
     assert.equal(s.split(needle).length,2,'ambiguous or missing instrumentation point');
     return s.replace(needle,replacement);
