@@ -1,0 +1,60 @@
+name: M16 234 V1 entry admission red green
+on:
+  push:
+    branches:
+      - 'experiment/m16-234-v1-admission-redgreen-20261219'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  winter:
+    if: github.ref == 'refs/heads/experiment/m16-234-v1-admission-redgreen-20261219'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '03fd0f0e7eed3742f8250f81d8a839a3b66f7a30'
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Exact V1c, default legacy and opt-in body gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = "03fd0f0e7eed3742f8250f81d8a839a3b66f7a30"
+          test "$(git -C candidate rev-parse HEAD)" = "2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39"
+          mkdir -p "$PWD/out"
+          OUT="$PWD/out"
+          cp lab/tools/m16-234-v1-admission-redgreen.mjs baseline/tools/
+          cp lab/tools/m16-234-v1-admission-redgreen.mjs candidate/tools/
+          (
+            cd baseline
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-234-v1-admission-redgreen.mjs -- baseline-observed "$OUT/baseline-observed.json"
+          )
+          (
+            cd candidate
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-234-v1-admission-redgreen.mjs -- legacy-observed "$OUT/legacy-observed.json"
+            ./node_modules/.bin/vite-node tools/m16-234-v1-admission-redgreen.mjs -- gate-clean "$OUT/gate-clean.json"
+            ./node_modules/.bin/vite-node tools/m16-234-v1-admission-redgreen.mjs -- gate-observed "$OUT/gate-observed.json"
+          )
+          node lab/tools/m16-234-v1-admission-redgreen-compare.mjs "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-234-v1-admission-redgreen
+          path: out/
+          if-no-files-found: warn
