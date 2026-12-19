@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Simulation } from '../core/Simulation.ts';
+import { Brain, setExperimentalCoveredWellTarget } from '../ai/Brain.ts';
 import { toCheckpointRecord } from '../persistence/CheckpointRecords.ts';
 import { applyHouseWalls, houseDoor, houseInteriorContains, houseInteriorTiles } from '../world/HouseInterior.ts';
 import { BUILDINGS } from '../entities/Building.ts';
@@ -262,7 +263,7 @@ function shelteredWaterFixture(activeWell: boolean) {
     const band = sim.bands.find(b => b.id === actor.bandId)!;
     applyHouseWalls(sim.world, hut, band, sim.peopleHash, true);
     expect(well.contains(inside.x, inside.y, 2)).toBe(true);
-    return { sim, actor, hut, inside, outside: { x: spot.x + 0.5, y: spot.y + 0.5 } };
+    return { sim, actor, hut, well, inside, outside: { x: spot.x + 0.5, y: spot.y + 0.5 } };
   }
   throw new Error('No dry geometry with a room tile within reach of an adjacent well');
 }
@@ -308,4 +309,45 @@ describe('#234 V3: current-tile drinking is independent of roof coverage', () =>
       }
     } finally { trace.detach(); }
   });
+});
+
+describe('#234 V3: select the real well without leaving the room when already in reach', () => {
+  it.each([
+    { indoor: true, enabled: true, expectedStay: true },
+    { indoor: false, enabled: true, expectedStay: false },
+    { indoor: true, enabled: false, expectedStay: false },
+  ])('$indoor/$enabled', ({ indoor, enabled, expectedStay }) => {
+      const { sim, actor, hut, well, inside, outside } = shelteredWaterFixture(true);
+      const start = indoor ? inside : outside;
+      setExperimentalCoveredWellTarget(sim.world, enabled);
+      moveTo(sim, actor, start.x, start.y);
+      actor.action = 'idle';
+      actor.order = null;
+      actor.needs.thirst = 70;
+      actor.needs.hunger = actor.needs.fatigue = 5;
+      const brain = (sim as unknown as { brain: Brain }).brain;
+      const think = brain.think.bind(brain);
+      let aimed: {x: number | null, y: number | null} | null = null;
+      // Only constrain the choice to the already-scored drink here. This isolates
+      // route setup, not priority against a depleting or dangerous body.
+      const spy = vi.spyOn(brain, 'think').mockImplementation((p, ctx, allowed) => {
+        if (p !== actor) return think(p, ctx, allowed);
+        const choice = think(p, ctx, new Set(['drink']));
+        if (choice === 'drink' && aimed === null) aimed = {x:p.targetX,y:p.targetY};
+        return choice;
+      });
+      const trace = attachPhysicalTrace(actor);
+      let observation: {x: number,y: number} | null = null;
+      try {
+        for (let i=0;i<60 && observation===null;i++){
+          sim.step();
+          const water=trace.recorder.drain().effects.find(e=>e.kind==='water'&&e.source==='fresh');
+          if(water?.kind==='water')observation={x:water.x,y:water.y};
+        }
+      } finally { spy.mockRestore(); trace.detach(); }
+      expect(aimed).toEqual(expectedStay ? start : {x:well.centerX,y:well.centerY});
+      expect(observation).not.toBeNull();
+      if(observation)expect(houseInteriorContains(hut,observation.x,observation.y)).toBe(expectedStay);
+    },
+  );
 });
