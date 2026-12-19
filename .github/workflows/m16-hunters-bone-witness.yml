@@ -1,0 +1,33 @@
+name: M16 234 hunters bone witness
+on:
+  push:
+    branches: [dot/m16-234-hunters-bone-witness]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 633b2f7aa13026319e2e2727ec5f1c3a1c9c3540
+          path: control
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - name: Trace actual material transfers from all hunts
+        run: |
+          set -e
+          cp candidate/tools/m16-hunters-bone-witness.mjs control/tools/
+          ( cd control && npm ci && ./node_modules/.bin/vite-node tools/m16-hunters-bone-witness.mjs -- parent ../parent.json )
+          ( cd candidate && npm ci && ./node_modules/.bin/vite-node tools/m16-hunters-bone-witness.mjs -- candidate ../candidate.json )
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunters-material-availability
+          path: |
+            parent.json
+            candidate.json
