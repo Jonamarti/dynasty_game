@@ -448,3 +448,93 @@ it.each([false, true])('#234 separates physical cover from the assigned home: %s
     expect(protectedDrink).toBe(resident);
   } finally { trace.detach(); physics.detach(); }
 });
+
+it.each(['dominant', 'eligible_union', 'joint'] as const)('#234 guest roof and hungry infant: %s', mode => {
+  const { sim, actor, hut, inside } = shelteredWaterFixture(true);
+  const brain=(sim as unknown as {brain:Brain}).brain;
+  brain.setExperimentalEntryPolicy('thirst_gate');
+  brain.setExperimentalArbitrationPolicy(mode);
+  setExperimentalCoveredWellTarget(sim.world,true);
+  moveTo(sim,actor,inside.x,inside.y);
+  actor.action='idle';actor.order=null;actor.sex='female';
+  actor.needs.thirst=70;actor.needs.hunger=actor.needs.fatigue=5;
+  const baby=sim.livingPeople().find(p=>p.id!==actor.id)!;
+  actor.childIds=[baby.id];baby.motherId=actor.id;baby.age=0;baby.bandId=actor.bandId;
+  baby.needs.hunger=100;baby.needs.thirst=100;
+  moveTo(sim,baby,inside.x,inside.y);
+  const decision=attachDecisionTrace(actor), body=attachPhysicalTrace(actor);
+  const before=baby.lastNursedTick;
+  let drank=false;
+  try {
+    for(let i=0;i<60&&baby.lastNursedTick===before;i++){
+      sim.step();
+      drank ||= body.recorder.drain().effects.some(e=>e.kind==='water'&&e.source==='fresh');
+    }
+    const first=decision.recorder.drain().decisions[0];
+    expect(first?.chosen).toBe('nurse');
+    expect(first?.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action: 'nurse', inFinalPool: true }),
+      expect.objectContaining({ action: 'drink', inFinalPool: mode !== 'dominant' }),
+    ]));
+    expect(baby.lastNursedTick).toBeGreaterThan(before);
+    expect(baby.needs.thirst).toBeLessThan(100);
+    expect(drank).toBe(false);
+    expect(houseInteriorContains(hut,actor.x,actor.y)).toBe(true);
+  } finally {decision.detach();body.detach();}
+});
+
+it.each(['dominant', 'eligible_union', 'joint'] as const)('#234 guest roof explicit travel order: %s', mode => {
+  const { sim, actor, well, inside } = shelteredWaterFixture(true);
+  const brain=(sim as unknown as {brain:Brain}).brain;
+  brain.setExperimentalEntryPolicy('thirst_gate');
+  brain.setExperimentalArbitrationPolicy(mode);
+  setExperimentalCoveredWellTarget(sim.world,true);
+  moveTo(sim,actor,inside.x,inside.y);
+  actor.action='idle';actor.order=null;
+  actor.needs.thirst=70;actor.needs.hunger=actor.needs.fatigue=5;
+  expect(sim.order(actor,'goto',{x:well.centerX,y:well.centerY})).toBe(true);
+  const body=attachPhysicalTrace(actor);
+  try{
+    sim.step();
+    expect(actor.order).toBe('goto');
+    expect(actor.action).toBe('goto');
+    expect(body.recorder.drain().effects.some(e=>e.kind==='water')).toBe(false);
+  } finally {body.detach();}
+});
+
+it.each([
+  {mode:'dominant', awake:true}, {mode:'eligible_union', awake:true},
+  {mode:'joint', awake:true}, {mode:'eligible_union', awake:false},
+] as const)('#234 guest roof fresh danger: $mode/$awake', ({mode,awake}) => {
+ const {sim,actor,inside}=shelteredWaterFixture(true);
+ const brain=(sim as unknown as {brain:Brain}).brain;
+ brain.setExperimentalEntryPolicy('thirst_gate');
+ brain.setExperimentalArbitrationPolicy(mode);
+ setExperimentalCoveredWellTarget(sim.world,true);
+ moveTo(sim,actor,inside.x,inside.y);
+ actor.action='idle';actor.order=null;
+ actor.needs.thirst=70;actor.needs.hunger=actor.needs.fatigue=5;
+ const opponent=sim.livingPeople().find(p=>p.id!==actor.id&&!p.isChild)!;
+ moveTo(sim,opponent,inside.x+0.25,inside.y);
+ actor.lastHarmedBy=opponent.id;actor.lastHarmedTick=sim.time.tick;
+ opponent.action='attack';opponent.targetPersonId=actor.id;
+ if(!awake)opponent.knockedOutUntil=sim.time.tick+50;
+ const decision=attachDecisionTrace(actor),trace=attachPhysicalTrace(actor);
+ try{
+  sim.step();
+  const first=decision.recorder.drain().decisions[0];
+  const effects=trace.recorder.drain().effects.filter(e=>e.kind==='water');
+  if(awake){
+   expect(first?.chosen).toBe('flee');
+   expect(first?.source).toBe(mode==='dominant'?'utility_choice':'immediate_defence');
+   if(mode!=='dominant')expect(first?.rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({ action:'drink', inFinalPool:true }),
+   ]));
+   expect(effects).toHaveLength(0);
+  }else{
+   expect(first?.chosen).toBe('drink');
+   expect(first?.source).toBe('urgent_drink');
+   expect(effects).toHaveLength(1);
+  }
+ }finally{decision.detach();trace.detach();}
+});

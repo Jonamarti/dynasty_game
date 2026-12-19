@@ -267,6 +267,7 @@ export const lastScores = new Map<number, ScoredAction[]>();
 export const lastDrives = new Map<number, DrivePressures>();
 
 interface FoundTargets {
+  immediateDefence: ScoredAction | null;
   water: { x: number; y: number } | null;
   foodToEat: string | null;
   garmentItem: string | null;
@@ -1066,6 +1067,18 @@ export class Brain {
     // under it (owner, 2026-10-01): a mother at thirst 45 whose baby has
     // cried itself to hunger 60 feeds it first, because that is what the two
     // scores say. It used to be moot, since the cry seized her outright.
+    // Opt-in comparison only: wider need competition can leave urgent
+    // drinking beside the response to an actual blow. Select the scorer's
+    // admitted response first, not an arbitrary patrol, fear or feud row.
+    const immediateDefence = arbitrationPolicy !== 'dominant' && found.immediateDefence &&
+      decisionPool.includes(found.immediateDefence) ? found.immediateDefence : null;
+    if (immediateDefence) {
+      const chosen = immediateDefence.id;
+      observeDecision(chosen, 'immediate_defence', immediateDefence, null);
+      this.setup(person, chosen, ctx, found);
+      saveCommitment(chosen);
+      return recordDecision(chosen);
+    }
     const drinkRow = decisionPool.find(row => row.id === 'drink');
     const nurseRow = decisionPool.find(row => row.id === 'nurse');
     const urgentDrink = person.needs.thirst >= ctx.needs.workLimits.thirst &&
@@ -4341,6 +4354,7 @@ export class Brain {
     // and only the winner is lifted, over everything else, to `RESPOND`.
     // Written onto the row rather than through `add`, whose hysteresis and
     // appetite this is deliberately above.
+    let immediateDefence: ScoredAction | null = null;
     if (setUpon) {
       // The person hit personally answers first; do not count that as a kin
       // rescue even if somebody else in the family is under attack too.
@@ -4353,6 +4367,7 @@ export class Brain {
       const answer = strike && (!flee || strike.score > flee.score) ? strike : flee;
       if (answer) {
         answer.score = Math.max(answer.score, RESPOND);
+        immediateDefence = answer;
         telemetry.count('set_upon_' + answer.id);
       } else if (!person.isChild) {
         // Nowhere to run (`escapeFrom` found nothing, so `flee` was never
@@ -4361,8 +4376,13 @@ export class Brain {
         // One row per verb: an `attack` another route aimed at somebody else
         // is re-aimed here rather than joined by a second.
         const aimed = scores.find(row => row.id === 'attack');
-        if (aimed) aimed.score = Math.max(aimed.score, RESPOND);
-        else scores.push({ id: 'attack', score: RESPOND });
+        if (aimed) {
+          aimed.score = Math.max(aimed.score, RESPOND);
+          immediateDefence = aimed;
+        } else {
+          immediateDefence = { id: 'attack', score: RESPOND };
+          scores.push(immediateDefence);
+        }
         foe = setUpon;
         attackRoute = 'cornered';
         telemetry.count('set_upon_cornered');
@@ -4412,7 +4432,7 @@ export class Brain {
     return {
       scores,
       found: {
-        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
+        immediateDefence, water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
         site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
