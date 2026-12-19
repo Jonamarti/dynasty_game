@@ -937,7 +937,8 @@ export class Brain {
     // The observer receives the very results used by admission, never a rescore.
     const bodyChecks = enforceEntry || entryChecks ? assessBodyEntry(scores, person.needs, !!person.order,
       ctx.motivation.nightSleep, ctx.time.dayFraction ?? (ctx.time.isNight ? 0 : 0.5),
-      ctx.needs.circadianAmplitude, enforceEntry) : undefined;
+      ctx.needs.circadianAmplitude, enforceEntry,
+      this.experimentalAdmission === 'thirst_gate' ? 'thirsty' : undefined) : undefined;
     if (entryChecks && bodyChecks) entryChecks.push(...bodyChecks);
     const pool = enforceEntry && bodyChecks ? admitBodyRows(permittedPool, bodyChecks) : permittedPool;
     const entryPressure = ctx.commitmentEntryPressure ?? DEFAULT_CONFIG.ai.commitmentEntryPressure;
@@ -953,7 +954,7 @@ export class Brain {
       chosenRow: ScoredAction | undefined, rngBeforeChoice: readonly number[] | null) => {
       trace?.record({
         person, tick: ctx.time.tick, scores, permitted: permittedPool, admitted: pool, final: decisionPool, allowed,
-        admissionPolicy: enforceEntry ? 'body_gate' : 'legacy',
+        admissionPolicy: enforceEntry ? this.experimentalAdmission : 'legacy',
         arbitrationPolicy, competingDrives, jointNeedPool,
         pressures, preferredDrive, chosen: action, chosenRow, source,
         rngBeforeArbitration, rngBeforeChoice, rngAfterSelection: ctx.choiceRng.getState(),
