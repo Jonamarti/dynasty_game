@@ -1,5 +1,9 @@
 # M16 diary
 
+## #234 V2 — 2026-12-19 (experimental)
+
+V1 #237 fast 402, full 3,117 + 1 skipped, runtime and E2E pass, exact matrix match with inherited strict blocks; four-arm lab 661 -> 0 rejected choices, three scenes gain intake only. Compare dominant/eligible_union/joint on isolated opt-in instances. [Contract](../qa/m16-234-v2-drive-arbitration.md). No policy adoption or merge, CI pending.
+
 ## #234 V1 functional admission — 2026-12-19 (experiment)
 
 V1c fast and three-arm parity green; V1b full unit/build/E2E pass and exact matrix comparison has inherited blocks only. Isolated opt-in gate before arbitration, no policy acceptance. See [contract](../qa/m16-234-entry-admission-experiment.md). CI and red/green experiment pending.
