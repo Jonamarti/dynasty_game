@@ -290,6 +290,7 @@ interface FoundTargets {
   foodNode: ResourceNode | null;
   pickupPile: ItemPile | null;
   pickupItem: string | null;
+  pickupCount?: number;
   quarry: Animal | null;
   matNode: ResourceNode | null;
   /** Tall grass to cut for a site that wants thatch, M15 phase 23b. */
@@ -877,6 +878,13 @@ const PREY_AT = 0.45;
 const JOB_BIAS_UP = 1.3;
 const JOB_BIAS_DOWN = 0.85;
 
+// Only enabled by the new-world laboratory harness, never by startup or load.
+const needleBonePickupWorlds = new WeakSet<World>();
+export function setExperimentalNeedleBonePickup(world: World, enabled: boolean): void {
+  if (enabled) needleBonePickupWorlds.add(world);
+  else needleBonePickupWorlds.delete(world);
+}
+
 export class Brain {
   // Experiment-only, opt-in on the isolated Brain instance. Not game config,
   // checkpoint data or an observer-controlled decision. The normal default
@@ -1186,6 +1194,7 @@ export class Brain {
     let chopOpportunity = 0;
     let pickupPile: ItemPile | null = null;
     let pickupItem: string | null = null;
+    let pickupCount: number | undefined;
     // The score the current `pickupPile` earned, so a second reason to pick
     // something up (a site's missing material) only replaces the target when it
     // is genuinely the better errand rather than whichever was scored last.
@@ -3627,6 +3636,28 @@ export class Brain {
         }
       }
     }
+    // Lab #234: supply only the missing bone for the existing personal
+    // needle recipe. A transferable heap is not itself a reason to stockpile.
+    const needle = RECIPES.needle!;
+    if (needleBonePickupWorlds.has(ctx.world) && !person.isPlayer && !person.isChild &&
+        !pressedByNeed(person, ctx.needs.workLimits) && recipeTechPower(person, needle) > 0 &&
+        person.inventory.count('needle') < needle.keep && ctx.pileHash && ctx.carry) {
+      const deficit = (needle.ingredients.bone ?? 0) - person.inventory.count('bone');
+      if (deficit > 0 && canTake(person, ctx.carry, 'bone', deficit)) {
+        const craftOpportunity = 0.55 * (0.4 + person.skillFactor(needle.skill));
+        for (const pile of ctx.pileHash.queryRadius(person.x, person.y, ctx.sightRadius, this.nearbyPiles)) {
+          if (pile.contents.count('bone') < deficit || !ctx.world.isWalkable(pile.x, pile.y) ||
+              !ctx.world.sameRegion(person.x, person.y, pile.x, pile.y) ||
+              !mayTakeFromPile(person, pile, ctx.peopleById, ctx)) continue;
+          const score = craftOpportunity * this.proximityBonus(person, pile, ctx.sightRadius);
+          if (score <= pickupBest) continue;
+          pickupBest = score;
+          pickupPile = pile;
+          pickupItem = 'bone';
+          pickupCount = deficit;
+        }
+      }
+    }
     // All pickup motives share one action row and the target with the best
     // matching score. Adding one row per motive inflated its choice weight and
     // could pair a high food score with a lower-scoring building/tool target.
@@ -4403,7 +4434,7 @@ export class Brain {
     return {
       scores,
       found: {
-        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
+        water, foodToEat, garmentItem, garmentMendingItem, garmentMendingUnitId, garmentMendingMethod, hideDressingItem, hideDressingUnitId, torchItem, furnitureItem, furnitureHome, waterQuestionPeer, explorePoint, waterExplorePoint, bringFoodPoint, foodNode, pickupPile, pickupItem, pickupCount, matNode, grassSpot, plantSpot, companion, suitor, sparPartner, student, childPupil, mentor, colleague,
         victim, foe, attackRoute, intruder, restrainee, kinDefence, correctee, amendsTo, complainTo, parleyWith, peaceWith, helpCallerTarget, bindTarget, patrolPoint, investigatePoint, concealCorpse, giftee, giftItem, feastStore, feastHost, beneficiary, nursingChild, playmate, tradePartner, fleeFrom, fleePoint,
         quarry,
         site, shelter, restShelter, restFurniture, storeTarget, storeItemId, storeItemCount, pantryUnload, larderTarget,
@@ -5145,6 +5176,7 @@ export class Brain {
         if (found.pickupPile && found.pickupItem) {
           person.targetPileId = found.pickupPile.id;
           person.targetItemId = found.pickupItem;
+          if (found.pickupCount !== undefined) person.targetItemCount = found.pickupCount;
           person.targetX = found.pickupPile.x;
           person.targetY = found.pickupPile.y;
         }
