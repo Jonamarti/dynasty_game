@@ -1,0 +1,40 @@
+name: M16 234 V3 winter route diagnosis
+on:
+  push:
+    branches: ['dot/m16-234-v3-winter-parity']
+    paths: ['tools/m16-234-v3-winter-route.mjs', '.github/workflows/m16-234-v3-winter-route.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: m16-234-v3-winter-parity
+          run-id: 50481226538
+          github-token: ${{ github.token }}
+          path: v3/
+      - uses: actions/download-artifact@v4
+        with:
+          name: m16-234-v2-arbitration-comparison
+          run-id: 50474969703
+          github-token: ${{ github.token }}
+          path: v2/
+      - run: |
+          test "$(cat v3/candidate-sha.txt)" = '9b64067a84cbd6e2f75b457c98de6531a8b96e84'
+          node tools/m16-234-v3-winter-route.mjs v3 v2 out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-234-v3-winter-route
+          path: out/
+          if-no-files-found: warn
