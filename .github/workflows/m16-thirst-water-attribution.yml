@@ -1,0 +1,35 @@
+name: M16 234 water attribution while thirsty
+on:
+  push:
+    branches: [dot/m16-234-thirst-water-attribution]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [millers, harsh-winter]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Trace actual water options and decisions without changing arbitration
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -e
+          for arm in legacy thirst_gate; do
+            ./node_modules/.bin/vite-node tools/m16-rest-retry-witness.mjs -- "$SCENARIO" "$SCENARIO-$arm.json" "$arm"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: water-attribution-${{ matrix.scenario }}
+          path: ${{ matrix.scenario }}-*.json

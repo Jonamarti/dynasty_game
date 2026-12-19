@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {SCENARIOS,runScenario} from './simcheck.ts';
+import {Brain} from '../src/sim/ai/Brain.ts';
+import {attachDecisionTrace} from '../src/sim/ai/DecisionTrace.ts';
 import {ActionSystem} from '../src/sim/systems/ActionSystem.ts';
 import {attachPhysicalTrace} from '../src/sim/core/PhysicalTrace.ts';
 
@@ -78,14 +80,44 @@ ActionSystem.prototype.execute=function(p,ctx){
  last.set(p.id,attempt);
  return ret;
 };
+const think = Brain.prototype.think;
+const waterChoices={}, samples=[];
+const tally=(group,key)=>{(waterChoices[group]??={})[key]=((waterChoices[group]??{})[key]??0)+1;};
+const includes=(d,verb)=>d.rows.find(row=>row.action===verb);
+Brain.prototype.think=function(person,context,allowed){
+ if(person.isPlayer||person.isChild||person.order!==null||allowed!==undefined||person.needs.thirst<=45){
+  return think.call(this,person,context,allowed);
+ }
+ const {recorder,detach}=attachDecisionTrace(person);
+ let ret;
+ try{ret=think.call(this,person,context,allowed);}finally{detach();}
+ const {decisions,droppedDecisions}=recorder.drain();
+ assert.equal(droppedDecisions,0);assert.equal(decisions.length,1);
+ const d=decisions[0];
+ const group=context.time.isNight?'night':'notNight';
+ const drink=includes(d,'drink');
+ const hadRest=d.entryChecks.some(row=>(row.action==='sleep'||row.action==='rest')&&row.scope==='body'&&row.reason==='thirsty');
+ tally(group,'allThirstyAdultDecisions');
+ tally(group,hadRest?'offeredRestWhileThirsty':'noRestOffer');
+ const category=!drink?'drinkNotScored':!drink.permitted?'removedByOuterRestriction':!drink.admitted?'notAdmitted':
+  !drink.inFinalPool?'lostBeforeFinalPool':d.chosen==='drink'?'drinkChosen':'otherChosenWithDrinkInFinalPool';
+ tally(group,category);
+ tally(group,'action:'+String(d.chosen));
+ if(hadRest)tally(group,'withRestOffer:'+category);
+ if(drink&&category!=='drinkChosen'&&samples.length<12){
+  samples.push({tick:d.tick,actor:d.actorId,group,category,source:d.source,
+   preferredDrive:d.preferredDrive,chosen:d.chosen,water:d.sharedSurvivalOffers.water});
+ }
+ return ret;
+};
 let observed;
-try{observed=runScenario(scenario);}finally{ActionSystem.prototype.execute=original;}
+try{observed=runScenario(scenario);}finally{ActionSystem.prototype.execute=original;Brain.prototype.think=think;}
 assert.deepEqual(control.checks.filter(row=>row.id!=='perf-budget'),
  observed.checks.filter(row=>row.id!=='perf-budget'));
 assert.deepEqual(observed.telemetry,control.telemetry);
 assert(rows>0&&recoverySteps>0,'scenario does not exercise rest boundaries');
 if(mode==='legacy')assert(matched>0 && buckets['immediateRepeat:sleep:thirsty']>0);
-const out={id,mode,checks:observed.checks.filter(row=>row.id!=='perf-budget'),
+const out={id,mode,waterChoices,samples,checks:observed.checks.filter(row=>row.id!=='perf-budget'),
  freshDrinkSteps,freshThirstRelief,saltDrinkSteps,rows,matched,outsideGate,recoverySteps,firstTickStops,interruptedAfterProgress,buckets,firstRepeats,
  explanation:'Window is a report-only filter. Repeated stop reason does not prove a continuous blocker. Progress means a real OBS fatigue reduction; an open attempt is not success.'};
 writeFileSync(file,JSON.stringify(out,null,2)+'\n');
