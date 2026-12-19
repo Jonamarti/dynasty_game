@@ -351,3 +351,55 @@ describe('#234 V3: select the real well without leaving the room when already in
     },
   );
 });
+
+describe('#234 V3: spontaneous thirst and return-home interaction', () => {
+  it('replays the same exposed first drink with the covered target off and on', () => {
+    function replay(enabled: boolean) {
+      const { sim, actor, hut, well, inside } = shelteredWaterFixture(true);
+      setExperimentalCoveredWellTarget(sim.world, enabled);
+      moveTo(sim, actor, inside.x, inside.y);
+      actor.action = 'idle';
+      actor.order = null;
+      actor.needs.thirst = 70;
+      actor.needs.hunger = actor.needs.fatigue = 5;
+      const brain = (sim as unknown as { brain: Brain }).brain;
+      const think = brain.think.bind(brain);
+      const choices: string[] = [];
+      let chosenDrink: { x: number | null; y: number | null; underRoof: boolean } | null = null;
+      const spy = vi.spyOn(brain, 'think').mockImplementation((p, ctx, allowed) => {
+        const choice = think(p, ctx, allowed);
+        if (p === actor) {
+          choices.push(choice ?? 'none');
+          if (choice === 'drink' && chosenDrink === null) {
+            chosenDrink = { x: p.targetX, y: p.targetY, underRoof: houseInteriorContains(hut, p.x, p.y) };
+          }
+        }
+        return choice;
+      });
+      const trace = attachPhysicalTrace(actor);
+      let drink: { underRoof: boolean; thirst: number; cold: number; tick: number } | null = null;
+      try {
+        for (let tick = 0; tick < 60 && drink === null; tick++) {
+          sim.step();
+          const water = trace.recorder.drain().effects.find(e => e.kind === 'water' && e.source === 'fresh');
+          if (water?.kind === 'water') {
+            drink = {
+              underRoof: houseInteriorContains(hut, water.x, water.y),
+              thirst: actor.needs.thirst, cold: actor.needs.cold, tick,
+            };
+          }
+        }
+      } finally { spy.mockRestore(); trace.detach(); }
+      return { choices, chosenDrink, drink, wellCenter: { x: well.centerX, y: well.centerY } };
+    }
+
+    const control = replay(false);
+    const covered = replay(true);
+    // Diagnostic witness: if arbitration eventually changes, revisit the
+    // causal claim and expected trace, rather than preserve this bad outcome.
+    expect(covered).toEqual(control);
+    expect(control.choices.slice(0, 2)).toEqual(['go_home', 'drink']);
+    expect(control.chosenDrink).toEqual({ ...control.wellCenter, underRoof: false });
+    expect(control.drink?.underRoof).toBe(false);
+  });
+});
