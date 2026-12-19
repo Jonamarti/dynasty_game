@@ -1,0 +1,35 @@
+name: M16 234 needle bone pickup lab
+on:
+  push:
+    branches: [dot/m16-234-needle-bone]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [hunters, stewards, millers]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Verify the transfer contract
+        if: matrix.scenario == 'hunters'
+        run: npx --no-install vitest run src/sim/__tests__/m16-needle-bone-pickup.test.ts src/sim/__tests__/m16-bone-pickup-telemetry.test.ts
+      - name: Compare both arms without changing any acceptance checks
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -e
+          for arm in off on; do
+            ./node_modules/.bin/vite-node tools/m16-needle-bone-pickup.mjs -- "$arm" "$SCENARIO" "${SCENARIO}-${arm}.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: needle-bone-${{ matrix.scenario }}
+          path: ${{ matrix.scenario }}-*.json
