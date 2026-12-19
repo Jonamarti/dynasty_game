@@ -31,13 +31,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C lab rev-parse HEAD^)" = "91ccbe732dffbd8c805382dfc338b100c45bb895"
           test "$(git -C baseline rev-parse HEAD)" = "c9366fbfe744c30edd66483aa037f145993f7e83"
           test "$(git -C candidate rev-parse HEAD)" = "9b64067a84cbd6e2f75b457c98de6531a8b96e84"
           cmp baseline/.nvmrc candidate/.nvmrc
           cmp baseline/package-lock.json candidate/package-lock.json
           LAB=tools/m16-234-v2-arbitration-comparison.mjs
-          git -C lab diff --exit-code HEAD^ HEAD -- "$LAB"
+          printf '%s  %s\n' '2d249db845852f4c7566513d47931e037c0177fd41f752b7ca5947b83b222fd0' "lab/$LAB" | sha256sum --check
           OUT="$PWD/out"
           mkdir -p "$OUT"
           node --version > "$OUT/node-version.txt"
