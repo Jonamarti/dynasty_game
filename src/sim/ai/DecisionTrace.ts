@@ -5,7 +5,7 @@ import type { Person } from '../entities/Person.ts';
 import type { ScoredAction } from './Brain.ts';
 import type { DrivePressures } from './Drives.ts';
 import type { CommitmentDrive } from './Commitment.ts';
-import type { RestBodyAssessment, RestVerb } from '../core/RestPolicy.ts';
+import type { BodyEntryCheck, ExperimentalAdmissionPolicy } from './EntryAdmission.ts';
 
 export type DecisionSource = 'urgent_drink' | 'urgent_food' | 'urgent_food_explore' |
   'continue_route' | 'utility_choice' | 'fallback_wander' | 'restricted_no_action';
@@ -44,8 +44,8 @@ export interface SurvivalOffers {
   explore: Point | null; waterExplore: Point | null;
 }
 /** #234 V1c: only the checks actually sampled during this think.
- * The legacy water lookup and shadow body/stock queries are not a full
- * admission gate and do not change the permitted/final pools. */
+ * Water and own-pack queries are not full admission gates. Body results
+ * are shadow or the actual opt-in admission query, explicitly distinguished. */
 export type EntryGateObservation =
   | { action: 'drink'; phase: 'entry'; scope: 'water_offer'; mode: 'legacy_lookup';
       status: 'uncertain'; reason: 'arrival_not_checked' | 'no_known_offer';
@@ -55,13 +55,14 @@ export type EntryGateObservation =
       status: 'admissible' | 'physically_impossible' | 'uncertain';
       reason: null | 'not_edible' | 'no_food' | 'no_known_offer';
       itemId: string | null; knownAmount: number | null; knownPoison: boolean | null }
-  | ({ action: RestVerb; phase: 'entry'; mode: 'shadow' } & RestBodyAssessment);
+  | BodyEntryCheck;
 export interface DecisionRow {
-  rowIndex: number; action: string; score: number; permitted: boolean; inFinalPool: boolean;
+  rowIndex: number; action: string; score: number; permitted: boolean; admitted: boolean; inFinalPool: boolean;
 }
 interface DecisionInput {
   person: Person; tick: number;
-  scores: readonly ScoredAction[]; permitted: readonly ScoredAction[]; final: readonly ScoredAction[];
+  scores: readonly ScoredAction[]; permitted: readonly ScoredAction[]; admitted: readonly ScoredAction[]; final: readonly ScoredAction[];
+  admissionPolicy: ExperimentalAdmissionPolicy;
   allowed: ReadonlySet<string> | undefined; pressures: DrivePressures | undefined;
   preferredDrive: CommitmentDrive | null;
   chosen: string | null; chosenRow: ScoredAction | undefined; source: DecisionSource;
@@ -72,7 +73,8 @@ interface DecisionInput {
 }
 export interface DecisionObservation {
   tick: number; actorId: number; allowed: string[] | null;
-  rows: DecisionRow[]; preferredDrive: CommitmentDrive | null; pressures: DrivePressures | null;
+  rows: DecisionRow[]; admissionPolicy: ExperimentalAdmissionPolicy;
+  preferredDrive: CommitmentDrive | null; pressures: DrivePressures | null;
   chosen: string | null; chosenRowIndex: number | null; source: DecisionSource;
   arbitrationRngAdvanced: boolean | null; choiceConsumedDraw: boolean;
   sharedSurvivalOffers: SurvivalOffers; entryChecks: EntryGateObservation[];
@@ -92,14 +94,15 @@ export class DecisionTraceRecorder {
   record(input: DecisionInput): void {
     this.#pending = null;
     if (this.#count >= MAX_DECISIONS) { this.#dropped++; return; }
-    const permitted = new Set(input.permitted), final = new Set(input.final);
+    const permitted = new Set(input.permitted), admitted = new Set(input.admitted), final = new Set(input.final);
     const chosenIndex = input.chosenRow === undefined ? -1 : input.scores.indexOf(input.chosenRow);
     const observation: DecisionObservation = {
       tick: input.tick, actorId: input.person.id,
       allowed: input.allowed === undefined ? null : [...input.allowed],
       rows: input.scores.map((row, rowIndex) => ({
-        rowIndex, action: row.id, score: row.score, permitted: permitted.has(row), inFinalPool: final.has(row),
+        rowIndex, action: row.id, score: row.score, permitted: permitted.has(row), admitted: admitted.has(row), inFinalPool: final.has(row),
       })),
+      admissionPolicy: input.admissionPolicy,
       pressures: input.pressures ? { ...input.pressures } : null,
       preferredDrive: input.preferredDrive, chosen: input.chosen,
       chosenRowIndex: chosenIndex < 0 ? null : chosenIndex, source: input.source,
