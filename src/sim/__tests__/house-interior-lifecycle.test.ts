@@ -229,26 +229,30 @@ function shelteredWaterFixture(activeWell: boolean) {
   const sim = new Simulation({
     seed: 'house-lifecycle',
     world: { width: 64, height: 64, gameHerds: 0 },
-    population: { bands: 1, peoplePerBand: 6 },
+    population: { bands: 1, peoplePerBand: 6, startingTech: ['well'] },
     time: { startDay: 35 },
   });
   const actor = sim.livingPeople().find(p => !p.isChild && !p.isPlayer)!;
+  // Scenario founders know wells, but the world placement index refreshes on a later tick.
+  sim.knownTech.add('well');
   const hutDef = BUILDINGS.mud_hut!, wellDef = BUILDINGS.well!;
   for (let y = 4; y < sim.world.height - 8; y++) for (let x = 4; x < sim.world.width - 8; x++) {
     if (!sim.canPlace(hutDef, x, y)) continue;
-    const inside = { x: x + 1.5, y: y + 1.5 };
+    const inside = { x: x + 2.5, y: y + 2.5 };
     const nearby = [
-      { x: x - wellDef.width, y: y + 1 },
-      { x: x + 1, y: y - wellDef.height },
+      { x: x + hutDef.width, y: y + 2 },
+      { x: x + 2, y: y + hutDef.height },
     ];
     // Reject a geometry with natural drinking water: it would make the
     // incomplete-well negative case indistinguishable from the positive.
     if (evaluateWaterArrival('fresh', inside.x, inside.y, sim.world, []).source !== null) continue;
     const spot = nearby.find(at => sim.canPlace(wellDef, at.x, at.y) &&
-      sim.world.isWalkable(at.x + 0.5, at.y + 0.5));
+      sim.world.isWalkable(at.x + 0.5, at.y + 0.5) &&
+      evaluateWaterArrival('fresh', at.x + 0.5, at.y + 0.5, sim.world, []).source === null);
     if (!spot) continue;
     const hut = sim.place('mud_hut', x, y, actor.bandId)!;
-    const well = sim.place('well', spot.x, spot.y, actor.bandId)!;
+    const well = sim.place('well', spot.x, spot.y, actor.bandId);
+    if (!well) throw new Error('Fixture well placement was refused');
     for (const [id, n] of Object.entries(hut.def.materials)) hut.delivered.add(id, n);
     expect(hut.addWork(hut.def.workTicks)).toBe(true);
     if (activeWell) {
@@ -291,6 +295,7 @@ describe('#234 V3: current-tile drinking is independent of roof coverage', () =>
       }
       const water = effects.find(e => e.kind === 'water');
       if (activeWell) {
+        expect(gateChecks.some(g => g.action === 'drink' && g.source === 'well')).toBe(true);
         expect(water?.kind).toBe('water');
         if (water?.kind === 'water') {
           expect(water.source).toBe('fresh');
