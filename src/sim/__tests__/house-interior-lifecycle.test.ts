@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../core/Simulation.ts';
 import { toCheckpointRecord } from '../persistence/CheckpointRecords.ts';
-import { houseDoor, houseInteriorContains } from '../world/HouseInterior.ts';
+import { applyHouseWalls, houseDoor, houseInteriorContains, houseInteriorTiles } from '../world/HouseInterior.ts';
 import { BUILDINGS } from '../entities/Building.ts';
 import type { Person } from '../entities/Person.ts';
 import type { Building } from '../entities/Building.ts';
+import { attachPhysicalTrace } from '../core/PhysicalTrace.ts';
+import { hasRoomFor } from '../ai/Occupancy.ts';
 
 function moveTo(sim: Simulation, person: Person, x: number, y: number): void {
   sim.peopleHash.remove(person);
@@ -100,5 +102,103 @@ describe('house lifecycle integration', () => {
     expect(loadedSite.wallsApplied).toBe(true);
     expect(loaded.world.isHouseWallBlocked(site.x, site.y)).toBe(true);
     expect(loaded.world.isWalkable(door.x, door.y)).toBe(true);
+  });
+});
+
+
+function shelterFixture() {
+  const sim = new Simulation({
+    seed: 'house-lifecycle',
+    world: { width: 64, height: 64, berryBushes: 40, flintOutcrops: 10, deadwood: 20, gameHerds: 0 },
+    population: { bands: 1, peoplePerBand: 6 },
+    time: { startDay: 35 },
+  });
+  const actor = sim.livingPeople().find(p => !p.isChild && !p.isPlayer)!;
+  const site = siteFor(sim, 'mud_hut', actor.bandId);
+  for (const [id, n] of Object.entries(site.def.materials)) site.delivered.add(id, n);
+  expect(site.addWork(site.def.workTicks)).toBe(true);
+  const band = sim.bands.find(b => b.id === actor.bandId)!;
+  const door = houseDoor(site, band);
+  applyHouseWalls(sim.world, site, band, sim.peopleHash, true);
+  // Start at the real doorway, inside the building's footprint but not
+  // inside the room. Keep heat, movement, and admission at production rules.
+  moveTo(sim, actor, door.x + 0.25, door.y + 0.25);
+  actor.needs.cold = 98;
+  actor.needs.hunger = actor.needs.thirst = 0;
+  actor.needs.fatigue = 88;
+  expect(site.def.interior).toBeDefined();
+  expect(site.def.roofed).toBeUndefined();
+  expect(site.contains(actor.x, actor.y)).toBe(true);
+  expect(houseInteriorContains(site, actor.x, actor.y)).toBe(false);
+  return { sim, actor, site };
+}
+
+function checkShelterCrossing(sim: Simulation, actor: Person, site: Building) {
+  const trace = attachPhysicalTrace(actor);
+  let protectedAt: number | null = null;
+  let restedAt: number | null = null;
+  try {
+    for (let i = 0; i < 30 && (protectedAt === null || restedAt === null); i++) {
+      const wasInside = houseInteriorContains(site, actor.x, actor.y);
+      sim.step();
+      const { effects, droppedEffects } = trace.recorder.drain();
+      expect(droppedEffects).toBe(0);
+      for (const event of effects) {
+        if (event.kind === 'thermal_update' && event.buildingShelter > 0) {
+          expect(wasInside).toBe(true);
+          protectedAt ??= sim.time.tick;
+        }
+        if (event.kind === 'fatigue_recovery' && event.action === 'shelter') {
+          expect(event.buildingId).toBe(site.id);
+          // Movement belongs to earlier ticks; a footprint alone cannot
+          // produce recovery (the old bug was exactly this false effect).
+          expect(wasInside).toBe(true);
+          expect(event.fatigueAfter).toBeLessThan(event.fatigueBefore);
+          restedAt ??= sim.time.tick;
+        }
+      }
+    }
+  } finally { trace.detach(); }
+  expect(houseInteriorContains(site, actor.x, actor.y)).toBe(true);
+  expect(protectedAt).not.toBeNull();
+  expect(restedAt).not.toBeNull();
+  return { protectedAt, restedAt, x: actor.x, y: actor.y, needs: actor.needs };
+}
+
+describe('shelter distinguishes a doorway footprint from a covered room', () => {
+  it('walks inside before shelter recovery and does the same after a JSON restore', () => {
+    const { sim, actor, site } = shelterFixture();
+    expect(hasRoomFor(site, actor, sim.peopleHash)).toBe(true);
+    expect(sim.order(actor, 'shelter', { buildingId: site.id })).toBe(true);
+    const loaded = Simulation.fromCheckpointRecord(JSON.parse(JSON.stringify(toCheckpointRecord(sim))));
+    const expected = checkShelterCrossing(sim, actor, site);
+    expect(checkShelterCrossing(loaded, loaded.peopleById.get(actor.id)!, loaded.buildingsById.get(site.id)!))
+      .toEqual(expected);
+  });
+
+  it('does not recover, enter, or gain protection when the roof is full', () => {
+    const { sim, actor, site } = shelterFixture();
+    const tile = houseInteriorTiles(site)[0]!;
+    const adults = sim.livingPeople().filter(p => p.id !== actor.id).slice(0, site.def.places!);
+    expect(adults).toHaveLength(site.def.places!);
+    for (const p of adults) {
+      moveTo(sim, p, tile.x + 0.5, tile.y + 0.5);
+      p.needs.fatigue = 80;
+      p.needs.hunger = p.needs.thirst = 0;
+      expect(sim.order(p, 'rest', {})).toBe(true);
+    }
+    expect(hasRoomFor(site, actor, sim.peopleHash)).toBe(false);
+    // The order layer itself can refuse admission. Verify it preserves state;
+    // otherwise the normal executor must stop the already issued intent.
+    const accepted = sim.order(actor, 'shelter', { buildingId: site.id });
+    const trace = attachPhysicalTrace(actor);
+    try {
+      sim.step();
+      const { effects } = trace.recorder.drain();
+      expect(houseInteriorContains(site, actor.x, actor.y)).toBe(false);
+      expect(effects.some(e => e.kind === 'fatigue_recovery' && e.action === 'shelter')).toBe(false);
+      expect(effects.some(e => e.kind === 'thermal_update' && e.buildingShelter > 0)).toBe(false);
+      if (accepted) expect(effects.some(e => e.kind === 'stop_notice' && e.reason === 'roof_full')).toBe(true);
+    } finally { trace.detach(); }
   });
 });

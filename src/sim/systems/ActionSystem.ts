@@ -3381,7 +3381,9 @@ export class ActionSystem {
     const building = this.reachBuilding(person, ctx, undefined, 'trespass');
     if (!building) return;
     if (!hasRoomFor(building, person, ctx.peopleHash)) { this.stop(person, 'roof_full', ctx); return; }
-    if (building.def.roofed && !isUnderRoof(building, person.x, person.y)) {
+    // An enclosed house has an interior even without the open-roof flag.
+    // The doorway footprint is not thermal cover, just as in doSleep.
+    if ((building.def.interior || building.def.roofed) && !isUnderRoof(building, person.x, person.y)) {
       person.targetX = building.centerX;
       person.targetY = building.centerY;
       this.travel(person, ctx);
