@@ -1,3 +1,4 @@
+import { coldAfterExchange, protectedChill, protectedWarming } from '../core/ThermalExchange.ts';
 import { boatTileFor } from '../core/Raft.ts';
 /**
  * Needs drift upward every tick; critical needs cost health; a body with no
@@ -247,15 +248,9 @@ export class NeedsSystem {
       }
       const effectiveShelter = Math.max(shelter, hearth);
       const wetChill = person.wet > 0 ? 1 : 0;
-      const effectiveChill = (chill * (swimming ? 3 : 1) + wetChill) * (1 - effectiveShelter);
-      const effectiveWarming = warming + effectiveShelter * 0.8;
-      person.needs.cold = Math.max(
-        0,
-        Math.min(
-          100,
-          person.needs.cold + effectiveChill * cfg.coldRate - effectiveWarming * cfg.coldRate
-        )
-      );
+      const effectiveChill = protectedChill(chill, swimming, wetChill, effectiveShelter);
+      const effectiveWarming = protectedWarming(warming, effectiveShelter);
+      person.needs.cold = coldAfterExchange(person.needs.cold, effectiveChill, effectiveWarming, cfg.coldRate);
       physicalTraceFor(person)?.record({ kind: 'thermal_update', tick: time.tick,
         actorId: person.id, subjectId: person.id, action: person.action,
         coldBefore, coldAfter: person.needs.cold, temperature: time.temperature,

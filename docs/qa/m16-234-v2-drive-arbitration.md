@@ -5,7 +5,7 @@ Exact parent `2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39`. No selected production 
 14 scenes, four arms, 4,480 ticks, 2,268 exact boundary comparisons.
 661 selected body-refused actions became zero. Only three scenes gained
 intake: low-cold hungry (2 units), low-cold thirsty (11 drink ticks),
-low-cold both (2 units / 10 drink ticks). Six other staged-intake scenes
+low-cold both (2 units / 10 drink ticks). Seven other staged-intake scenes
 still lack the relevant intake; shelter/go_home displaces the original
 cycle at high cold, and no-staged-intake still repeats explore/cold.
 Do not declare survival solved or infer actual well route from an offer.
@@ -60,3 +60,41 @@ Additional real controls and full CI with selected opt-in policy are
 required before a functional merge. V3 still owns marginal warmth and
 cost; AI-03 rest/comfort score scale and the no-admissible-offer/risk policy
 remain R0. Compare evidence and seek review before adopting a variant.
+
+## Measured V2 results and first V3 boundary
+
+[Pinned lab 50474969703](https://github.com/Jonamarti/dynasty_game/actions/runs/50474969703)
+passed all 14 scenes for the three exact within-policy comparisons. The
+staged opportunities were seven food and seven water targets across ten scenes.
+Counts below come from executed physical effects, not selected verbs.
+
+| Detail | Dominant | Eligible union | Joint |
+| --- | ---: | ---: | ---: |
+| Scenes with any real intake (of 10) | 3 | 10 | 7 |
+| Staged food scenes with a meal | 2/7 | 7/7 | 4/7 |
+| Staged water scenes with a drink | 2/7 | 7/7 | 7/7 |
+| Meal units / fresh-water ticks | 4 / 21 | 13 / 77 | 7 / 77 |
+| Physically protected ticks / sleep recovery ticks | 290 / 43 | 471 / 162 | 471 / 162 |
+| Shelter fatigue recovery ticks | 449 | 192 | 192 |
+
+Eligible union is the stronger next **lab control**, not an accepted default.
+In thirsty-inside it drinks but protection falls from 80 to 9 ticks and
+fatigue relief from about 16 to 0; cold moves from +2.65 relief to −2.
+Conversely both-doorway gains both intakes, 48 protected ticks (from 0),
+and 31 sleep recovery ticks (from 0). No-staged-intake still hits 80
+explore/cold stops in every arm. Shelter fatigue recovery is not proof of
+warmth; total protected ticks hide per-scene losses. The comparison does not
+cover independent opportunities for care, threat, or unavailable routes.
+[#238 full CI](https://github.com/Jonamarti/dynasty_game/actions/runs/50474981714)
+is still red in shard 1; unit/build and all E2E jobs passed.
+
+V3 starts by extracting the existing thermal arithmetic from NeedsSystem,
+not by changing a score, extending knowledge, or forecasting in Brain.
+The detailed body still owns geometry, capacity, warmth sources, wetness,
+exposure and mutations. Compare equivalent/better/weaker known protection
+using the same physical arithmetic. At cold=100 a clamped meter can hide
+an improvement in exposure; measure both exposure and actual trajectory.
+Next, compare stay-and-eat/drink versus a known better refuge, an unreachable
+or full refuge, and a route of unknown exposure. Do not query authoritative
+remote state for NPC decisions, run future ticks inside scoring, equate
+home with warmth, or adopt a policy without review.
