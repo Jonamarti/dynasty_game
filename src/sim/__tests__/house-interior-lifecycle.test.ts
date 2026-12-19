@@ -7,6 +7,7 @@ import type { Person } from '../entities/Person.ts';
 import type { Building } from '../entities/Building.ts';
 import { attachPhysicalTrace } from '../core/PhysicalTrace.ts';
 import { hasRoomFor } from '../ai/Occupancy.ts';
+import { setExperimentalShelterInterior } from '../systems/ActionSystem.ts';
 
 function moveTo(sim: Simulation, person: Person, x: number, y: number): void {
   sim.peopleHash.remove(person);
@@ -166,11 +167,30 @@ function checkShelterCrossing(sim: Simulation, actor: Person, site: Building) {
 }
 
 describe('shelter distinguishes a doorway footprint from a covered room', () => {
+  it('does not silently activate the lab on a fresh world or after loading', () => {
+    const { sim, actor, site } = shelterFixture();
+    expect(sim.order(actor, 'shelter', { buildingId: site.id })).toBe(true);
+    setExperimentalShelterInterior(sim.world, true);
+    const saved = toCheckpointRecord(sim);
+    const legacy = Simulation.fromCheckpointRecord(JSON.parse(JSON.stringify(saved)));
+    const explicitOff = Simulation.fromCheckpointRecord(JSON.parse(JSON.stringify(saved)));
+    setExperimentalShelterInterior(explicitOff.world, false);
+    const playerLegacy = legacy.peopleById.get(actor.id)!;
+    const playerOff = explicitOff.peopleById.get(actor.id)!;
+    for (let i=0; i<5; i++) { legacy.step(); explicitOff.step(); }
+    expect(toCheckpointRecord(legacy)).toEqual(toCheckpointRecord(explicitOff));
+    expect(houseInteriorContains(legacy.buildingsById.get(site.id)!, playerLegacy.x, playerLegacy.y)).toBe(false);
+    expect(playerLegacy.x).toBe(playerOff.x);
+    expect(playerLegacy.y).toBe(playerOff.y);
+  });
+
   it('walks inside before shelter recovery and does the same after a JSON restore', () => {
     const { sim, actor, site } = shelterFixture();
     expect(hasRoomFor(site, actor, sim.peopleHash)).toBe(true);
+    setExperimentalShelterInterior(sim.world, true);
     expect(sim.order(actor, 'shelter', { buildingId: site.id })).toBe(true);
     const loaded = Simulation.fromCheckpointRecord(JSON.parse(JSON.stringify(toCheckpointRecord(sim))));
+    setExperimentalShelterInterior(loaded.world, true);
     const expected = checkShelterCrossing(sim, actor, site);
     expect(checkShelterCrossing(loaded, loaded.peopleById.get(actor.id)!, loaded.buildingsById.get(site.id)!))
       .toEqual(expected);
@@ -178,6 +198,7 @@ describe('shelter distinguishes a doorway footprint from a covered room', () => 
 
   it('does not recover, enter, or gain protection when the roof is full', () => {
     const { sim, actor, site } = shelterFixture();
+    setExperimentalShelterInterior(sim.world, true);
     const tile = houseInteriorTiles(site)[0]!;
     const adults = sim.livingPeople().filter(p => p.id !== actor.id).slice(0, site.def.places!);
     expect(adults).toHaveLength(site.def.places!);
