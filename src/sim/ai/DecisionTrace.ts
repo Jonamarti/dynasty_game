@@ -8,7 +8,7 @@ import type { CommitmentDrive } from './Commitment.ts';
 import type { BodyEntryCheck, ExperimentalAdmissionPolicy } from './EntryAdmission.ts';
 import type { ExperimentalArbitrationPolicy } from './DriveArbitration.ts';
 
-export type DecisionSource = 'urgent_drink' | 'urgent_food' | 'urgent_food_explore' |
+export type DecisionSource = 'immediate_defence' | 'urgent_drink' | 'urgent_food' | 'urgent_food_explore' |
   'continue_route' | 'utility_choice' | 'fallback_wander' | 'restricted_no_action';
 
 export function captureDecisionState(p: Person) {
