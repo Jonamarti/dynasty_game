@@ -1,5 +1,11 @@
 # M16 diary
 
+## #234 V3 boundary — 2026-12-19 (neutral extraction)
+
+V2 eligible union gave real intake in 10/10 staged scenes vs 3/10 dominant,
+but lost protection and rest in thirsty-inside. Extract thermal arithmetic only,
+keep both branch policies opt-in, and use [the V3 boundary](../qa/m16-234-v2-drive-arbitration.md) before proposing a score change.
+
 ## #234 V2 — 2026-12-19 (experimental)
 
 V1 #237 fast 402, full 3,117 + 1 skipped, runtime and E2E pass, exact matrix match with inherited strict blocks; four-arm lab 661 -> 0 rejected choices, three scenes gain intake only. Compare dominant/eligible_union/joint on isolated opt-in instances. [Contract](../qa/m16-234-v2-drive-arbitration.md). No policy adoption or merge, CI pending.

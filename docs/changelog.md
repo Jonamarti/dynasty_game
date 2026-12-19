@@ -1,3 +1,9 @@
+## 2026-12-19 — M16 #234 V3 — thermal arithmetic extraction
+
+- Share the detailed cold-tick arithmetic with a testable helper, preserving
+  the exact rate, operation order, clamp and trace. No selection, body,
+  persistence, or version change. [V2 evidence and V3 boundary](qa/m16-234-v2-drive-arbitration.md).
+
 ## 2026-12-19 — M16 #234 V2 — competing drive pools (experiment)
 
 - Compare dominant drive filter, union of viable drive answers, and all admitted rows under the same utility and body admission, with existing route/urgent/care/defense logic unchanged. Opt-in only, default legacy/dominant. Trace schema 5 records actual competing drives and row membership. No coefficients, version, gate, physiology or master change. [Experiment](qa/m16-234-v2-drive-arbitration.md); CI and paired comparison pending.
