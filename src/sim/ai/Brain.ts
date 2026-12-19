@@ -57,7 +57,7 @@ import { observeFoodDecision } from './FoodDecisionEvidence.ts';
 import { decisionTraceFor, type DecisionSource, type EntryGateObservation } from './DecisionTrace.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { GARMENT_SLOTS } from '../entities/Equipment.ts';
-import { houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
+import { houseInteriorContains, houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
 import {
   TECH, techPower, prerequisitesMet, answerPressure, workableIdea as chooseWorkableIdea, type Tech,
   AXE_TOOLS, weaponItemOf,
@@ -876,6 +876,14 @@ const PREY_AT = 0.45;
 
 const JOB_BIAS_UP = 1.3;
 const JOB_BIAS_DOWN = 0.85;
+
+// #234: isolated opt-in target experiment. This is not a new arbitration,
+// source lookup, water authority or production default.
+const coveredWellTargetWorlds = new WeakSet<World>();
+export function setExperimentalCoveredWellTarget(world: World, enabled: boolean): void {
+  if (enabled) coveredWellTargetWorlds.add(world);
+  else coveredWellTargetWorlds.delete(world);
+}
 
 export class Brain {
   // Experiment-only, opt-in on the isolated Brain instance. Not game config,
@@ -5128,8 +5136,19 @@ export class Brain {
       case 'drink':
         if (found.water) {
           this.noteKnownTarget(person, 'drink', found.water.x, found.water.y, ['water', 'building:well'], ctx.sightRadius, ctx.time.tick);
-          person.targetX = found.water.x;
-          person.targetY = found.water.y;
+          // Only the already selected visible, operational well is eligible.
+          // Its center remains the known source; this changes where to stand,
+          // not what the actor remembers or what ActionSystem authorizes.
+          const stayCovered = coveredWellTargetWorlds.has(ctx.world) &&
+            !person.isPlayer && !person.isChild && person.order === null &&
+            person.distanceTo(found.water) <= ctx.sightRadius &&
+            ctx.buildings.some(well => operationalWell(well) &&
+              well.centerX === found.water!.x && well.centerY === found.water!.y &&
+              well.contains(person.x, person.y, 2)) &&
+            ctx.buildings.some(home => home.complete && !home.ruined && home.def.shelter > 0 &&
+              houseInteriorContains(home, person.x, person.y));
+          person.targetX = stayCovered ? person.x : found.water.x;
+          person.targetY = stayCovered ? person.y : found.water.y;
         }
         break;
       case 'hunt': {
