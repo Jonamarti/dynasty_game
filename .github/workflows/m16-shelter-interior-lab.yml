@@ -1,0 +1,52 @@
+name: M16 234 V3 optional interior shelter comparison
+on:
+  push:
+    branches: ['dot/m16-234-shelter-requires-entry']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  winter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'f95d9bae7fda8ced6cccc43692c7d9f17cd211c2'
+          path: lab
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: m16-234-v3-shelter-continuation
+          run-id: 50488500929
+          github-token: ${{ github.token }}
+          path: control/
+      - name: Compare legacy, opt-out and opt-in
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C lab rev-parse HEAD)" = 'f95d9bae7fda8ced6cccc43692c7d9f17cd211c2'
+          mkdir out
+          D="$PWD"
+          node lab/tools/m16-234-v3-shelter-continuation.mjs prepare "$D"
+          node candidate/tools/m16-shelter-interior-lab.mjs prepare "$D"
+          (
+            cd candidate
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-234-v3-shelter-continuation-harness.mjs -- union-observed "$D/out/off.json"
+            ./node_modules/.bin/vite-node tools/m16-shelter-interior-enabled-harness.mjs -- union-observed "$D/out/on.json"
+          )
+          node candidate/tools/m16-shelter-interior-lab.mjs compare "$D"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-234-v3-shelter-interior-comparison
+          path: out/
+          if-no-files-found: warn
