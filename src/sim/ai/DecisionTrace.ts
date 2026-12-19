@@ -6,6 +6,7 @@ import type { ScoredAction } from './Brain.ts';
 import type { DrivePressures } from './Drives.ts';
 import type { CommitmentDrive } from './Commitment.ts';
 import type { BodyEntryCheck, ExperimentalAdmissionPolicy } from './EntryAdmission.ts';
+import type { ExperimentalArbitrationPolicy } from './DriveArbitration.ts';
 
 export type DecisionSource = 'urgent_drink' | 'urgent_food' | 'urgent_food_explore' |
   'continue_route' | 'utility_choice' | 'fallback_wander' | 'restricted_no_action';
@@ -58,11 +59,15 @@ export type EntryGateObservation =
   | BodyEntryCheck;
 export interface DecisionRow {
   rowIndex: number; action: string; score: number; permitted: boolean; admitted: boolean; inFinalPool: boolean;
+  inJointNeedPool: boolean | null;
 }
 interface DecisionInput {
   person: Person; tick: number;
   scores: readonly ScoredAction[]; permitted: readonly ScoredAction[]; admitted: readonly ScoredAction[]; final: readonly ScoredAction[];
   admissionPolicy: ExperimentalAdmissionPolicy;
+  arbitrationPolicy: ExperimentalArbitrationPolicy;
+  competingDrives: readonly CommitmentDrive[] | null;
+  jointNeedPool: readonly ScoredAction[] | null;
   allowed: ReadonlySet<string> | undefined; pressures: DrivePressures | undefined;
   preferredDrive: CommitmentDrive | null;
   chosen: string | null; chosenRow: ScoredAction | undefined; source: DecisionSource;
@@ -74,6 +79,7 @@ interface DecisionInput {
 export interface DecisionObservation {
   tick: number; actorId: number; allowed: string[] | null;
   rows: DecisionRow[]; admissionPolicy: ExperimentalAdmissionPolicy;
+  arbitrationPolicy: ExperimentalArbitrationPolicy; competingDrives: CommitmentDrive[] | null;
   preferredDrive: CommitmentDrive | null; pressures: DrivePressures | null;
   chosen: string | null; chosenRowIndex: number | null; source: DecisionSource;
   arbitrationRngAdvanced: boolean | null; choiceConsumedDraw: boolean;
@@ -95,14 +101,17 @@ export class DecisionTraceRecorder {
     this.#pending = null;
     if (this.#count >= MAX_DECISIONS) { this.#dropped++; return; }
     const permitted = new Set(input.permitted), admitted = new Set(input.admitted), final = new Set(input.final);
+    const jointNeedPool = input.jointNeedPool === null ? null : new Set(input.jointNeedPool);
     const chosenIndex = input.chosenRow === undefined ? -1 : input.scores.indexOf(input.chosenRow);
     const observation: DecisionObservation = {
       tick: input.tick, actorId: input.person.id,
       allowed: input.allowed === undefined ? null : [...input.allowed],
       rows: input.scores.map((row, rowIndex) => ({
         rowIndex, action: row.id, score: row.score, permitted: permitted.has(row), admitted: admitted.has(row), inFinalPool: final.has(row),
+        inJointNeedPool: jointNeedPool === null ? null : jointNeedPool.has(row),
       })),
-      admissionPolicy: input.admissionPolicy,
+      admissionPolicy: input.admissionPolicy, arbitrationPolicy: input.arbitrationPolicy,
+      competingDrives: input.competingDrives === null ? null : [...input.competingDrives],
       pressures: input.pressures ? { ...input.pressures } : null,
       preferredDrive: input.preferredDrive, chosen: input.chosen,
       chosenRowIndex: chosenIndex < 0 ? null : chosenIndex, source: input.source,

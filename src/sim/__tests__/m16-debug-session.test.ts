@@ -354,6 +354,9 @@ describe('M16 #170 OBS-1a: real decision trace', () => {
       expect(decision.actorId).toBe(p.id);
       expect(decision.allowed).toBeNull();
       expect(decision.admissionPolicy).toBe('legacy');
+      expect(decision.arbitrationPolicy).toBe('dominant');
+      expect(decision.competingDrives).toBeNull();
+      expect(decision.rows.every(row => row.inJointNeedPool === null)).toBe(true);
       expect(decision.rows.every(row => row.admitted === row.permitted)).toBe(true);
       expect(decision.atChoice.actorId).toBe(p.id);
       expect(decision.afterThink?.actorId).toBe(p.id);
@@ -486,7 +489,7 @@ describe('M16 #170 OBS-1b: physical report integration', () => {
       const result=observed.execute('npc.trace '+id+' 12');
       if(!result.ok) throw new Error(result.error);
       const report=result.value as NpcTraceResult;
-      expect(report.schemaVersion).toBe(4);
+      expect(report.schemaVersion).toBe(5);
       expect(report.steps).toBe(12);
       expect(clean.execute('time.step 12').ok).toBe(true);
       expect(observed.checkpoint()).toEqual(clean.checkpoint());
