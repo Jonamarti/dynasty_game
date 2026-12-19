@@ -1,0 +1,62 @@
+name: M16 234 V3 winter parity
+on:
+  push:
+    branches:
+      - 'dot/m16-234-v3-winter-parity'
+permissions:
+  contents: read
+jobs:
+  winter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'c9366fbfe744c30edd66483aa037f145993f7e83'
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '9b64067a84cbd6e2f75b457c98de6531a8b96e84'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Run unchanged winter scene and observation protocol
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C lab rev-parse HEAD^)" = "91ccbe732dffbd8c805382dfc338b100c45bb895"
+          test "$(git -C baseline rev-parse HEAD)" = "c9366fbfe744c30edd66483aa037f145993f7e83"
+          test "$(git -C candidate rev-parse HEAD)" = "9b64067a84cbd6e2f75b457c98de6531a8b96e84"
+          cmp baseline/.nvmrc candidate/.nvmrc
+          cmp baseline/package-lock.json candidate/package-lock.json
+          LAB=tools/m16-234-v2-arbitration-comparison.mjs
+          git -C lab diff --exit-code HEAD^ HEAD -- "$LAB"
+          OUT="$PWD/out"
+          mkdir -p "$OUT"
+          node --version > "$OUT/node-version.txt"
+          git -C baseline rev-parse HEAD > "$OUT/baseline-sha.txt"
+          git -C candidate rev-parse HEAD > "$OUT/candidate-sha.txt"
+          for build in baseline candidate; do
+            cp "lab/$LAB" "$build/tools/"
+            (
+              cd "$build"
+              npm ci --legacy-peer-deps
+              for arm in union-clean union-observed; do
+                ./node_modules/.bin/vite-node "$LAB" -- "$arm" "$OUT/$build-$arm.json"
+              done
+            )
+          done
+          node lab/tools/m16-234-v3-winter-parity.mjs "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-234-v3-winter-parity
+          path: out/
+          if-no-files-found: warn
