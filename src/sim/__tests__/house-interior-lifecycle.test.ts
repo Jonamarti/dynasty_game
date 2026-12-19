@@ -6,6 +6,7 @@ import { applyHouseWalls, houseDoor, houseInteriorContains, houseInteriorTiles }
 import { BUILDINGS } from '../entities/Building.ts';
 import type { Person } from '../entities/Person.ts';
 import type { Building } from '../entities/Building.ts';
+import { attachDecisionTrace } from '../ai/DecisionTrace.ts';
 import { attachPhysicalTrace } from '../core/PhysicalTrace.ts';
 import { evaluateWaterArrival } from '../core/WaterPolicy.ts';
 import { hasRoomFor } from '../ai/Occupancy.ts';
@@ -350,4 +351,100 @@ describe('#234 V3: select the real well without leaving the room when already in
       if(observation)expect(houseInteriorContains(hut,observation.x,observation.y)).toBe(expectedStay);
     },
   );
+});
+
+describe('#234 V3: spontaneous thirst and return-home interaction', () => {
+  it('replays the same exposed first drink with the covered target off and on', () => {
+    function replay(enabled: boolean) {
+      const { sim, actor, hut, well, inside } = shelteredWaterFixture(true);
+      setExperimentalCoveredWellTarget(sim.world, enabled);
+      moveTo(sim, actor, inside.x, inside.y);
+      actor.action = 'idle';
+      actor.order = null;
+      actor.needs.thirst = 70;
+      actor.needs.hunger = actor.needs.fatigue = 5;
+      const brain = (sim as unknown as { brain: Brain }).brain;
+      const think = brain.think.bind(brain);
+      const choices: string[] = [];
+      let chosenDrink: { x: number | null; y: number | null; underRoof: boolean } | null = null;
+      const spy = vi.spyOn(brain, 'think').mockImplementation((p, ctx, allowed) => {
+        const choice = think(p, ctx, allowed);
+        if (p === actor) {
+          choices.push(choice ?? 'none');
+          if (choice === 'drink' && chosenDrink === null) {
+            chosenDrink = { x: p.targetX, y: p.targetY, underRoof: houseInteriorContains(hut, p.x, p.y) };
+          }
+        }
+        return choice;
+      });
+      const trace = attachPhysicalTrace(actor);
+      let drink: { underRoof: boolean; thirst: number; cold: number; tick: number } | null = null;
+      try {
+        for (let tick = 0; tick < 60 && drink === null; tick++) {
+          sim.step();
+          const water = trace.recorder.drain().effects.find(e => e.kind === 'water' && e.source === 'fresh');
+          if (water?.kind === 'water') {
+            drink = {
+              underRoof: houseInteriorContains(hut, water.x, water.y),
+              thirst: actor.needs.thirst, cold: actor.needs.cold, tick,
+            };
+          }
+        }
+      } finally { spy.mockRestore(); trace.detach(); }
+      return { choices, chosenDrink, drink, wellCenter: { x: well.centerX, y: well.centerY } };
+    }
+
+    const control = replay(false);
+    const covered = replay(true);
+    // Diagnostic witness: if arbitration eventually changes, revisit the
+    // causal claim and expected trace, rather than preserve this bad outcome.
+    expect(covered).toEqual(control);
+    expect(control.choices.slice(0, 2)).toEqual(['go_home', 'drink']);
+    expect(control.chosenDrink).toEqual({ ...control.wellCenter, underRoof: false });
+    expect(control.drink?.underRoof).toBe(false);
+  });
+});
+
+it.each([false, true])('#234 separates physical cover from the assigned home: %s', resident => {
+  const { sim, actor, hut, well, inside } = shelteredWaterFixture(true);
+  const household = actor.householdId === null ? null : sim.householdsById.get(actor.householdId);
+  if (!household) throw new Error('Missing fixture household');
+  expect(household.homeBuildingId).toBeNull();
+  if (resident) household.homeBuildingId = hut.id;
+  setExperimentalCoveredWellTarget(sim.world, true);
+  moveTo(sim, actor, inside.x, inside.y);
+  actor.action = 'idle';
+  actor.order = null;
+  actor.needs.thirst = 70;
+  actor.needs.hunger = actor.needs.fatigue = 5;
+  const trace = attachDecisionTrace(actor), physics = attachPhysicalTrace(actor);
+  let protectedDrink: boolean | null = null;
+  try {
+    for (let i = 0; i < 60 && protectedDrink === null; i++) {
+      sim.step();
+      const effect = physics.recorder.drain().effects.find(e => e.kind === 'water' && e.source === 'fresh');
+      if (effect?.kind === 'water') protectedDrink = houseInteriorContains(hut, effect.x, effect.y);
+    }
+    const { decisions, droppedDecisions } = trace.recorder.drain();
+    expect(droppedDecisions).toBe(0);
+    const first = decisions[0]!;
+    expect(first.allowed).toBeNull();
+    expect(first.entryChecks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action: 'drink', source: 'well', buildingId: well.id, knowledge: 'visible' }),
+    ]));
+    expect(first.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action: 'drink', permitted: true, admitted: true, inFinalPool: resident }),
+    ]));
+    expect(first.preferredDrive).toBe(resident ? 'thirst' : 'home');
+    expect(first.chosen).toBe(resident ? 'drink' : 'go_home');
+    if (!resident) {
+      expect(first.rows).toEqual(expect.arrayContaining([
+        expect.objectContaining({ action: 'go_home', inFinalPool: true }),
+      ]));
+      const later = decisions.find(d => d.chosen === 'drink')!;
+      expect(later.tick).toBeGreaterThan(first.tick);
+      expect(houseInteriorContains(hut, later.atChoice.x, later.atChoice.y)).toBe(false);
+    }
+    expect(protectedDrink).toBe(resident);
+  } finally { trace.detach(); physics.detach(); }
 });
