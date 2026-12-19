@@ -24,6 +24,9 @@ jobs:
           cp candidate/tools/m16-hunters-bone-witness.mjs control/tools/
           ( cd control && npm ci && ./node_modules/.bin/vite-node tools/m16-hunters-bone-witness.mjs -- parent ../parent.json )
           ( cd candidate && npm ci && ./node_modules/.bin/vite-node tools/m16-hunters-bone-witness.mjs -- candidate ../candidate.json )
+      - name: Separate autonomous intent from reachable ordered transfer
+        working-directory: candidate
+        run: ./node_modules/.bin/vitest run src/sim/__tests__/m16-carcass-pickup-diagnostic.test.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
