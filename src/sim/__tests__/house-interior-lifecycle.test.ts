@@ -6,6 +6,7 @@ import { BUILDINGS } from '../entities/Building.ts';
 import type { Person } from '../entities/Person.ts';
 import type { Building } from '../entities/Building.ts';
 import { attachPhysicalTrace } from '../core/PhysicalTrace.ts';
+import { evaluateWaterArrival } from '../core/WaterPolicy.ts';
 import { hasRoomFor } from '../ai/Occupancy.ts';
 import { setExperimentalShelterInterior } from '../systems/ActionSystem.ts';
 
@@ -220,6 +221,86 @@ describe('shelter distinguishes a doorway footprint from a covered room', () => 
       expect(effects.some(e => e.kind === 'fatigue_recovery' && e.action === 'shelter')).toBe(false);
       expect(effects.some(e => e.kind === 'thermal_update' && e.buildingShelter > 0)).toBe(false);
       if (accepted) expect(effects.some(e => e.kind === 'stop_notice' && e.reason === 'roof_full')).toBe(true);
+    } finally { trace.detach(); }
+  });
+});
+
+function shelteredWaterFixture(activeWell: boolean) {
+  const sim = new Simulation({
+    seed: 'house-lifecycle',
+    world: { width: 64, height: 64, gameHerds: 0 },
+    population: { bands: 1, peoplePerBand: 6 },
+    time: { startDay: 35 },
+  });
+  const actor = sim.livingPeople().find(p => !p.isChild && !p.isPlayer)!;
+  const hutDef = BUILDINGS.mud_hut!, wellDef = BUILDINGS.well!;
+  for (let y = 4; y < sim.world.height - 8; y++) for (let x = 4; x < sim.world.width - 8; x++) {
+    if (!sim.canPlace(hutDef, x, y)) continue;
+    const inside = { x: x + 1.5, y: y + 1.5 };
+    const nearby = [
+      { x: x - wellDef.width, y: y + 1 },
+      { x: x + 1, y: y - wellDef.height },
+    ];
+    // Reject a geometry with natural drinking water: it would make the
+    // incomplete-well negative case indistinguishable from the positive.
+    if (evaluateWaterArrival('fresh', inside.x, inside.y, sim.world, []).source !== null) continue;
+    const spot = nearby.find(at => sim.canPlace(wellDef, at.x, at.y) &&
+      sim.world.isWalkable(at.x + 0.5, at.y + 0.5));
+    if (!spot) continue;
+    const hut = sim.place('mud_hut', x, y, actor.bandId)!;
+    const well = sim.place('well', spot.x, spot.y, actor.bandId)!;
+    for (const [id, n] of Object.entries(hut.def.materials)) hut.delivered.add(id, n);
+    expect(hut.addWork(hut.def.workTicks)).toBe(true);
+    if (activeWell) {
+      for (const [id, n] of Object.entries(well.def.materials)) well.delivered.add(id, n);
+      expect(well.addWork(well.def.workTicks)).toBe(true);
+    }
+    const band = sim.bands.find(b => b.id === actor.bandId)!;
+    applyHouseWalls(sim.world, hut, band, sim.peopleHash, true);
+    expect(well.contains(inside.x, inside.y, 2)).toBe(true);
+    return { sim, actor, hut, inside, outside: { x: spot.x + 0.5, y: spot.y + 0.5 } };
+  }
+  throw new Error('No dry geometry with a room tile within reach of an adjacent well');
+}
+
+describe('#234 V3: current-tile drinking is independent of roof coverage', () => {
+  it.each([
+    { label: 'under the roof within well reach', indoor: true, activeWell: true },
+    { label: 'outside beside the same well', indoor: false, activeWell: true },
+    { label: 'under the roof beside an unfinished well', indoor: true, activeWell: false },
+  ])('$label', ({ indoor, activeWell }) => {
+    const { sim, actor, hut, inside, outside } = shelteredWaterFixture(activeWell);
+    const start = indoor ? inside : outside;
+    moveTo(sim, actor, start.x, start.y);
+    actor.needs.cold = 93;
+    actor.needs.thirst = 70;
+    actor.needs.hunger = actor.needs.fatigue = 5;
+    expect(houseInteriorContains(hut, actor.x, actor.y)).toBe(indoor);
+    // This stages the executor at a real arrival position. It is not
+    // evidence that the NPC would rank this target or walk there.
+    expect(sim.order(actor, 'drink', {})).toBe(true);
+    const trace = attachPhysicalTrace(actor);
+    try {
+      sim.step();
+      const { effects } = trace.recorder.drain();
+      const { gateChecks } = trace.recorder.drainGates();
+      const thermal = effects.find(e => e.kind === 'thermal_update');
+      expect(thermal?.kind).toBe('thermal_update');
+      if (thermal?.kind === 'thermal_update') {
+        expect(thermal.buildingShelter > 0).toBe(indoor);
+      }
+      const water = effects.find(e => e.kind === 'water');
+      if (activeWell) {
+        expect(water?.kind).toBe('water');
+        if (water?.kind === 'water') {
+          expect(water.source).toBe('fresh');
+          expect(water.thirstAfter).toBeLessThan(water.thirstBefore);
+          expect(houseInteriorContains(hut, water.x, water.y)).toBe(indoor);
+        }
+      } else {
+        expect(water).toBeUndefined();
+        expect(gateChecks.some(g => g.action === 'drink' && g.reason === 'no_water')).toBe(true);
+      }
     } finally { trace.detach(); }
   });
 });
