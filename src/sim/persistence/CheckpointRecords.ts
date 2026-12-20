@@ -25,6 +25,8 @@ export interface CheckpointRecord {
   readonly roster: RosterRecord;
   readonly execution: ExecutionRecord;
   readonly terrain: WorldTerrainRecord;
+  /** Present only when terrain changed after the last occupant sweep. */
+  readonly lostGroundSweepPending?: true;
   readonly objects: WorldObjectRecord;
   readonly ledgers: LedgerRecord;
 }
@@ -35,6 +37,7 @@ export interface CheckpointState {
   readonly roster: RosterState;
   readonly execution: ExecutionState;
   readonly world: World;
+  readonly lostGroundSweepPending: boolean;
   readonly objects: WorldObjectState;
   readonly ledgers: LedgerState;
 }
@@ -229,6 +232,7 @@ export function toCheckpointRecord(sim: Simulation): CheckpointRecord {
     roster: toRosterRecord(sim), execution: toExecutionRecord(sim),
     terrain: toWorldTerrainRecord(sim.world), objects: toWorldObjectRecord(sim),
     ledgers: toLedgerRecord(sim),
+    ...(sim.hasPendingLostGroundSweep() ? { lostGroundSweepPending: true as const } : {}),
   };
   // Validate the same cross-record contracts on writes and reads. A broken
   // source index must fail here, rather than produce a file that only fails later.
@@ -240,7 +244,10 @@ export function toCheckpointRecord(sim: Simulation): CheckpointRecord {
 /** Validate and join independent canonical objects; this cannot call step(). */
 export function fromCheckpointRecord(input: unknown): CheckpointState {
   if (!object(input)) invalid('expected object');
-  exact(input, ['recordType', 'version', 'lastAdvancedTick', 'config', 'ids', 'roster', 'execution', 'terrain', 'objects', 'ledgers']);
+  const pending = Object.hasOwn(input, 'lostGroundSweepPending');
+  exact(input, ['recordType', 'version', 'lastAdvancedTick', 'config', 'ids', 'roster', 'execution', 'terrain', 'objects', 'ledgers',
+    ...(pending ? ['lostGroundSweepPending'] : []),
+  ]);
   if (input.recordType !== 'CheckpointRecord' || input.version !== CHECKPOINT_RECORD_VERSION ||
       !Number.isSafeInteger(input.lastAdvancedTick) || (input.lastAdvancedTick as number) < 0) invalid('expected CheckpointRecord v1');
   const tick = input.lastAdvancedTick as number;
@@ -252,10 +259,13 @@ export function fromCheckpointRecord(input: unknown): CheckpointState {
   const roster = fromRosterRecord(input.roster);
   const execution = fromExecutionRecord(input.execution);
   const world = fromWorldTerrainRecord(input.terrain);
+  if (pending && (input.lostGroundSweepPending !== true || world.earthVersion === 0)) invalid('lost ground sweep marker');
+  // Historical v1 records did not distinguish pending from already processed
+  // terrain. Treat absence as processed instead of moving saved occupants at load.
   const objects = fromWorldObjectRecord(input.objects, roster.peopleById);
   const state: CheckpointState = {
     lastAdvancedTick: tick, config, ids, roster,
-    execution, world, objects,
+    execution, world, objects, lostGroundSweepPending: pending,
     ledgers: fromLedgerRecord(input.ledgers, roster.peopleById, objects.buildingsById),
   };
   validateState(state);
