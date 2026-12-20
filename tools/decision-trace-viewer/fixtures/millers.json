@@ -1,0 +1,188 @@
+{
+  "schema": "dynasty-decision-report/v1",
+  "build": "da4f747ab5caa848af0e54944a9b3162a5c261e1",
+  "seed": "quern",
+  "profile": "millers",
+  "checkpoint": "3339503ede42d40886255401047b9907a8260a7fee991c41635234d5aafe0daa",
+  "startTick": 34200,
+  "samples": [
+    {
+      "tick": 35501,
+      "actor": 1,
+      "state": "f56efbb8e0f3fddeddb9053afc284979131b902ebf6f6c403691883865f48318",
+      "raw": {
+        "kind": "observed",
+        "value": [
+          {
+            "id": "shelter",
+            "score": 1.5553135269476452
+          },
+          {
+            "id": "sleep",
+            "score": 1.4667183182805426
+          },
+          {
+            "id": "take",
+            "score": 0.8255449361075836
+          },
+          {
+            "id": "rest",
+            "score": 0.34603873248284445
+          },
+          {
+            "id": "forage",
+            "score": 0.2559978387537745
+          },
+          {
+            "id": "pickup",
+            "score": 0.23574225987333036
+          },
+          {
+            "id": "drink",
+            "score": 0.1958130753750026
+          },
+          {
+            "id": "wander",
+            "score": 0.04468766663732785
+          }
+        ]
+      },
+      "admitted": {
+        "kind": "observed",
+        "value": [
+          "shelter"
+        ]
+      },
+      "selection": {
+        "kind": "observed",
+        "value": "shelter"
+      },
+      "frozenRoute": {
+        "kind": "derived",
+        "value": {
+          "state": "f56efbb8e0f3fddeddb9053afc284979131b902ebf6f6c403691883865f48318",
+          "status": "found",
+          "start": [
+            58.70220470110141,
+            35.69028956109575
+          ],
+          "goal": [
+            67,
+            23
+          ],
+          "waypoints": 5,
+          "tiles": 14.746630889834389
+        }
+      },
+      "movement": {
+        "kind": "observed",
+        "value": {
+          "from": [
+            58.70220470110141,
+            35.69028956109575
+          ],
+          "to": [
+            58.70220470110141,
+            35.69028956109575
+          ]
+        }
+      },
+      "drink": {
+        "kind": "not-measured"
+      },
+      "finalAction": {
+        "kind": "observed",
+        "value": "idle"
+      }
+    },
+    {
+      "tick": 35554,
+      "actor": 1,
+      "state": "7d18cb2e0abc6c48e1219be0f06825b306fa412d33f0094c36f063a9efac1e31",
+      "raw": {
+        "kind": "observed",
+        "value": [
+          {
+            "id": "shelter",
+            "score": 1.6565815704836087
+          },
+          {
+            "id": "take",
+            "score": 0.9152378245499099
+          },
+          {
+            "id": "sleep",
+            "score": 0.5541579494182506
+          },
+          {
+            "id": "forage",
+            "score": 0.27509567979996685
+          },
+          {
+            "id": "pickup",
+            "score": 0.26135492284435613
+          },
+          {
+            "id": "rest",
+            "score": 0.24110218651862708
+          },
+          {
+            "id": "drink",
+            "score": 0.2388208860000046
+          },
+          {
+            "id": "wander",
+            "score": 0.02313945120173748
+          }
+        ]
+      },
+      "admitted": {
+        "kind": "observed",
+        "value": [
+          "shelter"
+        ]
+      },
+      "selection": {
+        "kind": "observed",
+        "value": "shelter"
+      },
+      "frozenRoute": {
+        "kind": "derived",
+        "value": {
+          "state": "7d18cb2e0abc6c48e1219be0f06825b306fa412d33f0094c36f063a9efac1e31",
+          "status": "found",
+          "start": [
+            58.70220470110141,
+            35.69028956109575
+          ],
+          "goal": [
+            67,
+            23
+          ],
+          "waypoints": 5,
+          "tiles": 14.746630889834389
+        }
+      },
+      "movement": {
+        "kind": "observed",
+        "value": {
+          "from": [
+            58.70220470110141,
+            35.69028956109575
+          ],
+          "to": [
+            58.70220470110141,
+            35.69028956109575
+          ]
+        }
+      },
+      "drink": {
+        "kind": "not-measured"
+      },
+      "finalAction": {
+        "kind": "observed",
+        "value": "idle"
+      }
+    }
+  ]
+}
