@@ -21,7 +21,7 @@ import { telemetry } from '../core/Telemetry.ts';
 const COLD_HEALTH_START = 75;
 const COLD_HEALTH_PER_POINT = 0.001;
 import { warmthFrom } from '../knowledge/Tech.ts';
-import { hearthNear } from '../core/Light.ts';
+import { hearthLight, hostedRoomContains } from '../core/Light.ts';
 import { malnutrition, MALNUTRITION_HEALTH_CEILING_DROP, MALNUTRITION_RECOVERY_PENALTY } from '../core/Macros.ts';
 
 /**
@@ -220,16 +220,21 @@ export class NeedsSystem {
       const coldBefore = person.needs.cold;
       const buildingShelter = this.shelterAt(person, buildings, hooks.peopleHash);
       const shelter = Math.max(carried, buildingShelter);
-      // Warmth, drying and learning require the same reachable fire that
-      // cooking and ignition use. A hosted fireplace does not radiate through
-      // the walls of its finished room.
-      const hearth = buildingHash && hearthNear(buildingHash, person.x, person.y, 3) ? 0.35 : 0;
-      if (hearth > 0) {
-        telemetry.count('hearth_warm_samples');
-        if (person.needs.cold > 0 &&
-          (person.action === 'shelter' || person.action === 'rest' || person.action === 'sleep')) {
-          person.beliefs.learn('warm:hearth', 0.35, 0.25, 'own', time.tick);
-          telemetry.count('hearth_warm_learned');
+      let hearth = 0;
+      if (buildingHash) {
+        for (const fire of buildingHash.queryRadius(person.x, person.y, 3, [])) {
+          if (hearthLight(fire) !== null &&
+              Math.hypot(fire.x + 0.5 - person.x, fire.y + 0.5 - person.y) <= 3 &&
+              hostedRoomContains(buildingHash, fire, person.x, person.y)) {
+            hearth = 0.35;
+            telemetry.count('hearth_warm_samples');
+            if (person.needs.cold > 0 &&
+                (person.action === 'shelter' || person.action === 'rest' || person.action === 'sleep')) {
+              person.beliefs.learn('warm:hearth', 0.35, 0.25, 'own', time.tick);
+              telemetry.count('hearth_warm_learned');
+            }
+            break;
+          }
         }
       }
       // Wading leaves a body wet for a while after leaving the water. It adds

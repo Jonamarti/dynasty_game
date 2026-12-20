@@ -1,6 +1,6 @@
 ## 2026-12-20 - M16 #234 - contain indoor fireplace warmth (candidate)
 
-- Body warming, drying and rest evidence now use the same hosted-fire geometry as cooking and ignition. A real placed fireplace previously warmed and dried an actor across an intact wall despite the fire-availability reader rejecting that tile. A paired no-fire control and indoor, outdoor and ruined-room cases protect the contract. No coefficient or research change, and no claim about natural adoption or Millers cold.
+- Body warming, drying and rest evidence now use the same hosted-room boundary as cooking and ignition, while retaining the body sampler’s existing distance origin and range. A real placed fireplace previously warmed and dried an actor across an intact wall despite the fire-availability reader rejecting that tile. A paired no-fire control and indoor, outdoor and ruined-room cases protect the contract. No coefficient or research change, and no claim about natural adoption or Millers cold.
 
 ## 2026-12-20 — M16 #200 — preserve the named NPC construction order (candidate)
 

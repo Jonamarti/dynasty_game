@@ -986,6 +986,29 @@ describe('household fireplaces', () => {
     expect(sample(exterior)).toEqual(warmInside);
   });
 
+  it('preserves the prior outdoor-body sampling envelope independently of fireplace walls', () => {
+    const { sim, person, house } = fixture();
+    const camp = new Building(BUILDINGS.hearth!, house.x, house.y, person.bandId, sim.ids);
+    camp.complete = true;
+    sim.buildingHash.insert(camp);
+    const needs = new NeedsSystem(sim.config.needs);
+    const coldTime = { temperature: -1, tick: 20 } as unknown as TimeManager;
+    function sample(x: number) {
+      Object.assign(person, { x, y: camp.y, action: 'rest', wet: 10 });
+      person.needs.cold = 50;
+      needs.update([person], coldTime, [], sim.buildingHash);
+      return { wet: person.wet, cold: person.needs.cold };
+    }
+    const west = camp.x - 2.9, east = camp.x + 2.9;
+    // The existing reader used by cooking is symmetric around the real cell
+    // center. This wall-only body correction intentionally leaves the older
+    // offset radius unchanged; that is an independent simulation change.
+    expect(sim.hearthNear(west, camp.y, 3)).toBe(true);
+    expect(sim.hearthNear(east, camp.y, 3)).toBe(true);
+    expect(sample(west).wet).toBe(9);
+    expect(sample(east).wet).toBe(6);
+  });
+
   it('places a fuel-less fireplace, warms and lights locally, serves hearth recipes, and persists its host', () => {
     const { sim, person, house } = fixture();
     person.knownTech.add('fireplace');

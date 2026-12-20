@@ -221,8 +221,8 @@ or smoke escaping through the doorway.
 
 The focused fireplace regression checks that a room tile still sees light and
 fire while a nearby tile beyond a wall sees neither. The body update also
-uses the shared fire reader for warmth, drying and evidence learned while
-resting. The no-fire exterior sample remains identical beside an intact
+uses the shared host-wall rule for warmth, drying and evidence learned while
+resting. Its existing distance sampling remains unchanged. The no-fire exterior sample remains identical beside an intact
 wall; outdoor and ruined-room fire still works. No new fields, UI, art,
 RNG streams or balance coefficients were added.
 
