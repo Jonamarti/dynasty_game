@@ -110,9 +110,11 @@ export function planBuildings(band: Band, members: Person[], ctx: ConstructionCo
   }
   const player = members.find(person => person.isPlayer && person.alive &&
     person.bandId === band.id && person.carriedBy === null);
-  dropStaleSites(theirs, ctx, siteProgress, player);
+  const abandoned = dropStaleSites(theirs, ctx, siteProgress, player);
 
-  const live = ctx.buildings.filter(b => b.ownerBandId === band.id);
+  // The world owner replaces its building array during abandonment. This
+  // daily snapshot can still hold the removed records until the next pass.
+  const live = ctx.buildings.filter(b => b.ownerBandId === band.id && !abandoned.has(b.id));
   // Ground being moved is not a hut going up: it neither fills the band's
   // two site slots nor counts as a roof (M15 phase 26c).
   const underway = live.filter(b => !b.complete && !isEarthwork(b.def)).length;
@@ -646,7 +648,8 @@ function playerWorksSite(player: Person | undefined, site: Building, tick: numbe
  * else.
  */
 function dropStaleSites(theirs: Building[], ctx: ConstructionContext,
-  siteProgress: Map<number, { mark: number; day: number }>, player?: Person): void {
+  siteProgress: Map<number, { mark: number; day: number }>, player?: Person): ReadonlySet<number> {
+  const abandoned = new Set<number>();
   for (const site of theirs) {
     if (site.complete || site.playerPlaced) {
       // A site the player marked out is theirs to cancel (`cancelConstruction`),
@@ -672,6 +675,8 @@ function dropStaleSites(theirs: Building[], ctx: ConstructionContext,
     siteProgress.delete(site.id);
     telemetry.count('site_abandoned');
     ctx.abandonSite(site);
+    abandoned.add(site.id);
   }
+  return abandoned;
 }
 
