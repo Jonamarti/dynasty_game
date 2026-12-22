@@ -4535,7 +4535,8 @@ export class Brain {
         (desperateForFood || withinReach(anchor, reach, place.x, place.y)));
     const rememberedQuarry = herdMemory
       ? ctx.animalHash.findNearest(herdMemory.x, herdMemory.y, 2,
-        animal => animal.alive && !animal.def.predator && Math.hypot(animal.x - herdMemory.x, animal.y - herdMemory.y) <= 1 &&
+        animal => animal.alive && !animal.def.predator &&
+          herdMemory.kind === `herd:${animal.species}` && Math.hypot(animal.x - herdMemory.x, animal.y - herdMemory.y) <= 1 &&
           ctx.world.sameRegion(person.x, person.y, animal.x, animal.y) &&
           (desperateForFood || withinReach(anchor, reach, animal.x, animal.y)))
       : null;
