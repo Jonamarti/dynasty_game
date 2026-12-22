@@ -1,0 +1,42 @@
+name: M16 234 millers known quarry candidate
+on:
+  push:
+    branches: [dot/m16-234-known-quarry-species]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Replay the real millers scenario with shelter off and on
+        run: |
+          ./node_modules/.bin/vite-node tools/m16-millers-quarry-check.mjs -- off off.json
+          ./node_modules/.bin/vite-node tools/m16-millers-quarry-check.mjs -- on on.json
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          for (const mode of ['off','on']) {
+            const result=JSON.parse(readFileSync(mode+'.json','utf8'));
+            assert.equal(result.steps,36000);
+            assert.equal(result.mode,mode);
+            assert.deepEqual(result.unknown,[]);
+            assert.equal(result.checks.find(c=>c.id==='people-act-on-what-they-know')?.ok,true);
+            if(mode==='on') {
+              const shelter=result.checks.find(c=>c.id==='shelter-answers-cold');
+              assert.ok(shelter?.ok && !shelter.skipped);
+            }
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-millers-quarry-check
+          path: |
+            off.json
+            on.json

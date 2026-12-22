@@ -3546,24 +3546,7 @@ export class Brain {
     // a poor hunter should keep picking berries and a good one should go out.
     let quarry: Animal | null = null;
     if (!person.isChild && !person.isLaden) {
-      // Tracking is what turns hunting from a thing you stumble into to a
-      // thing you go out and do: it widens the search before proximity gets to
-      // settle the comparison, which it otherwise always does.
-      const visibleQuarry = ctx.animalHash.findNearest(
-        person.x, person.y, ctx.sightRadius,
-        a => a.alive && !a.def.predator && (desperateForFood || withinReach(anchor, reach, a.x, a.y))
-      );
-      const herdMemory = person.placeMemory.nearestAny(person.x, person.y,
-        ctx.sightRadius * 3, place => place.kind.startsWith('herd:') &&
-          ctx.world.sameRegion(person.x, person.y, place.x, place.y) &&
-          (desperateForFood || withinReach(anchor, reach, place.x, place.y)));
-      const rememberedQuarry = herdMemory
-        ? ctx.animalHash.findNearest(herdMemory.x, herdMemory.y, 2,
-          animal => animal.alive && !animal.def.predator && Math.hypot(animal.x - herdMemory.x, animal.y - herdMemory.y) <= 1 &&
-            ctx.world.sameRegion(person.x, person.y, animal.x, animal.y) &&
-            (desperateForFood || withinReach(anchor, reach, animal.x, animal.y)))
-        : null;
-      quarry = visibleQuarry ?? rememberedQuarry;
+      quarry = this.findQuarry(person, ctx, anchor, reach, desperateForFood);
       // Do not *begin* a chase already over the line, the same rule crafting
       // learned. A hunt checks its interruption during the work rather than
       // between pulls, so a thirsty hunter arms a chase, is stopped on the next
@@ -4616,6 +4599,28 @@ export class Brain {
     telemetry.count('action_target_knowledge_checked');
     telemetry.count(visible || remembered ? 'action_target_knowledge_known' : 'action_target_knowledge_unknown');
     telemetry.count(`action_target_knowledge_${visible ? 'visible' : remembered ? 'remembered' : 'unknown'}_${action}`);
+  }
+
+  private findQuarry(person: Person, ctx: BrainContext, anchor: Anchor | null, reach: number,
+    desperateForFood: boolean): Animal | null {
+    // A seen animal is a known target in its own right. An unseen live match
+    // must correspond to the species and location the hunter remembers.
+    const visibleQuarry = ctx.animalHash.findNearest(
+      person.x, person.y, ctx.sightRadius,
+      a => a.alive && !a.def.predator && (desperateForFood || withinReach(anchor, reach, a.x, a.y))
+    );
+    const herdMemory = person.placeMemory.nearestAny(person.x, person.y,
+      ctx.sightRadius * 3, place => place.kind.startsWith('herd:') &&
+        ctx.world.sameRegion(person.x, person.y, place.x, place.y) &&
+        (desperateForFood || withinReach(anchor, reach, place.x, place.y)));
+    const rememberedQuarry = herdMemory
+      ? ctx.animalHash.findNearest(herdMemory.x, herdMemory.y, 2,
+        animal => animal.alive && !animal.def.predator &&
+          herdMemory.kind === `herd:${animal.species}` && Math.hypot(animal.x - herdMemory.x, animal.y - herdMemory.y) <= 1 &&
+          ctx.world.sameRegion(person.x, person.y, animal.x, animal.y) &&
+          (desperateForFood || withinReach(anchor, reach, animal.x, animal.y)))
+      : null;
+    return visibleQuarry ?? rememberedQuarry;
   }
 
   private findWater(person: Person, ctx: BrainContext,
