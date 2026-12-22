@@ -1,5 +1,9 @@
 # M16 diary
 
+## #250 — 2026-12-22 (independent physical candidate)
+
+After #235/#236 integration, retain the shared body rules and correct only the furniture arrival contract. The previous opt-in passed exact full CI 51060933228 apart from the same inherited three strict matrix blockers. New candidate uses 0.3 only for the existing sleep-surface approach, removes its lab toggle, increments version to 0.16.66-alpha and adds normal default-path ordered and restricted-pool autonomous regressions to fast. Same-build save/resume, attack and unavailable surface controls remain. No UI change. New-default R13, full matrix, E2E and red/green evidence pending; no claim of general NPC decision repair.
+
 ## #234 V1b — 2026-12-19 (candidate)
 
 [Shared intake contract](../qa/m16-234-intake-gates.md), stacked on #235. V1a exact winter parity 50410002136 green (1,134 boundaries); unit/build, fast, runtime and matrices match as documented. E2E 4/4 cancelled and retried. Extract pure meal and water-arrival gates, with actual debit and telemetry owned by existing executor. R0: fractional target fallback, hydration poison policy, knowledge/route provenance and selector integration pending. CI pending; no merge.

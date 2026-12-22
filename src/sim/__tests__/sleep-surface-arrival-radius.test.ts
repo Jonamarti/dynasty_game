@@ -4,14 +4,14 @@ import { telemetry } from '../core/Telemetry.ts';
 import { BUILDINGS, type Building } from '../entities/Building.ts';
 import type { Person } from '../entities/Person.ts';
 import { toCheckpointRecord } from '../persistence/CheckpointRecords.ts';
-import { setExperimentalPreciseSleepSurface } from '../systems/ActionSystem.ts';
+import type { Brain } from '../ai/Brain.ts';
 import { applyHouseWalls, houseInteriorContains } from '../world/HouseInterior.ts';
 
-function fixture(itemId: 'bed'|'bedding' = 'bed', offset = 0.45) {
+function fixture(itemId: 'bed'|'bedding' = 'bed', offset = 0.45, autonomous = false) {
   const sim = new Simulation({ seed: 'furniture-sleep-contract',
     world: { width: 64, height: 64, predators: 0, gameHerds: 0 },
     population: { bands: 1, peoplePerBand: 4 } });
-  const person = sim.livingPeople().find(actor => !actor.isChild)!;
+  const person = sim.livingPeople().find(actor => !actor.isChild && (!autonomous || !actor.isPlayer))!;
   let home: Building | null = null;
   for (let y=4;y<sim.world.height-8&&!home;y++) for (let x=4;x<sim.world.width-8;x++) {
     if (!sim.canPlace(BUILDINGS.mud_hut!,x,y)) continue;
@@ -39,7 +39,19 @@ function fixture(itemId: 'bed'|'bedding' = 'bed', offset = 0.45) {
   expect(houseInteriorContains(home,person.x,person.y)).toBe(true);
   person.needs.hunger=person.needs.thirst=person.needs.cold=0;
   person.needs.fatigue=80;
-  expect(sim.order(person,'sleep',{buildingId:home.id})).toBe(true);
+  if (autonomous) {
+    // Let the real Brain choose and commit a sleep offer. Restrict its verbs
+    // for this isolated movement capability, not its target or actual effects.
+    person.forgetPlans();
+    person.action = 'idle';
+    person.actionTimer = 0;
+    const brain = (sim as unknown as { brain: Brain }).brain;
+    const think = brain.think.bind(brain);
+    brain.think = (actor, ctx, allowed) =>
+      think(actor, ctx, actor === person ? new Set(['sleep']) : allowed);
+  } else {
+    expect(sim.order(person,'sleep',{buildingId:home.id})).toBe(true);
+  }
   return {sim,person,home,bed};
 }
 
@@ -56,17 +68,27 @@ function tillRest(sim:Simulation,person:Person,bed:Building) {
 it.each([['bed',0.45],['bed',0.55],['bedding',0.45],['bedding',0.55]] as const)(
   'approaches %s from %s before recording real furniture recovery', (item,offset)=>{
     const {sim,person,bed}=fixture(item,offset);
-    setExperimentalPreciseSleepSurface(sim.world,true);
     tillRest(sim,person,bed);
   });
 
-it('restores a physical mid-approach exactly when the lab is explicitly reenabled',()=>{
+it.each([['bed',0.45],['bedding',0.55]] as const)(
+  'lets an NPC choose sleep and reach its %s without an order or lab toggle', (item,offset)=>{
+    const {sim,person,home,bed}=fixture(item,offset,true);
+    expect(person.isPlayer).toBe(false);
+    expect(person.order).toBeNull();
+    sim.step();
+    expect(person.action).toBe('sleep');
+    expect(person.targetBuildingId).toBe(home.id);
+    expect(person.order).toBeNull();
+    tillRest(sim,person,bed);
+    expect(person.order).toBeNull();
+  });
+
+it('restores a physical mid-approach exactly without restoring an experimental toggle',()=>{
   const {sim,person,bed}=fixture('bed',0.55);
-  setExperimentalPreciseSleepSurface(sim.world,true);
   sim.step();
   expect(person.distanceTo({x:bed.centerX,y:bed.centerY})).toBeGreaterThan(0.3);
   const loaded=Simulation.fromCheckpointRecord(JSON.parse(JSON.stringify(toCheckpointRecord(sim))));
-  setExperimentalPreciseSleepSurface(loaded.world,true);
   tillRest(sim,person,bed);
   tillRest(loaded,loaded.peopleById.get(person.id)!,loaded.buildingsById.get(bed.id)!);
   expect(toCheckpointRecord(loaded)).toEqual(toCheckpointRecord(sim));
@@ -80,7 +102,6 @@ it('a real attack wakes rather than completes sleep and a missing surface grants
   attacker.action='attack';attacker.targetPersonId=person.id;
   person.lastHarmedBy=attacker.id;person.lastHarmedTick=sim.time.tick;
   const second=fixture(); second.bed.durability=0;
-  for(const s of [sim,second.sim])setExperimentalPreciseSleepSurface(s.world,true);
   telemetry.enable();telemetry.reset();
   try{
     sim.step();expect(person.action).not.toBe('sleep');

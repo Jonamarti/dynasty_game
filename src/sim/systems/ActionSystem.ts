@@ -771,14 +771,9 @@ const DRINK_COMMIT = 6;
  */
 const SPREAD_COMMIT = 6;
 
-const preciseSleepSurfaces = new WeakSet<World>();
+// Match the physical reach required by furniture recovery, not the general
+// building/shore arrival radius. There is no world-local toggle to restore.
 const SLEEP_SURFACE_REACH = 0.3;
-
-/** Only the explicit sleep-surface laboratory uses a tighter arrival radius. */
-export function setExperimentalPreciseSleepSurface(world: World, enabled: boolean): void {
-  if (enabled) preciseSleepSurfaces.add(world);
-  else preciseSleepSurfaces.delete(world);
-}
 
 export class ActionSystem {
   execute(person: Person, ctx: ActionContext): void {
@@ -4533,7 +4528,7 @@ export class ActionSystem {
       if (surface && Math.hypot(surface.centerX - person.x, surface.centerY - person.y) > SLEEP_SURFACE_REACH) {
         person.targetX = surface.centerX;
         person.targetY = surface.centerY;
-        this.travel(person, ctx, undefined, preciseSleepSurfaces.has(ctx.world) ? SLEEP_SURFACE_REACH : undefined);
+        this.travel(person, ctx, undefined, SLEEP_SURFACE_REACH);
         return;
       }
       const physicalQuality = sleepQualityAt(building, person.x, person.y, pieces);
