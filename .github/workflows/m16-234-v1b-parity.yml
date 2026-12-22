@@ -18,12 +18,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '0a3bd8fec5bccb25128c2eeaf7a4c651b0ad9cc3'
+          ref: 'dc82171d13f1ba7df97c1c461c62a59bb073994f'
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '3aea97e2ff898df0c8397c94875916f4aa6ed643'
+          ref: 'b553ca09fe585073542aaee836974b85f5ad7c73'
           path: candidate
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -38,8 +38,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C baseline rev-parse HEAD)" = "0a3bd8fec5bccb25128c2eeaf7a4c651b0ad9cc3"
-          test "$(git -C candidate rev-parse HEAD)" = "3aea97e2ff898df0c8397c94875916f4aa6ed643"
+          test "$(git -C baseline rev-parse HEAD)" = "dc82171d13f1ba7df97c1c461c62a59bb073994f"
+          test "$(git -C candidate rev-parse HEAD)" = "b553ca09fe585073542aaee836974b85f5ad7c73"
           test "$(git -C recipe rev-parse HEAD)" = "a79b3412baab568ecf3e1d64eaf94c9d2bb0d864"
           mkdir -p "$PWD/out"
           OUT="$PWD/out"
