@@ -27,6 +27,7 @@ jobs:
         with:
           ref: '30b55d088356a5e3f0670a432a51b7bcf672187b'
           path: combined
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
