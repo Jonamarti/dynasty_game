@@ -18,12 +18,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '3aea97e2ff898df0c8397c94875916f4aa6ed643'
+          ref: 'b553ca09fe585073542aaee836974b85f5ad7c73'
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '03fd0f0e7eed3742f8250f81d8a839a3b66f7a30'
+          ref: '08b0ce5d67fd9ed82406c963a87cde70f92dcc5d'
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -33,8 +33,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C baseline rev-parse HEAD)" = "3aea97e2ff898df0c8397c94875916f4aa6ed643"
-          test "$(git -C candidate rev-parse HEAD)" = "03fd0f0e7eed3742f8250f81d8a839a3b66f7a30"
+          test "$(git -C baseline rev-parse HEAD)" = "b553ca09fe585073542aaee836974b85f5ad7c73"
+          test "$(git -C candidate rev-parse HEAD)" = "08b0ce5d67fd9ed82406c963a87cde70f92dcc5d"
           mkdir -p "$PWD/out"
           OUT="$PWD/out"
           cp lab/tools/m16-234-v1c-parity.mjs baseline/tools/

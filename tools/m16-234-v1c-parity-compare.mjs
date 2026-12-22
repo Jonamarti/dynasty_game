@@ -131,7 +131,7 @@ for(let i=0;i<14;i++){
 assert(summary.some(r=>r.gates.shadowRefusals>0),'no shadow body refusals witnessed');
 assert(summary.some(r=>r.gates.actualBodyRefusals>0),'no actual body refusals witnessed');
 assert(summary.some(r=>r.gates.waterOffers>0),'no known water offers witnessed');
-const result={schema:2,baseline:'3aea97e2ff898df0c8397c94875916f4aa6ed643',candidate:'03fd0f0e7eed3742f8250f81d8a839a3b66f7a30',recipe:'a79b3412baab568ecf3e1d64eaf94c9d2bb0d864',
+const result={schema:2,baseline:'b553ca09fe585073542aaee836974b85f5ad7c73',candidate:'08b0ce5d67fd9ed82406c963a87cde70f92dcc5d',recipe:'a79b3412baab568ecf3e1d64eaf94c9d2bb0d864',
  scenes:14,ticksPerScene:80,simulationTicksExecuted:14*80*3,canonicalBoundariesCompared:14*81*2,summary};
 writeFileSync(join(dir,'summary.json'),JSON.stringify(result,null,2)+'\n');
 console.log('PARITY: 14/14 scenes, exact V1b parent / clean V1c / observed V1c every tick, regular telemetry and final state.');
