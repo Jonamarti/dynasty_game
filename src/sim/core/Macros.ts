@@ -14,6 +14,7 @@
  */
 import type { Person } from '../entities/Person.ts';
 import { ITEMS } from '../entities/Item.ts';
+import { assessMealStock, mealDefinition, hasMealAmount, validMealPortion } from './MealPolicy.ts';
 import { nutritionFactor } from '../knowledge/Tech.ts';
 import { telemetry } from './Telemetry.ts';
 import { expectedFood } from '../ai/Beliefs.ts';
@@ -63,8 +64,8 @@ export function appealOf(
   person: Person, itemId: string, varietyWeight = VARIETY_WEIGHT,
   cravingsEnabled = true, beliefsEnabled = true,
 ): number {
-  const food = ITEMS[itemId];
-  if (!food || food.nutrition <= 0) return 0;
+  const food = mealDefinition(itemId);
+  if (!food) return 0;
   const craving = cravings(person, cravingsEnabled);
   const macros = food.macros;
   const pull = macros
@@ -89,8 +90,11 @@ export function bestFoodFor(
 ): string | null {
   let chosen: string | null = null;
   let best = 0;
-  for (const [itemId] of person.inventory.entries()) {
+  for (const [itemId, count] of person.inventory.entries()) {
     if (accepts && !accepts(itemId)) continue;
+    // The own-pack stack is known and positive by the inventory contract.
+    // The separate appeal rule still owns food knowledge and preferences.
+    if (assessMealStock(itemId, count) !== 'admissible') continue;
     const appeal = appealOf(person, itemId, varietyWeight, cravingsEnabled, beliefsEnabled);
     // When two meals answer the same craving equally, spend the less durable
     // one first. Otherwise a preserved batch can sit behind an equal raw
@@ -211,14 +215,14 @@ function eatFoodUnit(
   person: Person, itemId: string, tick: number, cravingsEnabled: boolean, fromPack: boolean,
   sickRng?: RNG, continentalWater = false, portion = 1,
 ): boolean {
-  const def = ITEMS[itemId];
-  if (!def || def.nutrition <= 0) return false;
+  const def = mealDefinition(itemId);
+  if (!def) return false;
   // M15 11c: forage already removed this unit from the bush/tree. Requiring
   // another unit in inventory destroyed the harvest without relieving hunger.
   // Check before telemetry too, or a failed meal masquerades as a real one.
-  if (!Number.isFinite(portion) || portion <= 0 || portion > 1) return false;
+  if (!validMealPortion(portion)) return false;
   const amount = fromPack ? person.inventory.remove(itemId, portion) : portion;
-  if (amount <= 0) return false;
+  if (!hasMealAmount(amount)) return false;
   // Observe only actual debited meals, before learning or physiological relief.
   const evidence = telemetry.isEnabled()
     ? captureMealEvidence(person, itemId, amount, fromPack, knowsPoisonous(person, itemId))
