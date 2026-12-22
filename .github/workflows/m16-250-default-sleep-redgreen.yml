@@ -1,0 +1,61 @@
+name: M16 250 exact default sleep surface red green
+on:
+  push:
+    branches: ['experiment/m16-250-default-sleep-redgreen-20261222']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'e586698a3603e564c7c3749a5d61d9d6b5b04841'
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '4d7d77619de2a643d912442a6b1da7f1a8128022'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Run same tests on exact master and default fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = 'e586698a3603e564c7c3749a5d61d9d6b5b04841'
+          test "$(git -C candidate rev-parse HEAD)" = '4d7d77619de2a643d912442a6b1da7f1a8128022'
+          mkdir out
+          OUT="$PWD/out"
+          SPEC=src/sim/__tests__/sleep-surface-arrival-radius.test.ts
+          cp "candidate/$SPEC" "baseline/$SPEC"
+          cmp "candidate/$SPEC" "baseline/$SPEC"
+          (
+            cd baseline
+            npm ci --legacy-peer-deps
+            set +e
+            ./node_modules/.bin/vitest run "$SPEC" --reporter=json --outputFile="$OUT/baseline.json"
+            code=$?
+            set -e
+            echo "$code" > "$OUT/baseline.exit"
+            test "$code" -eq 1
+          )
+          (
+            cd candidate
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vitest run "$SPEC" --reporter=json --outputFile="$OUT/candidate.json"
+          )
+          node lab/tools/m16-250-sleep-redgreen-compare.mjs "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-250-default-sleep-redgreen
+          path: out/
+          if-no-files-found: warn
