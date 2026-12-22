@@ -34,7 +34,7 @@ import { CONVERSATION_MODES, chooseMode } from '../social/Conversation.ts';
 import { isTrap, isHeap, isHerd, isStationFor } from '../entities/Building.ts';
 import { operationalWell } from '../core/WaterPolicy.ts';
 import { assessMealStock, hasMealAmount } from '../core/MealPolicy.ts';
-import { evaluateRestBody } from '../core/RestPolicy.ts';
+import { assessBodyEntry, admitBodyRows, bodyAdmissionApplies, type ExperimentalAdmissionPolicy } from './EntryAdmission.ts';
 import { earthworkWorkRefusal } from '../core/Earth.ts';
 import { SOW_SEED, SPREAD_LOAD } from '../entities/Field.ts';
 import { ORCHARD_SPACING, findPlantingSpot, plantable } from '../entities/Orchard.ts';
@@ -877,6 +877,13 @@ const JOB_BIAS_UP = 1.3;
 const JOB_BIAS_DOWN = 0.85;
 
 export class Brain {
+  // Experiment-only, opt-in on the isolated Brain instance. Not game config,
+  // checkpoint data or an observer-controlled decision. The normal default
+  // and all production callers remain legacy until owner review.
+  private experimentalAdmission: ExperimentalAdmissionPolicy = 'legacy';
+  setExperimentalEntryPolicy(policy: ExperimentalAdmissionPolicy): void {
+    this.experimentalAdmission = policy;
+  }
   private readonly knownNodeCandidates: { node: ResourceNode; amount: number | null }[] = [];
   private readonly nearbyPiles: ItemPile[] = [];
   private readonly knownNodeIds = new Set<number>();
@@ -919,7 +926,15 @@ export class Brain {
     //
     // The filter allocates, so it only runs when there is one: an unrestricted
     // think is by far the common case and walks the original array.
-    const pool = allowed ? scores.filter(s => allowed.has(s.id)) : scores;
+    const permittedPool = allowed ? scores.filter(s => allowed.has(s.id)) : scores;
+    const enforceEntry = bodyAdmissionApplies(this.experimentalAdmission, person, allowed !== undefined);
+    // Evaluate once, using the same body predicate as actual continuation.
+    // The observer receives the very results used by admission, never a rescore.
+    const bodyChecks = enforceEntry || entryChecks ? assessBodyEntry(scores, person.needs, !!person.order,
+      ctx.motivation.nightSleep, ctx.time.dayFraction ?? (ctx.time.isNight ? 0 : 0.5),
+      ctx.needs.circadianAmplitude, enforceEntry) : undefined;
+    if (entryChecks && bodyChecks) entryChecks.push(...bodyChecks);
+    const pool = enforceEntry && bodyChecks ? admitBodyRows(permittedPool, bodyChecks) : permittedPool;
     const entryPressure = ctx.commitmentEntryPressure ?? DEFAULT_CONFIG.ai.commitmentEntryPressure;
     const tieMargin = ctx.commitmentTieMargin ?? DEFAULT_CONFIG.ai.commitmentTieMargin;
     const pressures = lastDrives.get(person.id);
@@ -929,7 +944,8 @@ export class Brain {
     const observeDecision = (action: string | null, source: DecisionSource,
       chosenRow: ScoredAction | undefined, rngBeforeChoice: readonly number[] | null) => {
       trace?.record({
-        person, tick: ctx.time.tick, scores, permitted: pool, final: decisionPool, allowed,
+        person, tick: ctx.time.tick, scores, permitted: permittedPool, admitted: pool, final: decisionPool, allowed,
+        admissionPolicy: enforceEntry ? 'body_gate' : 'legacy',
         pressures, preferredDrive, chosen: action, chosenRow, source,
         rngBeforeArbitration, rngBeforeChoice, rngAfterSelection: ctx.choiceRng.getState(),
         entryChecks: entryChecks ?? [],
@@ -946,11 +962,11 @@ export class Brain {
         },
       });
       if (telemetry.isEnabled()) {
-        observeFoodDecision(person, found, scores, pool, decisionPool, action,
+        observeFoodDecision(person, found, scores, permittedPool, decisionPool, action,
           ctx.world.waterKind !== undefined, allowed !== undefined);
       }
       if (attention && selection) {
-        attention.observeDecision(person, selection, scores, pool, decisionPool, action);
+        attention.observeDecision(person, selection, scores, permittedPool, decisionPool, action);
         // Observe actual choices only, before setup changes targets. A matching
         // material errand is an incidental match, not inferred research intent.
         activeDiscoveryAudit?.researchSupply.observeDecision(person, () => localSupplyProbe(
@@ -1071,6 +1087,9 @@ export class Brain {
     // rather than in `score`.
     const rngBeforeChoice = trace ? ctx.choiceRng.getState() : null;
     const chosenRow = chooseAmongBest(decisionPool, ctx.choiceRng, ctx.choiceSpread);
+    // Explicit experiment fallback: preserve the existing unrestricted wander
+    // and restricted no-action result. Not a claim that wandering is safe,
+    // nor a new permanent suppression when all known offers are refused.
     const chosen = chosenRow?.id ?? (allowed ? null : 'wander');
     observeDecision(chosen, chosenRow ? 'utility_choice' : chosen === null ? 'restricted_no_action' : 'fallback_wander',
       chosenRow, rngBeforeChoice);
@@ -4376,14 +4395,6 @@ export class Brain {
     }
 
     scores.sort((a, b) => b.score - a.score);
-    // Shadow entry checks only for positive rest/sleep rows. No score rerun,
-    // no executor call, no filtering, and no implication of roof admission.
-    if (onEntryGate) for (const verb of ['sleep', 'rest'] as const) {
-      if (!scores.some(row => row.id === verb)) continue;
-      onEntryGate({ action: verb, phase: 'entry', mode: 'shadow',
-        ...evaluateRestBody(verb, person.needs, !!person.order, ctx.motivation.nightSleep,
-          ctx.time.dayFraction ?? (ctx.time.isNight ? 0 : 0.5), ctx.needs.circadianAmplitude) });
-    }
     lastScores.set(person.id, scores.slice(0, 6));
     lastDrives.set(person.id, drive);
     return {
