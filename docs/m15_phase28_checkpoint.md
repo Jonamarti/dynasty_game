@@ -57,3 +57,26 @@ diaria de sabotajes; el sobre coordinado sigue siendo v1. Véase
 compacto, transferencia entre comarcas ni LOD.
 No hay cambio de UI. Registro visual general:
 `artifacts/screenshots/m15-phase28-checkpoint-2026-10-03-pass1/`.
+
+## Terreno editado y continuación del turno
+
+Reconstruir los índices costeros al cargar no debe mover lo que se guardó.
+El barrido de ocupantes por terreno perdido pertenece al comienzo del
+siguiente turno, después de avanzar el reloj, si se editó el terreno
+después del barrido anterior. Ejecutarlo en el cargador podía cambiar el
+identificador, posición y tick de un montón antes de que avanzara la partida.
+
+El sobre v1 puede incluir `lostGroundSweepPending: true` únicamente si
+hay una edición de terreno pendiente de procesar. Es una marca de
+continuación, no una copia del índice. Una carga inmediata conserva los
+ocupantes y la marca. El siguiente paso canónico procesa el terreno una
+vez, en el orden habitual. Rechazamos valores distintos de `true` y la marca
+sin ninguna edición de terreno. Los registros v1 antiguos se siguen leyendo:
+si falta la marca, preservamos el estado guardado y tratamos el terreno como
+ya procesado. No es posible distinguir los guardados antiguos que se hicieron
+entre la edición y el barrido. Un binario antiguo no puede leer un registro
+nuevo que lleve la marca y lo rechazará en lugar de omitirla silenciosamente.
+
+`checkpoint-flood-resume.test.ts` compara la carga inmediata y la
+continuación completa, incluyendo una orden de excavar que inunda el
+terreno en mitad del paso. El flujo sin guardado no cambia.

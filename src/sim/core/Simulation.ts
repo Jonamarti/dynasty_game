@@ -1182,10 +1182,11 @@ export class Simulation {
     const wildlifeSystem = this.wildlifeSystem as unknown as Record<string, unknown>;
     wildlifeSystem.owed = new Map(ledgers.wildlifeOwed);
 
-    this.shoreHash.rebuild(world.shoreTiles);
-    this.freshShoreHash.rebuild(world.freshShore);
-    this.saltShoreHash.rebuild(world.saltShore);
-    this.rebuildHashes();
+    this.rebuildShoreHashes();
+    // Restore only builds derived indexes. A pending simulation sweep still
+    // belongs to the next tick, after the clock has advanced.
+    this.shoreSeen = state.lostGroundSweepPending ? world.earthVersion - 1 : world.earthVersion;
+    this.rebuildMovingHashes();
     for (const building of this.buildings) {
       if (!building.def.interior || !building.complete || building.ruined) continue;
       const owner = this.bands.find(band => band.id === building.ownerBandId);
@@ -6999,6 +7000,17 @@ export class Simulation {
   /** `World.earthVersion` the shore hash was last built against (M15 phase 26d). */
   private shoreSeen = -1;
 
+  /** Authoritative checkpoint boundary: a newer terrain revision still needs its simulation sweep. */
+  hasPendingLostGroundSweep(): boolean {
+    return this.world.earthVersion > 0 && this.shoreSeen !== this.world.earthVersion;
+  }
+
+  private rebuildShoreHashes(): void {
+    this.shoreHash.rebuild(this.world.shoreTiles);
+    this.freshShoreHash.rebuild(this.world.freshShore);
+    this.saltShoreHash.rebuild(this.world.saltShore);
+  }
+
   /**
    * Whatever is standing where the ground no longer is — M15 phase 26c, the
    * open point of 26d. A hole that reaches the water fills it, a pit past
@@ -7096,14 +7108,16 @@ export class Simulation {
     // follows whenever the earth has moved, which costs nothing in a world
     // where nobody digs.
     if (this.shoreSeen !== this.world.earthVersion) {
-      this.shoreHash.rebuild(this.world.shoreTiles);
-      this.freshShoreHash.rebuild(this.world.freshShore);
-      this.saltShoreHash.rebuild(this.world.saltShore);
+      this.rebuildShoreHashes();
       this.shoreSeen = this.world.earthVersion;
       // Nothing has ever been dug while `earthVersion` is 0, so a world that
       // nobody digs never pays for (or is changed by) the sweep.
       if (this.world.earthVersion > 0) this.clearLostGround();
     }
+    this.rebuildMovingHashes();
+  }
+
+  private rebuildMovingHashes(): void {
     this.peopleHash.clear();
     for (const person of this.people) {
       if (person.alive) this.peopleHash.insert(person);
