@@ -35,6 +35,7 @@ import { isTrap, isHeap, isHerd, isStationFor } from '../entities/Building.ts';
 import { operationalWell } from '../core/WaterPolicy.ts';
 import { assessMealStock, hasMealAmount } from '../core/MealPolicy.ts';
 import { assessBodyEntry, admitBodyRows, bodyAdmissionApplies, type ExperimentalAdmissionPolicy } from './EntryAdmission.ts';
+import { arbitrationPolicyFor, competingDriveRows, type ExperimentalArbitrationPolicy } from './DriveArbitration.ts';
 import { earthworkWorkRefusal } from '../core/Earth.ts';
 import { SOW_SEED, SPREAD_LOAD } from '../entities/Field.ts';
 import { ORCHARD_SPACING, findPlantingSpot, plantable } from '../entities/Orchard.ts';
@@ -881,6 +882,10 @@ export class Brain {
   // checkpoint data or an observer-controlled decision. The normal default
   // and all production callers remain legacy until owner review.
   private experimentalAdmission: ExperimentalAdmissionPolicy = 'legacy';
+  private experimentalArbitration: ExperimentalArbitrationPolicy = 'dominant';
+  setExperimentalArbitrationPolicy(policy: ExperimentalArbitrationPolicy): void {
+    this.experimentalArbitration = policy;
+  }
   setExperimentalEntryPolicy(policy: ExperimentalAdmissionPolicy): void {
     this.experimentalAdmission = policy;
   }
@@ -940,12 +945,16 @@ export class Brain {
     const pressures = lastDrives.get(person.id);
     let decisionPool = pool;
     let preferredDrive: CommitmentDrive | null = null;
+    const arbitrationPolicy = arbitrationPolicyFor(this.experimentalArbitration, enforceEntry);
+    let competingDrives: CommitmentDrive[] | null = null;
+    let jointNeedPool: ScoredAction[] | null = null;
     const rngBeforeArbitration = trace ? ctx.choiceRng.getState() : null;
     const observeDecision = (action: string | null, source: DecisionSource,
       chosenRow: ScoredAction | undefined, rngBeforeChoice: readonly number[] | null) => {
       trace?.record({
         person, tick: ctx.time.tick, scores, permitted: permittedPool, admitted: pool, final: decisionPool, allowed,
         admissionPolicy: enforceEntry ? 'body_gate' : 'legacy',
+        arbitrationPolicy, competingDrives, jointNeedPool,
         pressures, preferredDrive, chosen: action, chosenRow, source,
         rngBeforeArbitration, rngBeforeChoice, rngAfterSelection: ctx.choiceRng.getState(),
         entryChecks: entryChecks ?? [],
@@ -1006,7 +1015,18 @@ export class Brain {
     };
     // Reader lists are an outer filter only. Confirm that the selected target
     // actually serves the drive, so meat can never be a thirst commitment.
-    if (!allowed && !person.isPlayer && pressures) {
+    if (arbitrationPolicy !== 'dominant' && pressures) {
+      const competition = competingDriveRows(arbitrationPolicy, pool, pressures, entryPressure,
+        (drive, action) => actionAnswersDrive(drive, action, found, ctx, person),
+        action => protectedNeedAction(action, found, person));
+      decisionPool = competition.pool;
+      competingDrives = competition.eligible;
+      jointNeedPool = competition.needPool;
+      // The dominant drive now only orients the existing route commitment
+      // when the chosen action answers it. It no longer erases competitors.
+      // Same seeded tie chooser; no additional pressure in the score.
+      preferredDrive = chooseCommitmentDrive(pressures, entryPressure, tieMargin, ctx.choiceRng, competition.eligible);
+    } else if (!allowed && !person.isPlayer && pressures) {
       const remaining = COMMITMENT_DRIVES.filter(drive => pressures[drive] >= entryPressure);
       // Only needs with a real, scored answer can steer the trip; if the
       // strongest need has no known candidate, try the next eligible one.

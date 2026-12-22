@@ -107,3 +107,7 @@ functional use; master and original OBS PRs are not modified.
 ## Experimental slice 9 — admitted rows (#234)
 
 Schema 4 adds admitted membership per row (after the outer allowed filter, before arbitration), and actual admissionPolicy. Body checks are shadow in the unchanged legacy default, enforced only under an explicitly opted-in Brain on an eligible autonomous adult. The same result drives admission and observation. Unknown water/pack/risk/route checks do not veto. No new UI or default policy; see the independent experiment contract.
+
+## Experimental slice 10 — simultaneous drive competition (#234 V2)
+
+Schema 5 adds arbitrationPolicy, competingDrives and inJointNeedPool per actual row. In eligible_union and joint, record the real union of existing eligible answered drives and protected rows; joint leaves all admitted rows in the final competition. Dominant leaves the new comparison fields null. No observer rescore or extra RNG; existing urgent/route branch and physical effect traces still identify what happened. Default legacy/dominant and ordered/child/player behavior retained. See [V2 experiment](m16-234-v2-drive-arbitration.md).

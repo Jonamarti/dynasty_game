@@ -1,5 +1,9 @@
 # M16 doubts
 
+## #234 V2 — 2026-12-19 (R0, competing drives experiment)
+
+V1 removed 661 selected body refusals but only three low-cold scenes gained intake. High cold displaces the cycle to shelter/home; no-staged-intake still explore/cold. Compare union of existing eligible drive answers and all admitted rows without new weights; existing urgent/route/commitment branches remain. Do not select policy, normalize rest/comfort scale, or change marginal thermal benefit/fallback/risk without evidence and review. [V2 experiment](../qa/m16-234-v2-drive-arbitration.md).
+
 ## #234 V1 functional admission — 2026-12-19 (R0, experiment only)
 
 Body-wide definite refusals can be removed from candidate rows before legacy arbitration using the existing RestPolicy; no policy decision for unknown or risky target offers or an empty admitted pool is assumed. The legacy fallback is preserved for comparison, not adopted as the final no-action contract. Compare potential displacement to shelter/home/explore before selecting a policy. See [experiment](../qa/m16-234-entry-admission-experiment.md).
