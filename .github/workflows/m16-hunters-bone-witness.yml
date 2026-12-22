@@ -7,30 +7,52 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          path: candidate
+          path: lab
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 633b2f7aa13026319e2e2727ec5f1c3a1c9c3540
-          path: control
+          ref: 'e586698a3603e564c7c3749a5d61d9d6b5b04841'
+          path: parent
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '42b12c77d6bb5cda543cdbee49d466df5f2814b6'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '30b55d088356a5e3f0670a432a51b7bcf672187b'
+          path: combined
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version-file: candidate/.nvmrc
+          node-version-file: parent/.nvmrc
       - name: Trace actual material transfers from all hunts
+        shell: bash
         run: |
-          set -e
-          cp candidate/tools/m16-hunters-bone-witness.mjs control/tools/
-          ( cd control && npm ci && ./node_modules/.bin/vite-node tools/m16-hunters-bone-witness.mjs -- parent ../parent.json )
-          ( cd candidate && npm ci && ./node_modules/.bin/vite-node tools/m16-hunters-bone-witness.mjs -- candidate ../candidate.json )
-      - name: Separate autonomous intent from reachable ordered transfer
-        working-directory: candidate
-        run: ./node_modules/.bin/vitest run src/sim/__tests__/m16-carcass-pickup-diagnostic.test.ts
+          set -euo pipefail
+          test "$(git -C parent rev-parse HEAD)" = 'e586698a3603e564c7c3749a5d61d9d6b5b04841'
+          test "$(git -C candidate rev-parse HEAD)" = '42b12c77d6bb5cda543cdbee49d466df5f2814b6'
+          test "$(git -C combined rev-parse HEAD)" = '30b55d088356a5e3f0670a432a51b7bcf672187b'
+          test "$(git -C combined diff '42b12c77d6bb5cda543cdbee49d466df5f2814b6' --name-only)" = 'src/sim/ai/Brain.ts'
+          mkdir out
+          OUT="$PWD/out"
+          for arm in parent candidate combined; do
+            cp lab/tools/m16-hunters-bone-witness.mjs "$arm/tools/"
+            (
+              cd "$arm"
+              npm ci --legacy-peer-deps
+              ./node_modules/.bin/vite-node tools/m16-hunters-bone-witness.mjs -- "$arm" "$OUT/$arm.json"
+            )
+          done
+          node lab/tools/m16-hunters-bone-compare.mjs "$OUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: hunters-material-availability
-          path: |
-            parent.json
-            candidate.json
+          path: out/
+          if-no-files-found: warn

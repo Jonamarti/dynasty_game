@@ -6,13 +6,23 @@ import {telemetry} from '../src/sim/core/Telemetry.ts';
 import {techPower} from '../src/sim/knowledge/Tech.ts';
 
 const [arm,file] = process.argv.slice(2);
-assert.ok(['parent','candidate'].includes(arm) && file);
+assert.ok(['parent','candidate','combined'].includes(arm) && file);
 const inventory = p=>({bone:p.inventory.count('bone'),sinew:p.inventory.count('sinew'),
   meat:p.inventory.count('meat'),carrying:p.carrying,carryCapacity:p.carryCapacity});
-const kills=[];
+const kills=[], transfers=[];
 const execute=ActionSystem.prototype.execute;
 ActionSystem.prototype.execute=function(p,ctx){
- if(p.action!=='hunt'||!p.alive)return execute.call(this,p,ctx);
+ if(!p.alive)return execute.call(this,p,ctx);
+ if(p.action!=='hunt'){
+  if(p.action!=='pickup'&&p.action!=='craft')return execute.call(this,p,ctx);
+  const action=p.action, item=p.targetItemId, pile=p.targetPileId;
+  const before=inventory(p), needleBefore=p.inventory.count('needle');
+  const r=execute.call(this,p,ctx);
+  const after=inventory(p), needleAfter=p.inventory.count('needle');
+  if(before.bone!==after.bone||before.sinew!==after.sinew||needleBefore!==needleAfter)
+   transfers.push({tick:ctx.tick,actor:p.id,action,item,pile,before,after,needleBefore,needleAfter});
+  return r;
+ }
  const animal=ctx.animalsById.get(p.targetAnimalId);
  const beforeCount=telemetry.get('hunt_killed');
  const before=inventory(p), boneWorking=techPower(p,'bone_working'), drops=[];
@@ -35,19 +45,9 @@ try {
  const result=runScenario(SCENARIOS.hunters);
  const checks=result.checks.filter(row=>['kills-are-butchered-for-bone','people-act-on-what-they-know'].includes(row.id));
  const bone=checks.find(x=>x.id==='kills-are-butchered-for-bone');
- if(arm==='parent'){assert.equal(kills.length,0);assert.equal(bone.skipped,true);}
- else {
-  assert.equal(kills.length,3);assert.equal(bone.ok,false);assert.equal(bone.skipped,undefined);
-  assert.match(bone.detail,/^3 kills gave 0 of bone and sinew/);
-  for(const k of kills){
-   assert.equal(k.boneWorking,1);
-   assert.equal(k.after.carrying,k.after.carryCapacity);
-   assert.equal(k.after.bone,k.before.bone);
-   assert.equal(k.after.sinew,k.before.sinew);
-   assert.deepEqual(k.drops.map(d=>[d.item,d.count]),[['bone',3],['sinew',2]]);
-  }
- }
- const out={arm,checks,kills};
+ assert.equal(kills.length,result.telemetry.hunt_killed??0);
+ const out={arm,steps:result.stepsSimulated,checks,kills,transfers,
+  materials:Object.fromEntries(Object.entries(result.telemetry).filter(([k])=>/bone|sinew|needle|hunt_killed/.test(k)))};
  writeFileSync(file,JSON.stringify(out,null,2)+'\n');
  console.log('HUNTERS_BONE_WITNESS '+JSON.stringify(out));
 }finally{ActionSystem.prototype.execute=execute;}
