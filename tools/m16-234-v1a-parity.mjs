@@ -40,7 +40,7 @@ for (let i = 0; i < labels.length; i++) {
     finalActor: a.final, counters: a.telemetry, max: a.max });
   console.log('PARITY ' + label + ': 81 checkpoint boundaries, actor and telemetry identical');
 }
-const result = { schema: 1, baseline: '516c5084d59418c443ec95ebd2548f103a407a66', candidate: '0a3bd8fec5bccb25128c2eeaf7a4c651b0ad9cc3',
+const result = { schema: 1, baseline: 'da4f747ab5caa848af0e54944a9b3162a5c261e1', candidate: 'dc82171d13f1ba7df97c1c461c62a59bb073994f',
   recipe: 'a79b3412baab568ecf3e1d64eaf94c9d2bb0d864', scenes: 14, ticksPerScene: 80, canonicalBoundariesCompared: 1134,
   simulationTicksExecuted: 2240, summary };
 writeFileSync(join(dir, 'summary.json'), JSON.stringify(result, null, 2) + '\n');
