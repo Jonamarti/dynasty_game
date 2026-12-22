@@ -2067,14 +2067,13 @@ export class ActionSystem {
           answers: feeds ? 'hunger' : answersColdProject(person, ctx) ? 'cold' : undefined,
         });
     if (stop) {
-      // `gather_for_site` is normally an NPC scoring decision and ends so the
-      // planner can choose haul/build on its next think. An explicit player
-      // build order keeps the same intent and routes the gathered load to its
-      // named site without asking manual autonomy to make another decision.
-      const site = person.isPlayer && ['gathered_enough', 'node_empty', 'hands_full'].includes(stop) &&
+      // Autonomous supply remains a new decision. An accepted named build
+      // order instead returns the actual load to that project; for an NPC
+      // this continuation is constrained to its own band's site.
+      const site = ['gathered_enough', 'node_empty', 'hands_full'].includes(stop) &&
         person.order === 'build' && person.targetBuildingId !== null
         ? ctx.buildingsById.get(person.targetBuildingId) : undefined;
-      if (site && !site.complete && site.wants(person.inventory)) {
+      if (site && (person.isPlayer || site.ownerBandId === person.bandId) && !site.complete && site.wants(person.inventory)) {
         person.action = 'haul';
         person.actionTimer = 0;
         person.targetNodeId = null;
@@ -2954,10 +2953,10 @@ export class ActionSystem {
     site.haulTrips++;
     telemetry.count('haul_trip_band_' + person.bandId);
     telemetry.count('haul_units_band_' + person.bandId, delivered);
-    // A player who explicitly chose “Work on” is still carrying out that
-    // order. NPCs get the same continuation from their backer score after a
-    // haul, but a manually steered player is never replanned for them.
-    if (person.isPlayer && person.order === 'build' && !site.complete) {
+    // A committed builder returns to its named site after delivering.
+    // Backers without an active accepted order still make an autonomous
+    // decision after hauling; this does not promote them to ordered workers.
+    if ((person.isPlayer || site.ownerBandId === person.bandId) && person.order === 'build' && !site.complete) {
       person.action = 'build';
       person.actionTimer = 0;
       person.targetBuildingId = site.id;

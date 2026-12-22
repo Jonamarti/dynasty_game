@@ -1,3 +1,7 @@
+## 2026-12-20 — M16 #200 — preserve the named NPC construction order (candidate)
+
+- A normal authority-accepted order to build an own-band hearth vanished at first arrival without materials even though the required sources were visible. The old completion test could pass through later autonomous work. Keep the existing accepted order and exact site through its bounded material search, physical haul and return; needs interruptions preserve the root site through an existing checkpoint and resume. Autonomous backers, player work, foreign-site fetch, planner retirement, founding, RNG draws and save schema retain their existing contract. Fixtures cover actual delivery beside a nearer backed site, absent/depleted material, changed site ownership, new order replacing the paused order, expiry and checkpoint. A 3,000-tick matching band probe took eight construction commands but did not exercise the missing-material handoff; it is not evidence of an emergent benefit. Official Node 22 pin and full CI necessary; do not re-pin.
+
 ## 2026-12-19 — M16 #234 V3 — thermal arithmetic extraction
 
 - Share the detailed cold-tick arithmetic with a testable helper, preserving
