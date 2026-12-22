@@ -31,7 +31,9 @@ import type { SpatialHash } from '../core/SpatialHash.ts';
 import type { Relationship, RelationshipGraph } from '../social/Relationships.ts';
 import { telemetry } from '../core/Telemetry.ts';
 import { CONVERSATION_MODES, chooseMode } from '../social/Conversation.ts';
-import { isTrap, isHeap, isHerd, isWell, isStationFor } from '../entities/Building.ts';
+import { isTrap, isHeap, isHerd, isStationFor } from '../entities/Building.ts';
+import { operationalWell } from '../core/WaterPolicy.ts';
+import { hasMealAmount } from '../core/MealPolicy.ts';
 import { earthworkWorkRefusal } from '../core/Earth.ts';
 import { SOW_SEED, SPREAD_LOAD } from '../entities/Field.ts';
 import { ORCHARD_SPACING, findPlantingSpot, plantable } from '../entities/Orchard.ts';
@@ -1154,7 +1156,7 @@ export class Brain {
     let hydratingFood: string | null = null;
     let hydration = 0;
     for (const [itemId, count] of person.inventory.entries()) {
-      const candidate = count > 0 ? hydrationOf(itemId, ctx.world.waterKind !== undefined) : 0;
+      const candidate = hasMealAmount(count) ? hydrationOf(itemId, ctx.world.waterKind !== undefined) : 0;
       if (candidate > hydration) {
         hydration = candidate;
         hydratingFood = itemId;
@@ -4572,7 +4574,7 @@ export class Brain {
       // sabotaged well would have them walk there, find nothing, and stand
       // confused — the exact impossible-walk failure `canUse`'s own header
       // warns about, one mechanism further on.
-      if (!building.complete || building.ruined || !isWell(building.def)) continue;
+      if (!operationalWell(building)) continue;
       // A distant well is usable only if this person actually knows it.
       // Building sightings are recorded under building:well, not water.
       const x = building.centerX, y = building.centerY;
@@ -5115,7 +5117,9 @@ export class Brain {
           // Keep the named destination on the trip: the site crew instrument
           // must count a sponsor/backer gathering its materials as a worker.
           person.targetBuildingId = found.site.id;
-          if (person.isPlayer && person.order === 'build' && found.matNode) {
+          const namedNpcSite = ctx.orderedConstructionSiteId === found.site.id &&
+            found.site.ownerBandId === person.bandId;
+          if ((person.isPlayer || namedNpcSite) && person.order === 'build' && found.matNode) {
             person.targetItemId = found.matNode.itemId;
             person.targetItemCount = found.site.stillNeeds(found.matNode.itemId);
           }
