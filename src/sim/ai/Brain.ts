@@ -5117,7 +5117,9 @@ export class Brain {
           // Keep the named destination on the trip: the site crew instrument
           // must count a sponsor/backer gathering its materials as a worker.
           person.targetBuildingId = found.site.id;
-          if (person.isPlayer && person.order === 'build' && found.matNode) {
+          const namedNpcSite = ctx.orderedConstructionSiteId === found.site.id &&
+            found.site.ownerBandId === person.bandId;
+          if ((person.isPlayer || namedNpcSite) && person.order === 'build' && found.matNode) {
             person.targetItemId = found.matNode.itemId;
             person.targetItemCount = found.site.stillNeeds(found.matNode.itemId);
           }

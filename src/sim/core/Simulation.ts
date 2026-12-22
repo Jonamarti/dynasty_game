@@ -3715,9 +3715,12 @@ export class Simulation {
     // loses that intent (and a gather's node when order() handles buildingId
     // first). Return to the exact project, rechecking the remaining materials
     // and ground work. Keep the actual stopped verb in the notice above.
-    const buildStep = person.isPlayer && person.order === 'build' &&
-      person.targetBuildingId !== null &&
-      (action === 'gather' || action === 'haul' || action === 'dig' || action === 'pile');
+    const namedSite = person.targetBuildingId === null
+      ? undefined : this.buildingsById.get(person.targetBuildingId);
+    const buildStep = person.order === 'build' && person.targetBuildingId !== null &&
+      (person.isPlayer
+        ? action === 'gather' || action === 'haul' || action === 'dig' || action === 'pile'
+        : namedSite?.ownerBandId === person.bandId && (action === 'gather' || action === 'haul'));
     person.resume = {
       action: buildStep ? 'build' : action,
       expiresAt: this.time.tick + RESUME_WINDOW,
@@ -6263,7 +6266,11 @@ export class Simulation {
         this.placeFurniture(person, host, itemId),
       takeFurniture: (person: Person, furniture: Building) => this.takeFurniture(person, furniture),
       onBuildNeedsMaterials: (person: Person, site: Building) => {
-        if (!person.isPlayer) return null;
+        // The NPC must already be executing this accepted order at its own
+        // band's site. This is a material errand, not a second authority check
+        // or a new commitment for an autonomous builder.
+        if (!person.isPlayer && (person.order !== 'build' ||
+          person.targetBuildingId !== site.id || site.ownerBandId !== person.bandId)) return null;
         // An explicit work order is not permission to choose a different site
         // just because the character once backed it or it lies slightly nearer.
         return this.brain.think(person, { ...brainCtx, orderedConstructionSiteId: site.id },
