@@ -1,5 +1,13 @@
 # M16 diary
 
+## #234 V1b — 2026-12-19 (candidate)
+
+[Shared intake contract](../qa/m16-234-intake-gates.md), stacked on #235. V1a exact winter parity 50410002136 green (1,134 boundaries); unit/build, fast, runtime and matrices match as documented. E2E 4/4 cancelled and retried. Extract pure meal and water-arrival gates, with actual debit and telemetry owned by existing executor. R0: fractional target fallback, hydration poison policy, knowledge/route provenance and selector integration pending. CI pending; no merge.
+
+## #234 V0/V1a — 2026-12-18 (candidate)
+
+Directed action contract and neutral body-policy extraction: [contract](../qa/m16-234-action-gates.md). Exact master 516c5084; #232/#233 still drafts. Fast/full and exact paired winter verification pending. No UI, version, RNG or policy change; see R0 notes before functional selection.
+
 ## M16 14.5 — A roof of branches and leaves (2026-10-25; draft)
 
 Added the 2x2, two-place `lean_to`: 10 gathered sticks, eight thatch

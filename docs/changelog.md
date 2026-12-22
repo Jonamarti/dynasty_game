@@ -1,3 +1,15 @@
+## 2026-12-20 — M16 #200 — preserve the named NPC construction order (candidate)
+
+- A normal authority-accepted order to build an own-band hearth vanished at first arrival without materials even though the required sources were visible. The old completion test could pass through later autonomous work. Keep the existing accepted order and exact site through its bounded material search, physical haul and return; needs interruptions preserve the root site through an existing checkpoint and resume. Autonomous backers, player work, foreign-site fetch, planner retirement, founding, RNG draws and save schema retain their existing contract. Fixtures cover actual delivery beside a nearer backed site, absent/depleted material, changed site ownership, new order replacing the paused order, expiry and checkpoint. A 3,000-tick matching band probe took eight construction commands but did not exercise the missing-material handoff; it is not evidence of an emergent benefit. Official Node 22 pin and full CI necessary; do not re-pin.
+
+## 2026-12-19 — M16 #234 V1b — shared meal and water availability (candidate)
+
+- [V1b intake contract](qa/m16-234-intake-gates.md): extract physical meal definition, quantity/portion and shared operational well plus post-travel water source checks; preserve appeal, target/fallback, knowledge, utility, route, actual debit, RNG, stop reasons and counters. Fast-focused and existing real executor/isolated capability tests; full/paired verification pending. No new gate, version or policy change.
+
+## 2026-12-18 — M16 #234 V0/V1a — rest body policy extraction (candidate)
+
+- Map the detailed action decision/owner boundaries in [the V0/V1a contract](qa/m16-234-action-gates.md). Extract the pure legacy rest/sleep body gate, with stable typed reasons, order exception and unchanged interruption precedence, counters, targets, utility, RNG, state and version. Add threshold/clock/order parity cases and real executor controls. CI and exact paired winter parity pending; no selection correction, no observer duplication, no gate or baseline changes.
+
 ## 2026-12-15 — M16 #204/#206 — reconcile independent bone recovery with physical observers
 
 - Reconcile exact independent recovery production and 21-case fixture blobs from 9c25e2bb on 516c5084, preserving #225/#226 and fast registrations. Prior exact CI 49632530854 retains the three inherited strict rows and adds culture/animals-are-tamed (0 meals), with two additional paused rows; independent recovery must not be merged on the focal result alone. Prior culture diagnostic 49631905254 found all 55 selected taming attempts in the earlier recovery arm stopped hands_full; old combined #216 exact CI 49632951631 instead produces one meal in culture, but still zero tamed and further adverse transitions. Preserve separate candidates and trace actual execution reasons in the three arms before changing pursuit or decision scores. No production changes beyond existing recovery patch, no gate, RNG or reference changes.
