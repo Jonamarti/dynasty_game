@@ -1,0 +1,67 @@
+name: M16 18 sight opportunity attribution
+on:
+  push:
+    branches: ['experiment/m16-18-sight-opportunity-20261222']
+permissions:
+  contents: read
+jobs:
+  scenario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: stewards
+            base: 'e586698a3603e564c7c3749a5d61d9d6b5b04841'
+          - name: smiths
+            base: '4d7d77619de2a643d912442a6b1da7f1a8128022'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.base }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '42b12c77d6bb5cda543cdbee49d466df5f2814b6'
+          path: quarry
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Compare exact sight opportunities on the original histories
+        env:
+          SCENARIO: ${{ matrix.name }}
+          BASE_SHA: ${{ matrix.base }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = "$BASE_SHA"
+          test "$(git -C quarry rev-parse HEAD)" = '42b12c77d6bb5cda543cdbee49d466df5f2814b6'
+          test "$(git -C control rev-parse HEAD:src/sim/ai/Brain.ts)" = 'd82b6a6f254a8e701bd00f95d73a9ecbad523b2e'
+          mkdir out
+          OUT="$PWD/out"
+          cp lab/tools/m16-18-sight-opportunity.mjs control/tools/
+          (
+            cd control
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vite-node tools/m16-18-sight-opportunity.mjs -- "$SCENARIO" before "$OUT/before.json"
+          )
+          cp quarry/src/sim/ai/Brain.ts control/src/sim/ai/Brain.ts
+          test "$(git -C control diff --name-only)" = 'src/sim/ai/Brain.ts'
+          (
+            cd control
+            ./node_modules/.bin/vite-node tools/m16-18-sight-opportunity.mjs -- "$SCENARIO" after "$OUT/after.json"
+          )
+          node lab/tools/m16-18-sight-opportunity-compare.mjs "$SCENARIO" "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-18-sight-${{ matrix.name }}
+          path: out/
+          if-no-files-found: warn
