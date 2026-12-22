@@ -1,5 +1,9 @@
 # M16 diary
 
+## #234 V0/V1a — 2026-12-18 (candidate)
+
+Directed action contract and neutral body-policy extraction: [contract](../qa/m16-234-action-gates.md). Exact master 516c5084; #232/#233 still drafts. Fast/full and exact paired winter verification pending. No UI, version, RNG or policy change; see R0 notes before functional selection.
+
 ## M16 14.5 — A roof of branches and leaves (2026-10-25; draft)
 
 Added the 2x2, two-place `lean_to`: 10 gathered sticks, eight thatch
