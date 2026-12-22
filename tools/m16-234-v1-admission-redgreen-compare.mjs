@@ -154,7 +154,7 @@ const physicalOutcome=summary.map(x=>({scene:x.label,staged:x.staged,mealUnits:x
  noDrinkDespiteStaged:x.staged.well&&x.gate.physical.freshTicks===0}));
 const totals={legacyRefusedChoices:summary.reduce((n,x)=>n+x.legacy.admission.refusedChoices,0),
  gateRefusedChoices:summary.reduce((n,x)=>n+x.gate.admission.refusedChoices,0)};
-const result={schema:1,baseline:'03fd0f0e7eed3742f8250f81d8a839a3b66f7a30',candidate:'2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39',recipe:'7303e6742cc0c7fa405db01619048a0cd7130e83',scenes:14,ticksPerScene:80,
+const result={schema:1,baseline:'08b0ce5d67fd9ed82406c963a87cde70f92dcc5d',candidate:'999fa6d33aa4453a5eb13662a784a8e5341c38d7',recipe:'7303e6742cc0c7fa405db01619048a0cd7130e83',scenes:14,ticksPerScene:80,
  simulationTicksExecuted:4480,canonicalBoundariesCompared:2268,mechanismVerdict:'pass',policyAcceptance:'not_reviewed',
  totals,physicalOutcome,summary};
 writeFileSync(join(dir,'summary.json'),JSON.stringify(result,null,2)+'\n');

@@ -18,12 +18,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '03fd0f0e7eed3742f8250f81d8a839a3b66f7a30'
+          ref: '08b0ce5d67fd9ed82406c963a87cde70f92dcc5d'
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39'
+          ref: '999fa6d33aa4453a5eb13662a784a8e5341c38d7'
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -33,8 +33,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C baseline rev-parse HEAD)" = "03fd0f0e7eed3742f8250f81d8a839a3b66f7a30"
-          test "$(git -C candidate rev-parse HEAD)" = "2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39"
+          test "$(git -C baseline rev-parse HEAD)" = "08b0ce5d67fd9ed82406c963a87cde70f92dcc5d"
+          test "$(git -C candidate rev-parse HEAD)" = "999fa6d33aa4453a5eb13662a784a8e5341c38d7"
           mkdir -p "$PWD/out"
           OUT="$PWD/out"
           cp lab/tools/m16-234-v1-admission-redgreen.mjs baseline/tools/
