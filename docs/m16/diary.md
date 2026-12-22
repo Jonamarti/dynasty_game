@@ -1,5 +1,9 @@
 # M16 diary
 
+## #18/#234 — 2026-12-22 (independent quarry candidate)
+
+#250 default sleep correction exposed strict unknown hunt targets in smiths (6) and conquest (1). The old #241 fixed a demonstrated different-species memory mismatch in millers; its experiment was stacked and cannot be merged alone. Extract only its lookup and four fixtures into master e586698a, with a neutral helper parent for exact red/green. No shelter or sleep change. Compare the #250 witnesses before/after this single Brain correction; causal attribution pending. Version bump 0.16.66-alpha in this independent candidate; reconcile other candidate version increments on later integration. No references or gates changed.
+
 ## #234 V1b — 2026-12-19 (candidate)
 
 [Shared intake contract](../qa/m16-234-intake-gates.md), stacked on #235. V1a exact winter parity 50410002136 green (1,134 boundaries); unit/build, fast, runtime and matrices match as documented. E2E 4/4 cancelled and retried. Extract pure meal and water-arrival gates, with actual debit and telemetry owned by existing executor. R0: fractional target fallback, hydration poison policy, knowledge/route provenance and selector integration pending. CI pending; no merge.
