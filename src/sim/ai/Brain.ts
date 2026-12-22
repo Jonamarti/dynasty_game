@@ -54,7 +54,7 @@ import { chooseCravingFood } from './FoodChoice.ts';
 import { observeFoodDecision } from './FoodDecisionEvidence.ts';
 import { ITEMS } from '../entities/Item.ts';
 import { GARMENT_SLOTS } from '../entities/Equipment.ts';
-import { houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
+import { houseInteriorContains, houseInteriorTiles, seatedOnBench } from '../world/HouseInterior.ts';
 import {
   TECH, techPower, prerequisitesMet, answerPressure, workableIdea as chooseWorkableIdea, type Tech,
   AXE_TOOLS, weaponItemOf,
@@ -5027,8 +5027,19 @@ export class Brain {
       case 'drink':
         if (found.water) {
           this.noteKnownTarget(person, 'drink', found.water.x, found.water.y, ['water', 'building:well'], ctx.sightRadius, ctx.time.tick);
-          person.targetX = found.water.x;
-          person.targetY = found.water.y;
+          // Only the already selected visible, operational well is eligible.
+          // Its center remains the known source; this changes where to stand,
+          // not what the actor remembers or what ActionSystem authorizes.
+          const stayCovered =
+            !person.isPlayer && !person.isChild && person.order === null &&
+            person.distanceTo(found.water) <= ctx.sightRadius &&
+            ctx.buildings.some(well => operationalWell(well) &&
+              well.centerX === found.water!.x && well.centerY === found.water!.y &&
+              well.contains(person.x, person.y, 2)) &&
+            ctx.buildings.some(home => home.complete && !home.ruined && home.def.shelter > 0 &&
+              houseInteriorContains(home, person.x, person.y));
+          person.targetX = stayCovered ? person.x : found.water.x;
+          person.targetY = stayCovered ? person.y : found.water.y;
         }
         break;
       case 'hunt': {

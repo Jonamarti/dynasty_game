@@ -1,0 +1,53 @@
+name: M16 245 independent covered well red green
+on:
+  push:
+    branches: ['experiment/m16-245-covered-well-independent-20261222']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'e586698a3603e564c7c3749a5d61d9d6b5b04841'
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: control/.nvmrc
+      - name: Same physical tests before and after the target correction
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = 'e586698a3603e564c7c3749a5d61d9d6b5b04841'
+          mkdir out
+          OUT="$PWD/out"
+          SPEC=src/sim/__tests__/m16-covered-well-independent.test.ts
+          cp "candidate/$SPEC" "control/$SPEC"
+          (
+            cd control
+            npm ci --legacy-peer-deps
+            set +e
+            ./node_modules/.bin/vitest run "$SPEC" --reporter=json --outputFile="$OUT/before.json"
+            code=$?
+            set -e
+            test "$code" -eq 1
+          )
+          (
+            cd candidate
+            npm ci --legacy-peer-deps
+            ./node_modules/.bin/vitest run "$SPEC" --reporter=json --outputFile="$OUT/after.json"
+          )
+          node candidate/tools/m16-245-covered-well-compare.mjs "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m16-245-covered-well-independent
+          path: out/
+          if-no-files-found: warn
