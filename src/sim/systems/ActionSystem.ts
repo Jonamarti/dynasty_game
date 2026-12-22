@@ -772,6 +772,15 @@ const DRINK_COMMIT = 6;
  */
 const SPREAD_COMMIT = 6;
 
+const strictShelterRooms = new WeakSet<World>();
+
+/** Non-persistent lab option. Each world, including a loaded copy, must opt in.
+ * Ordinary play and the legacy matrix are untouched while this is evaluated. */
+export function setExperimentalShelterInterior(world: World, enabled: boolean): void {
+  if (enabled) strictShelterRooms.add(world);
+  else strictShelterRooms.delete(world);
+}
+
 export class ActionSystem {
   execute(person: Person, ctx: ActionContext): void {
     if (!person.alive) return;
@@ -3380,7 +3389,11 @@ export class ActionSystem {
     const building = this.reachBuilding(person, ctx, undefined, 'trespass');
     if (!building) return;
     if (!hasRoomFor(building, person, ctx.peopleHash)) { this.stop(person, 'roof_full', ctx); return; }
-    if (building.def.roofed && !isUnderRoof(building, person.x, person.y)) {
+    // The lab adds enclosed rooms to the legacy open-roof check. The
+    // doorway footprint is not thermal cover, just as in doSleep.
+    const needsPhysicalEntry = building.def.roofed ||
+      (strictShelterRooms.has(ctx.world) && building.def.interior !== undefined);
+    if (needsPhysicalEntry && !isUnderRoof(building, person.x, person.y)) {
       person.targetX = building.centerX;
       person.targetY = building.centerY;
       this.travel(person, ctx);
