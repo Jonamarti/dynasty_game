@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 2, "id": 4, "startTick": 10, "endTick": 11, "steps": 1, "status": "limit",
+  "frames": [{
+    "tick": 11,
+    "before": {"actorId":4,"action":"idle","x":2,"y":3},
+    "after": {"actorId":4,"action":"shelter","x":2.5,"y":3},
+    "decisions": [
+      {"tick":11,"actorId":4,"source":"utility_choice","chosen":"shelter","chosenRowIndex":1,
+        "rows":[
+          {"rowIndex":0,"action":"shelter","score":0.5,"permitted":false,"inFinalPool":false},
+          {"rowIndex":1,"action":"shelter","score":1,"permitted":true,"inFinalPool":true}
+        ]},
+      {"tick":11,"actorId":4,"source":"continue_route","chosen":"shelter","chosenRowIndex":null,"rows":[]}
+    ],
+    "effects":[
+      {"tick":11,"actorId":4,"subjectId":4,"kind":"thermal_update","buildingShelter":0,"coldBefore":55,"coldAfter":55.2}
+    ],
+    "droppedDecisions":0,"droppedEffects":2
+  }]
+}
