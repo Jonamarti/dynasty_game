@@ -18,12 +18,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39'
+          ref: '999fa6d33aa4453a5eb13662a784a8e5341c38d7'
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 'c9366fbfe744c30edd66483aa037f145993f7e83'
+          ref: 'd7775122697b25d34c5e9e657b50d3ab9beaef2c'
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -33,8 +33,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C baseline rev-parse HEAD)" = "2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39"
-          test "$(git -C candidate rev-parse HEAD)" = "c9366fbfe744c30edd66483aa037f145993f7e83"
+          test "$(git -C baseline rev-parse HEAD)" = "999fa6d33aa4453a5eb13662a784a8e5341c38d7"
+          test "$(git -C candidate rev-parse HEAD)" = "d7775122697b25d34c5e9e657b50d3ab9beaef2c"
           mkdir -p "$PWD/out"
           OUT="$PWD/out"
           cp lab/tools/m16-234-v2-arbitration-comparison.mjs baseline/tools/

@@ -167,7 +167,7 @@ for(const policy of ['dominant','eligible_union','joint']){
    bodyRefusedChoices:sum(x=>x.competition.bodyRefusedChoices),admittedCount:sum(x=>x.competition.admittedCount),
    finalCount:sum(x=>x.competition.finalCount)};
 }
-const result={schema:1,baseline:'2c9f7da530d30c3b35dc3c13ee4ece5eb45ccb39',candidate:'c9366fbfe744c30edd66483aa037f145993f7e83',recipe:'92ecfaca3b8c7eecb8ba5b9ee29368e94caaf27a',
+const result={schema:1,baseline:'999fa6d33aa4453a5eb13662a784a8e5341c38d7',candidate:'d7775122697b25d34c5e9e657b50d3ab9beaef2c',recipe:'92ecfaca3b8c7eecb8ba5b9ee29368e94caaf27a',
   scenes:14,ticksPerScene:80,simulationTicksExecuted:6720,canonicalBoundariesCompared:3402,
   mechanismVerdict:'pass',policyAcceptance:'not_reviewed',totals,summary};
 writeFileSync(join(dir,'summary.json'),JSON.stringify(result,null,2)+'\n');
