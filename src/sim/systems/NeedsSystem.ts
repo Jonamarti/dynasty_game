@@ -21,7 +21,7 @@ import { telemetry } from '../core/Telemetry.ts';
 const COLD_HEALTH_START = 75;
 const COLD_HEALTH_PER_POINT = 0.001;
 import { warmthFrom } from '../knowledge/Tech.ts';
-import { hearthLight } from '../core/Light.ts';
+import { hearthLight, hostedRoomContains } from '../core/Light.ts';
 import { malnutrition, MALNUTRITION_HEALTH_CEILING_DROP, MALNUTRITION_RECOVERY_PENALTY } from '../core/Macros.ts';
 
 /**
@@ -224,7 +224,8 @@ export class NeedsSystem {
       if (buildingHash) {
         for (const fire of buildingHash.queryRadius(person.x, person.y, 3, [])) {
           if (hearthLight(fire) !== null &&
-              Math.hypot(fire.x + 0.5 - person.x, fire.y + 0.5 - person.y) <= 3) {
+              Math.hypot(fire.x + 0.5 - person.x, fire.y + 0.5 - person.y) <= 3 &&
+              hostedRoomContains(buildingHash, fire, person.x, person.y)) {
             hearth = 0.35;
             telemetry.count('hearth_warm_samples');
             if (person.needs.cold > 0 &&

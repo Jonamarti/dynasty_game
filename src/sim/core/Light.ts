@@ -32,7 +32,7 @@ export function fatLampLight(building: Building): LightSource | null {
 }
 
 /** Hosted fires and lamps illuminate only their finished room; their radius does not pass through a wall. */
-function hostedRoomContains(
+export function hostedRoomContains(
   buildings: SpatialHash<Building>, source: Building, x: number, y: number,
 ): boolean {
   if (source.hostId === null) return true;

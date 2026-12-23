@@ -944,6 +944,71 @@ describe('household fireplaces', () => {
     expect(sim.lastRefusal).toBe('You must be inside the house to place furniture');
   });
 
+  it('contains fireplace warmth, learning and drying inside the host; outdoor hearth heat still works', () => {
+    const { sim, person, house } = fixture();
+    person.knownTech.add('fireplace');
+    person.inventory.add('fireplace', 1);
+    expect(sim.order(person, 'place_furniture', { buildingId: house.id, itemId: 'fireplace' })).toBe(true);
+    sim.step();
+    const fire = sim.buildings.find(piece => piece.def.id === 'fireplace')!;
+    const exterior = { x: house.x - 0.5, y: fire.centerY };
+    const interior = { x: fire.centerX, y: fire.centerY };
+    expect(Math.hypot(exterior.x - fire.centerX, exterior.y - fire.centerY)).toBeLessThan(3);
+    expect(sim.hearthNear(exterior.x, exterior.y, 3)).toBe(false);
+    expect(sim.hearthNear(interior.x, interior.y, 3)).toBe(true);
+
+    const needs = new NeedsSystem(sim.config.needs);
+    const coldTime = { temperature: -1, tick: 20 } as unknown as TimeManager;
+    function sample(p: {x:number;y:number}) {
+      Object.assign(person, p, { action: 'rest', wet: 10 });
+      person.needs.cold = 50;
+      // Do not supply the house's own passive insulation; isolate the fire.
+      needs.update([person], coldTime, [], sim.buildingHash);
+      return { cold: person.needs.cold, wet: person.wet };
+    }
+    sim.buildingHash.remove(fire);
+    const noFire = sample(exterior);
+    sim.buildingHash.insert(fire);
+    expect(sample(exterior)).toEqual(noFire);
+    expect(person.beliefs.expect('warm:hearth').value).toBe(0);
+    const warmInside = sample(interior);
+    expect(warmInside.cold).toBeLessThan(noFire.cold);
+    expect(warmInside.wet).toBe(6);
+    expect(person.beliefs.expect('warm:hearth').value).toBeGreaterThan(0);
+
+    house.durability = 0;
+    expect(house.ruined).toBe(true);
+    expect(sample(exterior)).toEqual(warmInside);
+    sim.buildingHash.remove(fire);
+    const camp = new Building(BUILDINGS.hearth!, fire.x, fire.y, person.bandId, sim.ids);
+    camp.complete = true;
+    sim.buildingHash.insert(camp);
+    expect(sample(exterior)).toEqual(warmInside);
+  });
+
+  it('preserves the prior outdoor-body sampling envelope independently of fireplace walls', () => {
+    const { sim, person, house } = fixture();
+    const camp = new Building(BUILDINGS.hearth!, house.x, house.y, person.bandId, sim.ids);
+    camp.complete = true;
+    sim.buildingHash.insert(camp);
+    const needs = new NeedsSystem(sim.config.needs);
+    const coldTime = { temperature: -1, tick: 20 } as unknown as TimeManager;
+    function sample(x: number) {
+      Object.assign(person, { x, y: camp.y, action: 'rest', wet: 10 });
+      person.needs.cold = 50;
+      needs.update([person], coldTime, [], sim.buildingHash);
+      return { wet: person.wet, cold: person.needs.cold };
+    }
+    const west = camp.x - 2.9, east = camp.x + 2.9;
+    // The existing reader used by cooking is symmetric around the real cell
+    // center. This wall-only body correction intentionally leaves the older
+    // offset radius unchanged; that is an independent simulation change.
+    expect(sim.hearthNear(west, camp.y, 3)).toBe(true);
+    expect(sim.hearthNear(east, camp.y, 3)).toBe(true);
+    expect(sample(west).wet).toBe(9);
+    expect(sample(east).wet).toBe(6);
+  });
+
   it('places a fuel-less fireplace, warms and lights locally, serves hearth recipes, and persists its host', () => {
     const { sim, person, house } = fixture();
     person.knownTech.add('fireplace');
