@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { Simulation } from '../core/Simulation.ts';
 import { BUILDINGS } from '../entities/Building.ts';
 import { EARTH_UNIT } from '../core/Earth.ts';
+import { gestationDays } from '../entities/Pregnancy.ts';
 import type { Person } from '../entities/Person.ts';
 
 function openGround(sim: Simulation): { x: number; y: number } {
@@ -109,4 +110,30 @@ describe('a silo is dug, then lined', () => {
     site.progress = 5;
     expect(() => toWorldObjectRecord(sim)).toThrow(/earthwork plan/);
   });
+});
+
+describe('completed dig is not permission to start heavy building', () => {
+  it.each([true, false])('finishes the hollow without starting forbidden lining (already dug: %s)', alreadyDug => {
+    const sim = new Simulation({ seed: 'silo' });
+    const spot = openGround(sim);
+    const person = worker(sim, true);
+    const site = sim.place('storage_pit', spot.x, spot.y, person.bandId, null, true)!;
+    site.delivered.add('sticks', 7);
+    site.delivered.add('thatch', 3);
+    person.pregnant = true;
+    person.gestationLeft = gestationDays(person) * 0.1;
+    person.x = spot.x + 0.5;
+    person.y = spot.y + 2.5;
+    expect(sim.order(person, 'dig', { buildingId: site.id })).toBe(true);
+    for (const [i, tile] of site.earth!.entries()) site.addEarth(tile, tile.goal - (!alreadyDug && i === 0 ? 1 : 0));
+    for (let i=0; i<3000 && person.action==='dig'; i++) {
+      person.needs.hunger = 0; person.needs.thirst = 0; person.needs.fatigue = 0; person.needs.cold = 0;
+      sim.step();
+    }
+    expect(site.earthDone).toBe(true);
+    expect(person.action).not.toBe('build');
+    expect(person.order).toBeNull();
+    expect(site.progress).toBe(0);
+    expect(site.complete).toBe(false);
+  }, 60000);
 });

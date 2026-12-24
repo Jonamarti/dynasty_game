@@ -2425,6 +2425,9 @@ export class ActionSystem {
     }
     if (!site.def.earthwork && site.earthDone) {
       // A silo that has been dug is built next, by the same hands.
+      // Digging is permitted; lining is a new heavy phase. Finish the
+      // permitted work instead of starting a forbidden action.
+      if (tooHeavyForHer(person, 'build')) { this.finish(person); return; }
       person.action = 'build';
       person.actionTimer = 0;
       return;
@@ -2603,6 +2606,9 @@ export class ActionSystem {
     if (finished && !site.complete) {
       // The hollow of a storage pit is dug: carry on to lining it.
       telemetry.count('hollow_dug');
+      // Digging is permitted; lining is a new heavy phase. Finish the
+      // permitted work instead of starting a forbidden action.
+      if (tooHeavyForHer(person, 'build')) { this.finish(person); return; }
       person.action = 'build';
       person.actionTimer = 0;
       return;
