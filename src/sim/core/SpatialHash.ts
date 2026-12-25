@@ -120,11 +120,9 @@ export class SpatialHash<T extends HasPosition> {
         if (ringMinDist > 0 && ringMinDist * ringMinDist > bestDist2) break;
       }
       for (let cy = cy0 - ring; cy <= cy0 + ring; cy++) {
-        for (let cx = cx0 - ring; cx <= cx0 + ring; cx++) {
-          // Only the ring's perimeter is new; the interior was covered already.
-          const onPerimeter = ring === 0 || cx === cx0 - ring || cx === cx0 + ring ||
-            cy === cy0 - ring || cy === cy0 + ring;
-          if (!onPerimeter) continue;
+        // Same row-major perimeter order, without visiting interior cells.
+        const stride = cy === cy0 - ring || cy === cy0 + ring ? 1 : 2 * ring;
+        for (let cx = cx0 - ring; cx <= cx0 + ring; cx += stride) {
           const bucket = this.cells.get(this.key(cx, cy));
           if (!bucket) continue;
           for (const item of bucket) {
@@ -165,10 +163,9 @@ export class SpatialHash<T extends HasPosition> {
         (ring - 1) * this.cellSize > 0 &&
         ((ring - 1) * this.cellSize) ** 2 > bestDist2[i]!)) break;
       for (let cy = cy0 - ring; cy <= cy0 + ring; cy++) {
-        for (let cx = cx0 - ring; cx <= cx0 + ring; cx++) {
-          const onPerimeter = ring === 0 || cx === cx0 - ring || cx === cx0 + ring ||
-            cy === cy0 - ring || cy === cy0 + ring;
-          if (!onPerimeter) continue;
+        // Same row-major perimeter order, without visiting interior cells.
+        const stride = cy === cy0 - ring || cy === cy0 + ring ? 1 : 2 * ring;
+        for (let cx = cx0 - ring; cx <= cx0 + ring; cx += stride) {
           const bucket = this.cells.get(this.key(cx, cy));
           if (!bucket) continue;
           for (const item of bucket) {
