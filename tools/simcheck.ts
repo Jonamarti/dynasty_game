@@ -1717,13 +1717,24 @@ export interface ProjectBackerCoverage {
   ratio: number;
 }
 
-/** Player-placed sites are excluded because the player, rather than the band planner, chose them. */
-export function projectBackerCoverage(buildings: readonly Pick<Building,
-  'complete' | 'playerPlaced' | 'backers'>[]): ProjectBackerCoverage {
+type BackerSite = Pick<Building, 'complete' | 'playerPlaced' | 'backers'>;
+
+/** Historical measurement, retained for audit comparisons. */
+export function projectBackerCoverageRaw(buildings: readonly BackerSite[]): ProjectBackerCoverage {
   const completed = buildings.filter(site => site.complete && !site.playerPlaced);
   const backed = completed.filter(site => site.backers.length > 0).length;
   return { backed, total: completed.length,
     ratio: completed.length === 0 ? 0 : backed / completed.length };
+}
+
+/** The band proposes construction sites, not immediately complete household fixtures.
+ * Furniture is a Building for indexing/persistence, but placeFurniture creates
+ * it complete and cannot recruit project backers; Simulation.place rejects
+ * furniture. Player-placed projects are also outside this planner measure.
+ * Constructed indoor stations remain projects, regardless of hostId. */
+export function projectBackerCoverage(buildings: readonly (BackerSite &
+  { def: Pick<Building['def'], 'furniture'> })[]): ProjectBackerCoverage {
+  return projectBackerCoverageRaw(buildings.filter(site => !site.def.furniture));
 }
 
 function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'checks'>): Check[] {
@@ -2480,12 +2491,14 @@ function buildChecks(sim: Simulation, samples: Sample[], base: Omit<Report, 'che
   }
 
   const coverage = projectBackerCoverage(sim.buildings);
+  const rawCoverage = projectBackerCoverageRaw(sim.buildings);
+  const rawDetail = '; legacy including furniture=' + rawCoverage.backed + '/' + rawCoverage.total;
   const completedProjects = coverage.total;
   if (completedProjects === 0) {
-    skip('projects-find-backers', 'no AI-planned project finished');
+    skip('projects-find-backers', 'no AI-planned project finished' + rawDetail);
   } else {
     add('projects-find-backers', coverage.ratio >= 0.70,
-      coverage.backed + '/' + completedProjects + ' completed AI-planned projects had a backer (need 70%)');
+      coverage.backed + '/' + completedProjects + ' completed AI-planned projects had a backer (need 70%)' + rawDetail);
   }
 
   // The winter payoff. Before buildings, cold at this rate emptied the map and
