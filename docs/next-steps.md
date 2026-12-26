@@ -1,4 +1,98 @@
-## Estado vigente — 2026-11-02 (M16, todavía alfa)
+## Estado vigente — 2026-11-30 (M16, todavía alfa)
+
+**M16 continúa activo.** Master tras la integración de #74:
+[`3a078ff616db005a1353aebe5de203de8aa3527c`](https://github.com/Jonamarti/dynasty_game/commit/3a078ff616db005a1353aebe5de203de8aa3527c),
+`0.16.40-alpha`. Su árbol coincide con la candidata #74 validada:
+[CI completo 46389829683](https://github.com/Jonamarti/dynasty_game/actions/runs/46389829683),
+[CI exacto de master 46394223401](https://github.com/Jonamarti/dynasty_game/actions/runs/46394223401)
+(en curso al redactar) y [runtime 46394223464](https://github.com/Jonamarti/dynasty_game/actions/runs/46394223464)
+verde. Último despliegue confirmado en este corte: `95f4c6e9` (0.16.37-alpha),
+[CI 46315423249](https://github.com/Jonamarti/dynasty_game/actions/runs/46315423249),
+[Pages 46316927578](https://github.com/Jonamarti/dynasty_game/actions/runs/46316927578).
+No dar por publicado el nuevo SHA hasta comprobar su veredicto y despliegue.
+El [plan M16](m16/README.md) conserva las decisiones y fases; [#31](https://github.com/Jonamarti/dynasty_game/issues/31) es el índice de auditoría.
+
+### Integrado frente a pendiente
+
+- #3/#5/#6: ocupación, madera tras enmangado y refugio de ramas integrados.
+  #13/#14/#15 siguen abiertos para la evidencia de cierre; #7 (choza 3×3) sigue en borrador.
+- #37/#38: veredicto global y autorización de Pages por SHA exacto integrados
+  (#10/#11 aún abiertas). El CI de master tiene unit/build, cuatro matrices,
+  cuatro E2E y veredicto global satisfactorios. No equivale a ausencia de rojos heredados.
+- #62: referencia de matriz reconstruida desde artefactos completos; no es
+  un arreglo de los defectos de simulación (#58).
+- #42/#51: identidad compartida de árboles y hechos en crónicas integradas;
+  comprobar evidencia de cierre de #17, no repetir las reparaciones.
+- #70 revirtió el lote detallado de #63 para recuperar estabilidad; **no**
+  reintroducirlo en bloque. #71/#65/#68 integradas: validez de hogar compacto,
+  admisión nocturna finita y presupuesto compartido de comida fuera del mapa.
+  El CI actual valida su combinación, no acredita por sí solo mejora demográfica.
+- #33: contrato propuesto de cuevas integrado, no la mecánica. Pendientes
+  aprobación de propiedad neutral, aforo por instancia, terreno y desempate
+  (#26), después de #7. #27 requiere contrato de desgaste/usuarios y autoridad.
+- #9: 98/117 E2E registrados, 15 funcionales diferidos y 4 manuales visuales;
+  #59 incorpora dos más como candidato, no está fusionada.
+- #73/#74: defecto reproducido de redondeo de pilas fuera del mapa, corregido
+  en origen sin relajar guardados. Red/green 6 fallos antes, 8/8 después;
+  #74 integrada. La reproducción combinada con #67 completa 16000 pasos,
+  sin objetos inválidos, pero no resuelve las regresiones de alimentación.
+- #67: candidata 82274a9 (0.16.39-alpha) conserva fingerprints 1/2/3 y supera
+  2541 unit/4 E2E; matrices rojas. [Cohortes 46388601557](https://github.com/Jonamarti/dynasty_game/actions/runs/46388601557):
+  en farmers 88→63 vivos, 63→82 muertes por hambre; lean 2→4 extinciones de 8.
+  No fusionar por reducir stops; reevaluar tras corregir débitos y consumo.
+- #75/#77: candidata c6f3f2c8 (0.16.41-alpha) corrige lotes y conservación;
+  red/green 10 fallos antes, 26/26 pruebas focales relacionadas después;
+  runtime 3/3. [CI 46393325505](https://github.com/Jonamarti/dynasty_game/actions/runs/46393325505)
+  tiene 3 transiciones regresivas en shard 1; sigue en borrador, base anterior.
+- #76/#78: candidata 3fb27fa6 (0.16.42-alpha), sobre 3a078ff6, corrige el
+  alivio de porciones según débito real; fast 94/94 (10/10 nuevos).
+  CI completo y red/green pendientes; no cambia el riesgo de enfermedad por evento.
+
+### Orden aprobado para retomar el desarrollo
+
+1. Reconciliar esta portada, las filas de M16 y el backlog #25/#31, conservando
+   las fases y sus criterios de salida. No cerrar issues por una mera fusión.
+2. **#75/#77, después #76/#78:** conservación de transporte y consumo real.
+   Diagnosticar las tres transiciones de #77 (century: veneno y visión desde
+   colinas; millers: relación entre pertenencia y conversación); no re-pin.
+   Reconciliar cada candidata sobre master integrado y validar la combinación
+   sin reintroducir el defecto de #73. La recogida de pilas múltiples tiene
+   doble descuento de capacidad pendiente de aislamiento.
+3. **#58/#67:** reevaluar acceso a despensas tras estabilizar débitos.
+   Aislar filtro de planificación y llegada, veneno, reserva de tiro,
+   casos de manos llenas con solo despensa; preservar la llegada dinámica.
+   Comparar cohortes herders/orchard/lean/farmers/salters con mismos escenarios,
+   semillas y runtime. Después, sueño y llegada física a camas/refugios (#49),
+   cubierta real y cola de construcción. Reutilizar correcciones de #63 de
+   una en una. #66 continúa experimental: 25 transiciones regresivas y
+   requiere decisión antes de un cambio de diseño. Mantener #68.
+4. Completar #7 y la escalera de refugios; #64 es candidato preferente de #18
+   para investigar recuerdos de caza sin presa invisible, no aprobado para merge.
+   #45/#52/#60 quedan como alternativas/evidencia. #56 (#55) solo tras demostrar
+   viabilidad del inicio sin obras impuestas. No mezclar estos experimentos.
+5. Concretar cuevas #26 y mantenimiento #27 con el propietario; ejecutar 14.G
+   (#28), cohortes band/century de 20 semillas por brazo y mismo runtime.
+   Seguir etapa 4 de control, luego 4.0 (#30) sin integrar la variante sin
+   planificador. Después, previsión, asambleas, mundo físico, economía y demás
+   etapas según el plan. No saltar gates ni cambiar decisiones D-x sin consulta.
+
+### Flujo y punto de recuperación
+
+Una rama y PR por bloque; revisar HEAD de master y de la PR antes de editar.
+Cambios funcionales: versionado según AGENTS.md, prueba que falle antes y pase
+después, verificación focal, comparación reproducible y gate completo del SHA
+de integración. No re-pin para maquillar regresiones, no desactivar checks ni
+forzar Pages. Mantener determinismo, streams RNG y continuidad de guardados de
+la misma versión; no implementar migraciones de partidas alfa antiguas.
+El CI permanece como autoridad de publicación. Registrar resultados y bloqueos
+en la issue correspondiente, con SHA, comandos, semillas, runtime y artefactos.
+Las tareas independientes (#9, revisión documental #25, confirmación #17)
+pueden avanzar en ramas separadas; no confundir resultados de ramas o commits.
+No se han ejecutado nuevas cohortes en esta reconciliación.
+
+---
+
+## Historial — estado declarado 2026-11-02 a 2026-11-29 (M16; superado por el corte anterior)
 
 **M16 es el plan de desarrollo activo**, en `0.16.x-alpha`; la versión alfa no
 se abandona sin decisión expresa del propietario. El protocolo de fases está
