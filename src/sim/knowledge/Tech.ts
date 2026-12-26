@@ -2875,8 +2875,14 @@ export function answerPressure(person: Person, tech: Tech): number {
   return Math.max(0, ...(TECH[tech].answers ?? []).map(drive => person.chronic[drive] ?? 0));
 }
 
-/** Picks the unfinished idea that answers the strongest chronic motive. */
-export function workableIdea(person: Person, namedTech: string | null = null): Idea | null {
+/**
+ * Strongest chronic motive first; among equally pressing ideas, prefer the
+ * one that has received fewer actual thinking/discussion ticks. Stable order
+ * is only the final tie-break. Legacy untargeted in-flight timers can request
+ * the historical first-on-tie rule when binding their initial target.
+ */
+export function workableIdea(person: Person, namedTech: string | null = null,
+  preferLessWorked = true): Idea | null {
   if (namedTech !== null) {
     return person.ideas.find(idea => idea.tech === namedTech &&
       idea.stage !== 'prototyped' && idea.insight < 1) ?? null;
@@ -2886,8 +2892,8 @@ export function workableIdea(person: Person, namedTech: string | null = null): I
   for (const idea of person.ideas) {
     if (idea.stage === 'prototyped' || idea.insight >= 1) continue;
     const pressure = answerPressure(person, idea.tech);
-    // Strict comparison preserves the existing idea order on a tie.
-    if (pressure > bestPressure) {
+    if (pressure > bestPressure ||
+        (preferLessWorked && pressure === bestPressure && best !== null && idea.effort < best.effort)) {
       best = idea;
       bestPressure = pressure;
     }

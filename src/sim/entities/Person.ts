@@ -574,15 +574,12 @@ export class Person {
   /** Band whose marked ground this action has already trespassed on. */
   territoryUseNoted: number | null = null;
   /**
-   * Which technology a player-ordered `ponder` or `discuss` is about.
+   * Which technology the current ponder/discuss action is about.
    *
-   * Null lets the action pick for itself, which is what every AI-planned
-   * think and argument still does — `Brain.setup` names no technology, so the
-   * fallback is the whole of the old behaviour. M9 phase 3, note 10: the menu
-   * offered exactly one idea to think or argue about, because `doDiscuss`
-   * re-derived it from `workableIdea` on every tick rather than being told,
-   * so a player with two ideas in their head could only ever work on one of
-   * them and the other could never be reached at all.
+   * Chosen explicitly by the player or by Brain; generic orders bind on
+   * execution. Keep that identity throughout the action: effort and a
+   * discussion partner must not silently move to another idea. Null remains
+   * valid for generic orders and older saves without an assigned target.
    */
   targetTech: string | null = null;
   /**
