@@ -318,6 +318,8 @@ export interface PopulationConfig {
  * different question from "how far can they see".
  */
 export interface AiConfig {
+  /** #156 lab-only policy. Omit by default to preserve historical config shape. */
+  researchMaterialGather?: boolean;
   /**
    * How far below the best score an action may fall and still be chosen, as a
    * fraction of the best score. 0 is strict argmax.
