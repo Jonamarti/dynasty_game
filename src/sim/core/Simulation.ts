@@ -3172,12 +3172,14 @@ export class Simulation {
     if (itemId !== undefined) {
       const room = Math.min(person.carryCapacity - person.carrying,
         itemCapacityFor(person, this.config.carry, itemId) - person.inventory.count(itemId));
-      const want = Math.min(count ?? pile.contents.count(itemId), pile.contents.count(itemId), room);
+      const desired = Math.min(count ?? pile.contents.count(itemId), pile.contents.count(itemId), room);
+      // A container is a physical whole unit, unlike divisible food stock.
+      const want = ITEMS[itemId]?.container ? Math.floor(desired) : desired;
       if (want > 0) {
         moved = pile.contents.transferTo(person.inventory, itemId, want);
-        // A carried container counts only after it is fitted into its named
-        // slot; the pile is also how the player can reclaim one dropped later.
-        equipContainer(person, itemId);
+        // A carried container counts only after a whole unit was transferred
+        // and fitted into its named slot.
+        if (moved >= 1) equipContainer(person, itemId);
         // Bone/sinew pickups are counted by item beside the generic total:
         // the butcher chain's ground remainder reaches a needle this way,
         // and `harvest_*` alone (direct carry at the kill) cannot see it.
@@ -3192,8 +3194,11 @@ export class Simulation {
         const room = Math.min(person.carryCapacity - person.carrying,
           itemCapacityFor(person, this.config.carry, id) - person.inventory.count(id));
         if (room <= 0) continue;
-        const taken = pile.contents.transferTo(person.inventory, id, Math.min(stackCount, room));
-        equipContainer(person, id);
+        const desired = Math.min(stackCount, room);
+        const want = ITEMS[id]?.container ? Math.floor(desired) : desired;
+        if (want <= 0) continue;
+        const taken = pile.contents.transferTo(person.inventory, id, want);
+        if (taken >= 1) equipContainer(person, id);
         if (taken > 0 && (id === 'bone' || id === 'sinew')) {
           telemetry.count('picked_up_' + id, taken);
         }
