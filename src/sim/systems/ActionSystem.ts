@@ -1372,12 +1372,19 @@ export class ActionSystem {
 
   private doEat(person: Person, ctx: ActionContext): void {
     const preferred = person.targetItemId;
-    const foodId = preferred && person.inventory.has(preferred)
+    // #167: do not debit a recognised poison for a noncritical autonomous
+    // meal. An emergency may justify risk; leave that existing path and
+    // explicit player orders untouched until the shared risk policy owns it.
+    const noncritical = person.needs.hunger < ctx.needs.criticalThreshold &&
+      person.needs.thirst < ctx.needs.criticalThreshold;
+    const refusedPoison = preferred !== null && person.order === null &&
+      !person.isPlayer && noncritical && knowsPoisonous(person, preferred);
+    const foodId = preferred && !refusedPoison && person.inventory.has(preferred)
       ? preferred
       : bestFoodFor(person, undefined, ctx.motivation.cravings, ctx.motivation.beliefChoice);
     if (!foodId || !consumeFood(person, foodId, ctx.tick, ctx.motivation.cravings, ctx.healthRng,
       ctx.world.waterKind !== undefined)) {
-      this.abandon(person, 'no_food', ctx);
+      this.abandon(person, refusedPoison && !foodId ? 'knows_poisonous' : 'no_food', ctx);
       return;
     }
     // Eating is visible evidence about a food's payoff. Share it immediately
