@@ -74,6 +74,12 @@ export function pickupRefusal(
 ): PickupRefusal | null {
   if (person.carrying >= person.carryCapacity) return 'pickup_full';
   if (canTake(person, config, itemId, 1)) return null;
+  // Food stock is divisible, and the physical pile transfer already accepts
+  // positive fractional room. Keep whole-object pickup refusal unchanged.
+  if (ITEMS[itemId]?.class === 'food' && Math.min(
+    capacityFor(person, config) - person.carrying,
+    itemCapacityFor(person, config, itemId) - person.inventory.count(itemId),
+  ) > 0) return null;
   if (itemId === 'bundle' && person.equipment.shoulder?.item === 'bundle') return 'bundle_on_shoulder';
   return 'item_capacity';
 }
